@@ -1,0 +1,39 @@
+# deps
+/node_modules
+
+# generated content
+.source
+
+# test & build
+/coverage
+/.next/
+/out/
+/build
+*.tsbuildinfo
+
+# misc
+.DS_Store
+*.pem
+/.pnp
+.pnp.js
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# others
+.env*.local
+.vercel
+next-env.d.ts
+
+# Rebuilt from the public SDK contracts before indexing
+/.generated/
+/public/openapi.json
+/content/docs/endpoint-catalogue.mdx
+/content/docs/api-reference/*.mdx
+!/content/docs/api-reference/index.mdx
+/content/docs/sdk-reference/*.mdx
+!/content/docs/sdk-reference/index.mdx
+!/content/docs/sdk-reference/auth.mdx
+!/content/docs/sdk-reference/http.mdx
+!/content/docs/sdk-reference/utilities.mdx
+/content/docs/*-reference/meta.json
