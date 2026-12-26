@@ -43,10 +43,6 @@ Temporary Items
 /.next/
 /out/
 
-# production
-/build
-/dist/
-
 # misc
 *.pem
 
