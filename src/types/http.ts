@@ -39,7 +39,7 @@ export interface RequestOptions<Filters extends Query = Query> {
     /** A v1 list or a v2 map indexed by resource type. */
     expand?: Strings | Record<string, Strings>;
     /** Extra headers. Authentication belongs to the client. */
-    headers?: HeadersInit;
+    headers?: RequestInit["headers"];
     /** Cancels both the active request and any pending retry delay. */
     signal?: AbortSignal | null;
     /** Override the per-attempt deadline for this request only. */
