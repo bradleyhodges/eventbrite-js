@@ -5,9 +5,9 @@ scripts and docs site, including TSX, JSX, MJS and CJS. Type annotations
 apply only to TypeScript. The React and Next.js guidance applies to the docs
 site. See [AGENTS.md](../../AGENTS.md) for repository checks.
 
-Write code that a developer can follow from the entry point through each
-meaningful operation. Use JSDoc to explain the contract and inline comments
-to explain implementation decisions.
+Write declarative code that a developer can follow from the entrypoint through
+each meaningful operation. Use JSDoc to explain the contract and inline comments
+to explain the implementation.
 
 ## General requirements
 
