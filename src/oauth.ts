@@ -35,13 +35,13 @@ export interface Authorization {
 }
 
 /**
- * A sensitive grant. Pass `accessToken` to `eventbrite` and interpret `expiresIn`
- * as seconds when supplied.
+ * A sensitive grant. Pass `access_token` to `createClient` and interpret
+ * `expires_in` as seconds when supplied.
  */
 export interface OAuthToken {
-    accessToken: string;
-    tokenType?: string;
-    expiresIn?: number;
+    access_token: string;
+    token_type?: string;
+    expires_in?: number;
 }
 
 export interface OAuthClient {
@@ -86,7 +86,7 @@ export interface OAuthClient {
      * @example
      * const attempt = await session.takeAuthorization();
      * const grant = await oauth.complete(request.url, attempt);
-     * const client = eventbrite({ token: grant.accessToken });
+     * const client = createClient({ token: grant.access_token });
      *
      * @remarks Consume the saved attempt once. Never reconstruct it from callback
      *     parameters.
@@ -402,8 +402,9 @@ const readToken = (data: Record<string, unknown>): OAuthToken => {
         throw new EventbriteError("INVALID_OAUTH_RESPONSE");
 
     // Retain only the fields consumed by callers
-    const result: OAuthToken = { accessToken: data.access_token };
-    if (typeof data.token_type === "string") result.tokenType = data.token_type;
+    const result: OAuthToken = { access_token: data.access_token };
+    if (typeof data.token_type === "string")
+        result.token_type = data.token_type;
 
     // Accept decimal strings from URL parameters and numbers from token JSON
     if (data.expires_in !== undefined) {
@@ -420,7 +421,7 @@ const readToken = (data: Record<string, unknown>): OAuthToken => {
         const seconds = Number(data.expires_in);
         if (!Number.isSafeInteger(seconds) || seconds < 0)
             throw new EventbriteError("INVALID_OAUTH_RESPONSE");
-        result.expiresIn = seconds;
+        result.expires_in = seconds;
     }
     return result;
 };

@@ -1,6 +1,11 @@
 import { AttendeesApi, TeamsApi } from "./attendees";
 import { BaseApi } from "./baseApi";
-import { CategoriesApi, FormatsApi, VenuesApi } from "./catalog";
+import {
+    CategoriesApi,
+    FormatsApi,
+    SubcategoriesApi,
+    VenuesApi,
+} from "./catalog";
 import { BalanceApi, DiscountsApi, PricingApi, ReportsApi } from "./commerce";
 import {
     DisplaySettingsApi,
@@ -11,7 +16,7 @@ import { EventsApi } from "./events";
 import { CapacityApi, InventoryTiersApi, SeatMapsApi } from "./inventory";
 import { media } from "./media";
 import { OrdersApi } from "./orders";
-import { OrganizationsApi } from "./organizations";
+import { MembersApi, OrganizationsApi, RolesApi } from "./organizations";
 import { DefaultQuestionsApi, QuestionsApi } from "./questions";
 import { createRequest } from "./request";
 import {
@@ -23,21 +28,16 @@ import type { JSONRequest, SdkConfig } from "./types";
 import { UserApi } from "./users";
 import { WebhooksApi } from "./webhooks";
 
-/**
- * One account's resource methods and raw request function.
- *
- * Resource methods accept API field names and return camel-case records. Lists
- * fetch one page at a time. Use `paginate` or `iterate` for longer reads.
- *
- * @remarks Invalid resource IDs raise `TypeError`. HTTP failures and invalid
- *     response envelopes raise `EventbriteError`. Caller cancellation propagates
- *     the abort reason.
- */
-export interface Sdk {
+/** Resource methods and raw requests bound to one account. */
+export interface EventbriteClient {
     request: JSONRequest;
     users: UserApi;
     organizations: OrganizationsApi;
+    event: EventsApi;
     events: EventsApi;
+    subcategories: SubcategoriesApi;
+    members: MembersApi;
+    roles: RolesApi;
     attendees: AttendeesApi;
     teams: TeamsApi;
     orders: OrdersApi;
@@ -67,7 +67,7 @@ export interface Sdk {
  * Create an Eventbrite client for one account.
  *
  * @param config - Supply a private token or a connected user's access token. Omit
- *     `token` to load owner credentials through `keys()`.
+ *     `token` to read `EVENTBRITE_PRIVATE_TOKEN` on the server.
  *
  * @returns A client whose resource methods share the same bearer token.
  *
@@ -75,22 +75,27 @@ export interface Sdk {
  * @throws {RangeError} If the timeout or retry count is out of range.
  *
  * @example
- * const client = eventbrite({ token: connection.accessToken });
- * const { organizations } = await client.organizations.mine();
+ * const client = createClient({ token: connection.access_token });
+ * const { data, error } = await client.organizations.list();
  *
  * @remarks Pass `token` explicitly for connected accounts. An empty or undefined
  *     token then fails instead of selecting the owner's credentials.
  */
-const eventbrite = (config: SdkConfig = {}): Sdk => {
+export const createClient = (config: SdkConfig = {}): EventbriteClient => {
     // Bind the account once so every resource uses the same credentials and retry policy
     const request = createRequest(config);
     const api = new BaseApi(request);
+    const events = new EventsApi(api);
 
     return {
         request,
         users: new UserApi(api),
         organizations: new OrganizationsApi(api),
-        events: new EventsApi(api),
+        event: events,
+        events,
+        subcategories: new SubcategoriesApi(api),
+        members: new MembersApi(api),
+        roles: new RolesApi(api),
         attendees: new AttendeesApi(api),
         teams: new TeamsApi(api),
         orders: new OrdersApi(api),
@@ -99,7 +104,7 @@ const eventbrite = (config: SdkConfig = {}): Sdk => {
         formats: new FormatsApi(api),
         discounts: new DiscountsApi(api),
         webhooks: new WebhooksApi(api),
-        media: media(api, config),
+        media: media(request, config),
         ticketClasses: new TicketClassesApi(api),
         ticketGroups: new TicketGroupsApi(api),
         ticketBuyerSettings: new TicketBuyerSettingsApi(api),
@@ -117,4 +122,38 @@ const eventbrite = (config: SdkConfig = {}): Sdk => {
     };
 };
 
-export default eventbrite;
+export type Sdk = EventbriteClient;
+export type * from "./attendees";
+export type * from "./catalog";
+export type * from "./commerce";
+export type * from "./content";
+export { keys } from "./env";
+export { type ArgumentErrors, EventbriteError } from "./errors";
+export type * from "./events";
+export type {
+    Controls,
+    Expand,
+    Expanded,
+    ExpansionPath,
+    ExpansionResource,
+    ReadOptions,
+} from "./expansions";
+export type * from "./inventory";
+export type * from "./media";
+export type * from "./oauth";
+export { createOAuth } from "./oauth";
+export type * from "./orders";
+export type * from "./organizations";
+export type { PageOptions, PaginationOptions } from "./pagination";
+export type * from "./questions";
+export type * from "./result";
+export {
+    isEventbriteFailure,
+    unwrapEventbritePageResult,
+    unwrapEventbriteResult,
+} from "./result";
+export type * from "./tickets";
+export type * from "./types";
+export type { SdkConfig as EventbriteClientOptions } from "./types";
+export type * from "./users";
+export type * from "./webhooks";

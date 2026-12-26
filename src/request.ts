@@ -1,14 +1,34 @@
-import { keys } from "./env";
+import { toEventbriteError } from "./errors";
 import { createTransport } from "./transport";
 import type {
+    HttpMethod,
     JSONRequest,
     Query,
     RawOptions,
+    ResponseType,
     SdkConfig,
     Strings,
 } from "./types";
 
 const API_ROOT = "https://www.eventbriteapi.com/v3";
+const METHODS = new Set<HttpMethod>([
+    "GET",
+    "HEAD",
+    "OPTIONS",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+]);
+const RESPONSE_TYPES = new Set<ResponseType>([
+    "json",
+    "text",
+    "blob",
+    "arrayBuffer",
+    "raw",
+]);
+const CREDENTIAL =
+    /^(?:access_token|token|client_secret|api_key|password|upload_token|refresh_token|authorization)$/i;
 
 /**
  * Bind one bearer token to a trusted API root before issuing requests.
@@ -16,21 +36,22 @@ const API_ROOT = "https://www.eventbriteapi.com/v3";
  * @param config - Owner defaults or explicit account credentials and transport
  *     settings.
  *
- * @returns A raw JSON request function scoped to the configured API root.
+ * @returns A raw request function scoped to the configured API root.
  *
  * @throws {TypeError} If the root or account credentials are missing or unsafe.
  * @throws {RangeError} If transport settings exceed their supported bounds.
  */
 export const createRequest = (config: SdkConfig): JSONRequest => {
     // Reject embedded credentials and URL components that could change route resolution
-    const base = new URL(config.baseUrl ?? API_ROOT);
+    const rootUrl = config.baseUrl ?? API_ROOT;
     if (
-        base.username ||
-        base.password ||
-        base.search ||
-        base.hash ||
-        !isSecure(base)
+        !URL.canParse(rootUrl) ||
+        rootUrl.includes("?") ||
+        rootUrl.includes("#")
     )
+        throw new TypeError("Expected a secure Eventbrite API root.");
+    const base = new URL(rootUrl);
+    if (base.username || base.password || !isSecure(base))
         throw new TypeError("Expected a secure Eventbrite API root.");
 
     // Never forward the owner's environment token to a custom host
@@ -39,7 +60,9 @@ export const createRequest = (config: SdkConfig): JSONRequest => {
 
     // An explicit but missing token must fail closed for a disconnected account
     const token =
-        "token" in config ? config.token : keys().EVENTBRITE_PRIVATE_TOKEN;
+        "token" in config
+            ? config.token
+            : process.env.EVENTBRITE_PRIVATE_TOKEN?.trim();
     if (!isAccessToken(token))
         throw new TypeError(
             "Provide an Eventbrite access token or set EVENTBRITE_PRIVATE_TOKEN.",
@@ -49,23 +72,60 @@ export const createRequest = (config: SdkConfig): JSONRequest => {
     const send = createTransport(config, config.retries ?? 2);
     const root = base.href.replace(/\/+$/, "");
 
-    return async <T>(path: string, options: RawOptions = {}): Promise<T> => {
-        // Keep credentials on the configured origin, including for low-level callers
-        const url = buildUrl(root, path, options);
-        const headers = new Headers(options.headers);
-        headers.set("Authorization", `Bearer ${token}`);
-        headers.set("Accept", "application/json");
+    return async <T>(
+        method: HttpMethod,
+        path: string,
+        options: RawOptions = {},
+    ): Promise<T> => {
+        try {
+            // Validate the request before sending credentials or starting a retry loop
+            const { responseType = "json", signal, timeoutMs } = options;
+            if (!METHODS.has(method) || !RESPONSE_TYPES.has(responseType))
+                throw new TypeError(
+                    "Unsupported HTTP method or response format.",
+                );
+            if (
+                (method === "GET" || method === "HEAD") &&
+                options.body !== undefined
+            )
+                throw new TypeError("Read requests cannot include a body.");
 
-        // Only the generic request boundary accepts an unverified response type
-        const result = await send({
-            url: url.href,
-            headers,
-            method: (options.method ?? "GET").toUpperCase(),
-            body: options.body,
-            signal: options.signal,
-            credentials: [token],
-        });
-        return result as T;
+            // Bind authentication after checking the final URL and user headers
+            const url = buildUrl(root, path, options);
+            const headers = new Headers(options.headers);
+            for (const name of [
+                "authorization",
+                "proxy-authorization",
+                "host",
+                "cookie",
+            ])
+                if (headers.has(name))
+                    throw new TypeError("Reserved request header.");
+            headers.set("Authorization", `Bearer ${token}`);
+            if (!headers.has("Accept"))
+                headers.set("Accept", "application/json");
+
+            // Only the generic request boundary accepts an unchecked response type
+            const credentials = [token];
+            const body = encodeBody(options.body, headers, credentials);
+            const result = await send({
+                url: url.href,
+                method,
+                headers,
+                body,
+                credentials,
+                signal,
+                timeoutMs,
+                responseType,
+                // Obtaining a signed grant is a workflow step even though it uses GET
+                singleAttempt:
+                    url.pathname.endsWith("/media/upload/") ||
+                    url.pathname.endsWith("/media/upload"),
+            });
+            return result as T;
+        } catch (error) {
+            throw toEventbriteError(error);
+        }
     };
 };
 
@@ -144,9 +204,9 @@ const buildUrl = (root: string, endpoint: string, options: RawOptions): URL => {
 
     // Preserve false and zero while encoding list filters as comma-separated values
     const url = new URL(root + endpoint);
-    const query: Query = options.query ?? {};
+    const query: Query = options.params ?? {};
     for (const [name, value] of Object.entries(query)) {
-        if (value === undefined) continue;
+        if (value === undefined || value === null) continue;
         url.searchParams.set(
             name,
             Array.isArray(value) ? value.join(",") : String(value),
@@ -164,7 +224,7 @@ const buildUrl = (root: string, endpoint: string, options: RawOptions): URL => {
 
     // Check decoded keys from both the inline query and the supplied filters
     for (const key of url.searchParams.keys())
-        if (/^(?:access_token|token|client_secret)$/i.test(key))
+        if (CREDENTIAL.test(key))
             throw new TypeError(
                 "Pass credentials to the client instead of the query string.",
             );
@@ -185,3 +245,55 @@ const join = (value: Strings): string =>
 const isExpansionList = (
     value: Strings | Record<string, Strings>,
 ): value is Strings => typeof value === "string" || Array.isArray(value);
+
+/**
+ * Prepare a reusable body while collecting secrets that the API might echo.
+ *
+ * @param value - Native Eventbrite input or an already encoded request body.
+ * @param headers - A private copy of the caller's headers.
+ * @param credentials - Request-scoped secrets to redact from diagnostics.
+ *
+ * @returns A Fetch body, or undefined for a bodyless operation.
+ *
+ * @throws {TypeError} If the input cannot be represented as a request body.
+ */
+const encodeBody = (
+    value: unknown,
+    headers: Headers,
+    credentials: string[],
+): BodyInit | undefined => {
+    // Let Fetch set multipart boundaries and the form content type
+    if (value instanceof FormData || value instanceof URLSearchParams) {
+        for (const [key, entry] of value)
+            if (CREDENTIAL.test(key) && typeof entry === "string")
+                credentials.push(entry);
+        return value;
+    }
+    if (
+        value === undefined ||
+        typeof value === "string" ||
+        value instanceof Blob ||
+        value instanceof ArrayBuffer
+    )
+        return value;
+    if (ArrayBuffer.isView(value))
+        return new Uint8Array(
+            value.buffer,
+            value.byteOffset,
+            value.byteLength,
+        ).slice();
+    if (value instanceof ReadableStream)
+        throw new TypeError("Use a buffered request body.");
+
+    // Keep native field names, false, zero and null intact in nested payloads
+    if (!headers.has("Content-Type"))
+        headers.set("Content-Type", "application/json");
+    const json = JSON.stringify(value, (key: string, field: unknown) => {
+        if (CREDENTIAL.test(key) && typeof field === "string")
+            credentials.push(field);
+        return field;
+    });
+    if (json === undefined)
+        throw new TypeError("Expected a serialisable body.");
+    return json;
+};

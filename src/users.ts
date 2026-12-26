@@ -1,19 +1,21 @@
 import { ResourceApi } from "./baseApi";
+import type { Controls } from "./expansions";
 import { path } from "./request";
-import type { RequestOptions, Resource } from "./types";
+import { type EventbriteResult, toResult } from "./result";
+import type { Resource } from "./types";
 
 export interface Email {
     email: string;
-    primary: boolean;
+    primary?: boolean;
     verified?: boolean;
 }
 
 export interface User extends Resource {
     name?: string;
-    firstName?: string;
-    lastName?: string;
-    imageId?: string | null;
-    isPublic?: boolean;
+    first_name?: string;
+    last_name?: string;
+    image_id?: string | null;
+    is_public?: boolean;
     emails?: Email[];
 }
 
@@ -22,24 +24,24 @@ export class UserApi extends ResourceApi {
     /**
      * Identify the account represented by this client's bearer token.
      *
-     * @param options - Expansions and request controls.
+     * @param options - Optional headers, deadline and cancellation signal.
      *
-     * @returns The signed-in user's profile, including email addresses when
-     *     available.
+     * @returns The signed-in user's profile with any available email addresses.
      */
-    me(options?: RequestOptions): Promise<User> {
-        return this.api.get("/users/me/", options);
+    me(options: Controls = {}): Promise<EventbriteResult<User>> {
+        return toResult(() => this.api.get<User>("/users/me/", options));
     }
 
     /**
      * Look up a profile using the current account's permissions.
      *
-     * @param id - The Eventbrite user ID to look up.
-     * @param options - Expansions and request controls.
+     * @param options - The Eventbrite user ID and request controls.
      *
      * @returns The profile fields visible to the caller.
      */
-    get(id: string, options?: RequestOptions): Promise<User> {
-        return this.api.get(path`/users/${id}/`, options);
+    get(options: Controls & { user: string }): Promise<EventbriteResult<User>> {
+        return toResult(() =>
+            this.api.get<User>(path`/users/${options.user}/`, options),
+        );
     }
 }

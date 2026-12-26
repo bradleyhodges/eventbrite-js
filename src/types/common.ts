@@ -5,7 +5,7 @@
 export interface Money {
     currency: string;
     value: number;
-    majorValue?: string;
+    major_value?: string;
     display: string;
 }
 
@@ -21,17 +21,17 @@ export interface AddressInput {
 }
 
 export interface Address {
-    address1?: string | null;
-    address2?: string | null;
+    address_1?: string | null;
+    address_2?: string | null;
     city?: string | null;
     region?: string | null;
-    postalCode?: string | null;
+    postal_code?: string | null;
     country?: string;
     latitude?: string | null;
     longitude?: string | null;
-    localizedAddressDisplay?: string;
-    localizedAreaDisplay?: string;
-    localizedMultiLineAddressDisplay?: string[];
+    localized_address_display?: string;
+    localized_area_display?: string;
+    localized_multi_line_address_display?: string[];
 }
 
 export interface Deleted {
@@ -47,4 +47,13 @@ export interface EventTime {
 
 export interface LocalTime extends EventTime {
     local: string;
+}
+
+/** Marketing preferences for the address on an order or attendee record. */
+export interface ContactListPreferences {
+    _type?:
+        | "attendee_contact_list_preferences"
+        | "order_contact_list_preferences";
+    has_contact_list: boolean;
+    has_opted_in: boolean;
 }

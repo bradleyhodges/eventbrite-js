@@ -1,47 +1,53 @@
 import type { Attendee } from "./attendees";
-import { ResourceApi } from "./baseApi";
+import {
+    CollectionService,
+    type Exclusive,
+    filters,
+    type ListEndpoint,
+} from "./baseApi";
 import type { Event, TimeFilter } from "./events";
+import type { Controls, Expand, Expanded, ReadOptions } from "./expansions";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
+import { type EventbriteResult, toResult } from "./result";
 import type { TicketBuyerSettings } from "./tickets";
-import type {
-    ListOptions,
-    Money,
-    Page,
-    RequestOptions,
-    Resource,
-    Strings,
-} from "./types";
+import type { ContactListPreferences, Money, Resource, Strings } from "./types";
 
 export interface Costs {
-    basePrice: Money;
+    base_price: Money;
     gross: Money;
-    eventbriteFee: Money;
-    paymentFee: Money;
+    eventbrite_fee: Money;
+    payment_fee: Money;
     tax: Money;
-    displayPrice?: Money;
-    displayFee?: Money;
-    displayTax?: Money;
-    priceBeforeDiscount?: Money;
-    discountAmount?: Money;
-    discountType?: string;
+    display_price?: Money;
+    display_fee?: Money;
+    display_tax?: Money;
+    price_before_discount?: Money;
+    discount_amount?: Money;
+    discount_type?: string;
 }
 
 export interface Order extends Resource {
     created: string;
     changed: string;
     name?: string;
-    firstName?: string;
-    lastName?: string;
+    first_name?: string;
+    last_name?: string;
     email?: string;
     costs?: Costs;
-    eventId: string;
-    event?: Event;
-    attendees?: Attendee[];
-    timeRemaining?: number | null;
-    status: string;
-    ticketBuyerSettings?: TicketBuyerSettings;
-    surveyResponses?: Record<string, unknown>;
-    contactListPreferences?: Record<string, unknown>;
+    event_id: string;
+    event?: Event | null;
+    attendees?: Attendee[] | null;
+    time_remaining?: number | null;
+    status?: string;
+    ticket_buyer_settings?: TicketBuyerSettings;
+    merchandise?: unknown;
+    concierge?: unknown;
+    refund_requests?: Record<string, unknown>[] | null;
+    answers?: Record<string, unknown>[] | null;
+    survey?: Record<string, unknown> | null;
+    survey_responses?: Record<string, unknown>;
+    contact_list_preferences?: ContactListPreferences | null;
 }
 
 export type OrderFilters = {
@@ -81,133 +87,108 @@ export interface RefundInput {
 }
 
 export interface RefundPolicy {
-    refundRetentionPolicy: "enable_retain_fee" | "no_retain_fee";
-    retainReasons: RefundReason[];
-    noRetainReasons: RefundReason[];
+    refund_retention_policy: "enable_retain_fee" | "no_retain_fee";
+    retain_reasons: RefundReason[];
+    no_retain_reasons: RefundReason[];
 }
 
-type OrderPage = Page<"orders", Order>;
+export type OrderListOptions = PageOptions &
+    ReadOptions<"order"> &
+    Exclusive<
+        | ({ organization: string } & OrderFilters)
+        | ({
+              event: string;
+              last_item_seen?: string;
+              refund_request_statuses?: Strings;
+          } & OrderFilters)
+        | { user: string; changed_since?: string; time_filter?: TimeFilter }
+    >;
 
-/** Read orders and inspect retention policies before requesting a full refund. */
-export class OrdersApi extends ResourceApi {
-    /**
-     * Retrieve a purchase and optionally its individual registrations.
-     *
-     * @param id - The order ID.
-     * @param options - Expand `attendees` to load registrations with the order.
-     *
-     * @returns The order with the buyer details available to the caller.
-     */
-    get(id: string, options?: RequestOptions): Promise<Order> {
-        return this.api.get(path`/orders/${id}/`, options);
+const orderFilters = [
+    "status",
+    "changed_since",
+    "only_emails",
+    "exclude_emails",
+];
+
+export class OrdersApi extends CollectionService<Order, OrderListOptions> {
+    /** Only event orders support filtering by refund request status. */
+    protected endpoint(options: OrderListOptions): ListEndpoint {
+        const base = { key: "orders", kind: "order" } as const;
+        if (options.organization !== undefined)
+            return {
+                ...base,
+                path: path`/organizations/${options.organization}/orders/`,
+                params: filters(options, ["organization"], orderFilters),
+            };
+        if (options.user !== undefined)
+            return {
+                ...base,
+                path: path`/users/${options.user}/orders/`,
+                params: filters(
+                    options,
+                    ["user"],
+                    ["changed_since", "time_filter"],
+                ),
+            };
+        return {
+            ...base,
+            path: path`/events/${options.event}/orders/`,
+            params: filters(
+                options,
+                ["event"],
+                [...orderFilters, "last_item_seen", "refund_request_statuses"],
+            ),
+        };
     }
 
-    /**
-     * Read purchases across events managed by one organisation.
-     *
-     * @param organizationId - The organisation managing the events.
-     * @param options - Status, buyer email, `changed_since` and page selection.
-     *
-     * @returns One page of orders, each with its source `eventId`.
-     */
-    listByOrganization(
-        organizationId: string,
-        options?: ListOptions<OrderFilters>,
-    ): Promise<OrderPage> {
-        return this.api.list(
-            path`/organizations/${organizationId}/orders/`,
-            "orders",
-            options,
+    /** Read an order and its requested relationships. */
+    get<const E extends Expand<"order"> | undefined = undefined>(
+        options: Controls & { order: string; expand?: E },
+    ): Promise<EventbriteResult<Expanded<Order, "order", E>>> {
+        return toResult(() =>
+            this.api.get<Expanded<Order, "order", E>>(
+                path`/orders/${options.order}/`,
+                options,
+                undefined,
+                "order",
+            ),
         );
     }
 
-    /**
-     * Read purchases for a single event, including orders under refund review.
-     *
-     * @param eventId - The event for which tickets were ordered.
-     * @param options - Order filters, refund request statuses and page selection.
-     *
-     * @returns One page of matching orders.
-     */
-    listByEvent(
-        eventId: string,
-        options?: ListOptions<
-            OrderFilters & {
-                last_item_seen?: string;
-                refund_request_statuses?: Strings;
-            }
-        >,
-    ): Promise<OrderPage> {
-        return this.api.list(
-            path`/events/${eventId}/orders/`,
-            "orders",
-            options,
-        );
-    }
-
-    /**
-     * Find orders placed by a buyer using the current account's permissions.
-     *
-     * @param userId - The buyer's ID or `me` for the token owner.
-     * @param options - Select a time period or changes since a given timestamp.
-     *
-     * @returns One page of purchases visible to the caller.
-     */
-    listByUser(
-        userId: string,
-        options?: ListOptions<{
-            changed_since?: string;
-            time_filter?: TimeFilter;
-        }>,
-    ): Promise<OrderPage> {
-        return this.api.list(path`/users/${userId}/orders/`, "orders", options);
-    }
-
-    /**
-     * Check which fees Eventbrite would retain for a proposed refund.
-     *
-     * @param id - The order ID.
-     * @param options - Set `refund_reason_code` and `total_refund_amount` in
-     *     `query` to evaluate a specific refund.
-     *
-     * @returns The applicable policy and the reasons for retaining or returning
-     *     fees.
-     */
+    /** Check which fees are retained for a potential refund. */
     getRetentionPolicy(
-        id: string,
-        options?: RequestOptions<{
+        options: Controls & {
+            order: string;
             refund_reason_code?: RefundReason;
             total_refund_amount?: string;
-        }>,
-    ): Promise<RefundPolicy> {
-        return this.api.get(
-            path`/orders/${id}/get_retention_policy_information/`,
-            options,
+        },
+    ): Promise<EventbriteResult<RefundPolicy>> {
+        return toResult(() =>
+            this.api.get<RefundPolicy>(
+                path`/orders/${options.order}/get_retention_policy_information/`,
+                options,
+                {
+                    refund_reason_code: options.refund_reason_code,
+                    total_refund_amount: options.total_refund_amount,
+                },
+            ),
         );
     }
 
-    /**
-     * Submit a full refund for an order once.
-     *
-     * @param id - The order ID.
-     * @param refund - The reason and optional delivery, notification and
-     *     retention choices.
-     * @param options - Expansions and request controls.
-     *
-     * @returns A promise that resolves without a body when Eventbrite accepts the
-     *     request.
-     *
-     * @throws {EventbriteError} If the request fails, including when the outcome
-     *     is unknown.
-     *
-     * @remarks If the connection fails, check the order before submitting again.
-     *     The SDK never retries a refund automatically.
-     */
+    /** Submit one refund on an eligible account. Check error even when data is null. */
     refund(
-        id: string,
-        refund: RefundInput,
-        options?: RequestOptions,
-    ): Promise<void> {
-        return this.api.submit(path`/orders/${id}/refunds/`, refund, options);
+        options: Controls & { order: string; input: RefundInput },
+    ): Promise<EventbriteResult<null>> {
+        return toResult(() => {
+            // An untyped caller must never submit a refund without the required reason
+            if (!options.input?.reason?.trim())
+                throw new TypeError("A refund reason is required.");
+            return this.api.submit(
+                path`/orders/${options.order}/refunds/`,
+                options.input,
+                options,
+            );
+        });
     }
 }

@@ -1,7 +1,12 @@
-import type { BaseApi } from "./baseApi";
 import { EventbriteError, isRecord } from "./errors";
+import type { Controls } from "./expansions";
 import { path } from "./request";
-import type { RequestOptions, Resource, TransportOptions } from "./types";
+import { type EventbriteResult, toResult } from "./result";
+import type { JSONRequest, Resource, SdkConfig } from "./types";
+
+const UPLOAD_PATH = "/media/upload/";
+const EVENTBRITE_BUCKET =
+    "https://s3.amazonaws.com/eventbrite-uploader-incoming-prod/";
 
 export type ImageType =
     | "image-event-logo"
@@ -14,26 +19,10 @@ export type ImageType =
 export interface Image extends Resource {
     url: string;
     original?: { url: string; width: number; height: number };
-    aspectRatio?: string;
-    edgeColor?: string;
-    edgeColorSet?: boolean;
-    cropMask?: {
-        topLeft: { x: number; y: number };
-        width: number;
-        height: number;
-    };
-}
-
-/**
- * Temporary credentials for one multipart transfer. Keep the token private and
- * preserve the exact spelling and case of all `uploadData` keys.
- */
-export interface UploadInstructions {
-    uploadUrl: string;
-    uploadMethod: string;
-    uploadData: Record<string, string>;
-    uploadToken: string;
-    fileParameterName: string;
+    aspect_ratio?: string;
+    edge_color?: string | null;
+    edge_color_set?: boolean;
+    crop_mask?: CropMask | null;
 }
 
 export interface CropMask {
@@ -42,213 +31,296 @@ export interface CropMask {
     height: number;
 }
 
-export interface UploadOptions {
-    signal?: AbortSignal;
+/**
+ * Temporary credentials for one multipart transfer. Keep the token private
+ * and preserve the exact spelling and case of the signed upload_data keys.
+ */
+export interface UploadInstructions {
+    upload_url: string;
+    upload_method: "POST";
+    upload_data: Record<string, string>;
+    upload_token: string;
+    file_parameter_name: string;
+}
+
+export interface GetMediaOptions extends Controls {
+    media: string;
+    width?: number;
+    height?: number;
+}
+
+export interface PrepareUploadOptions extends Controls {
+    type: ImageType;
+}
+
+export interface CompleteUploadOptions extends Controls {
+    upload_token: string;
+    crop_mask?: CropMask;
+}
+
+export interface UploadOptions extends PrepareUploadOptions {
+    file: Blob;
+    /** Defaults to the File's name, or "image" for a plain Blob. */
     filename?: string;
-    cropMask?: CropMask;
+    crop_mask?: CropMask;
 }
 
 export interface MediaApi {
     /**
-     * Fetch an uploaded image at the requested dimensions.
+     * Look up an image by its media ID.
      *
-     * @param id - The media ID, such as an event's `logoId`.
-     * @param options - Use `query.width` and `query.height` to request a resized
-     *     image.
+     * @param options - Media ID and optional thumbnail dimensions.
      *
-     * @returns The image URL and any available original dimensions and crop
-     *     details.
+     * @returns The image URL and available metadata, or a service error.
      */
-    get: (
-        id: string,
-        options?: RequestOptions<{ width?: number; height?: number }>,
-    ) => Promise<Image>;
+    get(options: GetMediaOptions): Promise<EventbriteResult<Image>>;
+
     /**
-     * Request temporary multipart form fields for a manual transfer.
+     * Obtain signed form fields for a manual upload. Verify the destination
+     * and send only these fields and the file, without the API bearer token.
      *
-     * @param type - The intended use of the image, such as `image-event-logo`.
-     * @param options - Expansions and request controls.
+     * @param options - Intended use of the image and request controls.
      *
-     * @returns The destination, signed fields, file field name and completion
-     *     token.
-     *
-     * @remarks Prefer `upload` for an end-to-end transfer. When handling the file
-     *     separately, keep the API bearer token out of the multipart request.
+     * @returns A single-use grant or a service error.
      */
-    prepareUpload: (
-        type: ImageType,
-        options?: RequestOptions,
-    ) => Promise<UploadInstructions>;
+    prepareUpload(
+        options: PrepareUploadOptions,
+    ): Promise<EventbriteResult<UploadInstructions>>;
+
     /**
-     * Register an image after a confirmed file transfer.
+     * Register a successfully transferred image with Eventbrite.
      *
-     * @param uploadToken - The token from the grant used to transfer this file.
-     * @param cropMask - Optional crop rectangle in the source image.
-     * @param options - Expansions and request controls.
+     * @param options - Single-use upload token and optional crop rectangle.
      *
-     * @returns The image record with an ID suitable for an event or content
-     *     module.
+     * @returns The registered image or a service error.
      */
-    completeUpload: (
-        uploadToken: string,
-        cropMask?: CropMask,
-        options?: RequestOptions,
-    ) => Promise<Image>;
+    completeUpload(
+        options: CompleteUploadOptions,
+    ): Promise<EventbriteResult<Image>>;
+
     /**
-     * Obtain a grant, transfer the file and register the uploaded image.
+     * Obtain a grant, transfer the file once, then register it with Eventbrite.
      *
-     * @param type - The intended use of the image, such as `image-event-logo`.
-     * @param file - The image bytes to send to the signed destination.
-     * @param options - A filename, crop rectangle and cancellation signal for the
-     *     workflow.
+     * @param options - The image, its use and optional crop. The timeout applies
+     *     separately to each request. Cancellation applies to all three.
      *
-     * @returns The registered image once all three requests have succeeded.
-     *
-     * @throws {EventbriteError} If the grant, destination, file transfer or
-     *     registration fails.
+     * @returns The registered image or a failure from the first unsuccessful step.
      *
      * @example
-     * const image = await client.media.upload("image-event-logo", file, {
+     * const { data, error } = await client.media.upload({
+     *     type: "image-event-logo",
+     *     file,
      *     filename: "logo.png",
      * });
-     * await client.events.update(eventId, { logo_id: image.id });
+     * if (!error) await client.events.update({ event, input: { logo_id: data.id } });
      */
-    upload: (
-        type: ImageType,
-        file: Blob,
-        options?: UploadOptions,
-    ) => Promise<Image>;
+    upload(options: UploadOptions): Promise<EventbriteResult<Image>>;
 }
 
 /**
- * Separate authenticated media requests from the signed file transfer.
+ * Share authenticated requests between manual and composed media operations.
+ * Only the outer service call converts a failure to a result.
  *
- * @param api - The account's authenticated resource client.
- * @param config - Trusted Fetch implementation and timeout for the transfer.
+ * @param request - The client's authenticated request function.
+ * @param config - Trusted Fetch implementation and default transfer timeout.
  *
- * @returns Image lookup, manual upload steps and a complete upload workflow.
+ * @returns Image lookup and upload methods scoped to this account.
  */
-export const media = (api: BaseApi, config: TransportOptions): MediaApi => {
-    // Use a separate request without the resource client's default bearer header
+export const media = (request: JSONRequest, config: SdkConfig): MediaApi => {
+    // Keep signed transfers isolated from the API client's default headers
     const fetchFile = config.fetch ?? globalThis.fetch;
-    const timeoutMs = config.timeoutMs ?? 15_000;
+    const defaultTimeout = config.timeoutMs ?? 15_000;
 
-    /**
-     * Obtain a grant for the selected image purpose.
-     *
-     * @param type - The intended use of the image, such as `image-event-logo`.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The signed form details required before sending bytes.
-     */
-    const prepareUpload = (
-        type: ImageType,
-        options?: RequestOptions,
-    ): Promise<UploadInstructions> =>
-        api.get("/media/upload/", {
-            ...options,
-            query: { ...options?.query, type },
+    /** Check the entire grant before exposing signed fields or sending a file. */
+    const prepare = async ({
+        type,
+        headers,
+        signal,
+        timeoutMs,
+    }: PrepareUploadOptions): Promise<UploadInstructions> => {
+        if (!nonEmpty(type)) throw new TypeError("An image type is required.");
+
+        const grant = await request("GET", UPLOAD_PATH, {
+            params: { type },
+            headers,
+            signal,
+            timeoutMs,
         });
+        if (!isGrant(grant)) throw new EventbriteError("INVALID_UPLOAD_GRANT");
+        return grant;
+    };
 
-    /**
-     * Associate the transferred image with the authenticated account.
-     *
-     * @param uploadToken - The token from the grant used to transfer this file.
-     * @param cropMask - Optional crop rectangle in the source image.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The resulting media resource.
-     */
-    const completeUpload = (
-        uploadToken: string,
-        cropMask?: CropMask,
-        options?: RequestOptions,
-    ): Promise<Image> =>
-        api.post(
-            "/media/upload/",
-            { upload_token: uploadToken, crop_mask: cropMask },
-            options,
-        );
+    /** Submit only the grant token and optional crop to the registration endpoint. */
+    const complete = async ({
+        upload_token,
+        crop_mask,
+        headers,
+        signal,
+        timeoutMs,
+    }: CompleteUploadOptions): Promise<Image> => {
+        if (!nonEmpty(upload_token))
+            throw new TypeError("An upload token is required.");
 
-    /**
-     * Transfer the file once without forwarding account headers or following
-     * redirects.
-     *
-     * @param type - The intended use of the image, such as `image-event-logo`.
-     * @param file - The image bytes to send to the signed destination.
-     * @param options - Filename, crop settings and a signal shared by all stages.
-     *
-     * @returns The image after Eventbrite registers the transfer.
-     *
-     * @throws {EventbriteError} If the grant, destination, file transfer or
-     *     registration fails.
-     */
-    const upload = async (
-        type: ImageType,
-        file: Blob,
-        options: UploadOptions = {},
-    ): Promise<Image> => {
-        // Require a usable POST grant before constructing the multipart request
-        const { signal } = options;
-        const grant = await prepareUpload(type, { signal });
-        if (
-            !URL.canParse(grant.uploadUrl) ||
-            grant.uploadMethod !== "POST" ||
-            !grant.fileParameterName ||
-            !grant.uploadToken ||
-            !isRecord(grant.uploadData)
-        )
-            throw new EventbriteError("INVALID_UPLOAD_GRANT");
-
-        // Confine file bytes and signed fields to Eventbrite's upload origin
-        const target = new URL(grant.uploadUrl);
-        if (
-            target.origin !== "https://www.eventbrite.com" ||
-            target.username ||
-            target.password
-        )
-            throw new EventbriteError("INVALID_UPLOAD_DESTINATION");
-
-        // Signed form keys are case sensitive and the file must be the last field
-        const form = new FormData();
-        for (const [key, value] of Object.entries(grant.uploadData))
-            form.append(key, value);
-        form.append(grant.fileParameterName, file, options.filename ?? "image");
-
-        // Bound the transfer independently of the grant and registration requests
-        const timeout = AbortSignal.timeout(timeoutMs);
-        const response = await fetchFile(target.href, {
-            body: form,
-            method: "POST",
-            signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-            redirect: "error",
-            credentials: "omit",
-        }).catch(() => {
-            // Preserve caller cancellation and discard network errors containing signed data
-            signal?.throwIfAborted();
-            throw new EventbriteError(
-                timeout.aborted ? "TIMEOUT" : "UPLOAD_FAILED",
-            );
+        const response = await request("POST", UPLOAD_PATH, {
+            body: { upload_token, crop_mask },
+            headers,
+            signal,
+            timeoutMs,
         });
-
-        // Release the unused response body even when the transfer failed
-        await response.body?.cancel();
-        if (!response.ok)
-            throw new EventbriteError("UPLOAD_FAILED", {
-                status: response.status,
-            });
-
-        // Associate the original grant with the final image only after a successful upload
-        return completeUpload(grant.uploadToken, options.cropMask, { signal });
+        return readImage(response);
     };
 
     return {
-        get: (
-            id: string,
-            options?: RequestOptions<{ width?: number; height?: number }>,
-        ): Promise<Image> => api.get(path`/media/${id}/`, options),
-        prepareUpload,
-        completeUpload,
-        upload,
+        get: (options: GetMediaOptions) =>
+            toResult(async () => {
+                const { media, width, height, headers, signal, timeoutMs } =
+                    options;
+                const response = await request("GET", path`/media/${media}/`, {
+                    params: { width, height },
+                    headers,
+                    signal,
+                    timeoutMs,
+                });
+                return readImage(response);
+            }),
+        prepareUpload: (options: PrepareUploadOptions) =>
+            toResult(() => prepare(options)),
+        completeUpload: (options: CompleteUploadOptions) =>
+            toResult(() => complete(options)),
+        upload: (options: UploadOptions) =>
+            toResult(async () => {
+                // Avoid requesting a single-use grant for an unusable file
+                const {
+                    file,
+                    filename,
+                    crop_mask,
+                    headers,
+                    signal,
+                    timeoutMs,
+                } = options;
+                if (!(file instanceof Blob))
+                    throw new TypeError("An image Blob is required.");
+
+                // Register only after a confirmed transfer, never replaying earlier steps
+                const grant = await prepare(options);
+                await transfer(
+                    fetchFile,
+                    grant,
+                    { file, filename, signal },
+                    timeoutMs ?? defaultTimeout,
+                );
+                return complete({
+                    upload_token: grant.upload_token,
+                    crop_mask,
+                    headers,
+                    signal,
+                    timeoutMs,
+                });
+            }),
     };
+};
+
+/** Accept both the media resource and a registration envelope containing it. */
+const readImage = (response: unknown): Image => {
+    const image =
+        isRecord(response) && "image" in response ? response.image : response;
+    if (!isImage(image)) throw new EventbriteError("INVALID_RESPONSE");
+    return image;
+};
+
+const isImage = (value: unknown): value is Image =>
+    isRecord(value) && nonEmpty(value.id) && nonEmpty(value.url);
+
+/** Reject malformed grants and prevent a second form field masquerading as the file. */
+const isGrant = (grant: unknown): grant is UploadInstructions =>
+    isRecord(grant) &&
+    grant.upload_method === "POST" &&
+    nonEmpty(grant.upload_url) &&
+    URL.canParse(grant.upload_url) &&
+    nonEmpty(grant.upload_token) &&
+    nonEmpty(grant.file_parameter_name) &&
+    isRecord(grant.upload_data) &&
+    !Object.hasOwn(grant.upload_data, grant.file_parameter_name) &&
+    Object.values(grant.upload_data).every(
+        (value: unknown) => typeof value === "string",
+    );
+
+const nonEmpty = (value: unknown): value is string =>
+    typeof value === "string" && value.trim().length > 0;
+
+/**
+ * Send one signed multipart request without account credentials or redirects.
+ * Discard the response body and avoid reflecting signed data in errors.
+ *
+ * @param fetchFile - Fetch implementation without API headers.
+ * @param grant - Validated multipart upload instructions.
+ * @param options - File, optional filename override and caller signal.
+ * @param timeoutMs - Time allowed for this transfer in milliseconds.
+ *
+ * @throws {EventbriteError} If the destination is untrusted or the transfer fails.
+ */
+const transfer = async (
+    fetchFile: typeof globalThis.fetch,
+    grant: UploadInstructions,
+    {
+        file,
+        filename,
+        signal,
+    }: Pick<UploadOptions, "file" | "filename" | "signal">,
+    timeoutMs: number,
+): Promise<void> => {
+    // The documented S3 destination is one bucket on a shared host
+    const target = new URL(grant.upload_url);
+    if (
+        target.protocol !== "https:" ||
+        target.username ||
+        target.password ||
+        (target.origin !== "https://www.eventbrite.com" &&
+            target.href !== EVENTBRITE_BUCKET)
+    )
+        throw new EventbriteError("INVALID_UPLOAD_DESTINATION");
+
+    // Preserve case-sensitive signed form keys and append the binary part last
+    const form = new FormData();
+    for (const [key, value] of Object.entries(grant.upload_data))
+        form.append(key, value);
+    form.append(
+        grant.file_parameter_name,
+        file,
+        filename ?? (file instanceof File ? file.name : "image"),
+    );
+
+    // Honour cancellation between the grant and the transfer as well as during Fetch
+    const deadline = new AbortController();
+    const combined = signal
+        ? AbortSignal.any([signal, deadline.signal])
+        : deadline.signal;
+    const timer = setTimeout(() => deadline.abort(), timeoutMs);
+    let response: Response;
+    try {
+        combined.throwIfAborted();
+        response = await fetchFile(target.href, {
+            body: form,
+            method: "POST",
+            signal: combined,
+            redirect: "error",
+            credentials: "omit",
+        });
+        await response.body?.cancel();
+        combined.throwIfAborted();
+    } catch {
+        if (signal?.aborted) throw new EventbriteError("ABORTED");
+        throw new EventbriteError(
+            deadline.signal.aborted ? "TIMEOUT" : "UPLOAD_FAILED",
+            { attempts: 1 },
+        );
+    } finally {
+        clearTimeout(timer);
+    }
+
+    if (!response.ok)
+        throw new EventbriteError("UPLOAD_FAILED", {
+            status: response.status,
+            attempts: 1,
+        });
 };

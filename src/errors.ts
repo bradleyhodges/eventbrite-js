@@ -14,6 +14,8 @@ export class EventbriteError extends Error {
     readonly argumentErrors?: ArgumentErrors;
     readonly retryAfterMs?: number;
     readonly requestId?: string;
+    /** Attempts sent by the transport, including the first request. */
+    readonly attempts?: number;
 
     /**
      * Build a stable error message from a provider or SDK code.
@@ -29,6 +31,7 @@ export class EventbriteError extends Error {
             argumentErrors?: ArgumentErrors;
             retryAfterMs?: number;
             requestId?: string;
+            attempts?: number;
         } = {},
     ) {
         super(`Eventbrite request failed (${code}).`);
@@ -38,8 +41,26 @@ export class EventbriteError extends Error {
         this.argumentErrors = details.argumentErrors;
         this.retryAfterMs = details.retryAfterMs;
         this.requestId = details.requestId;
+        this.attempts = details.attempts;
     }
 }
+
+/**
+ * Preserve SDK diagnostics when converting a throwing operation to a result.
+ * Untrusted exception messages and causes may contain URLs or credentials.
+ *
+ * @param error - A value caught at a request or service boundary.
+ *
+ * @returns A typed failure for the caller.
+ */
+export const toEventbriteError = (error: unknown): EventbriteError => {
+    if (error instanceof EventbriteError) return error;
+    if (error instanceof Error && error.name === "AbortError")
+        return new EventbriteError("ABORTED");
+    if (error instanceof TypeError || error instanceof RangeError)
+        return new EventbriteError("VALIDATION_ERROR");
+    return new EventbriteError("UNKNOWN_ERROR");
+};
 
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
@@ -50,6 +71,8 @@ export const isRecord = (value: unknown): value is Record<string, unknown> =>
  * @param response - The unsuccessful response with its status and headers.
  * @param data - The parsed body, if available.
  * @param credentials - Request secrets to remove from reflected values.
+ * @param attempts - Number of requests already sent.
+ * @param now - Current time in milliseconds for date-based retry headers.
  *
  * @returns An error with selected fields and any applicable retry delay.
  */
@@ -57,6 +80,8 @@ export const responseError = (
     response: Response,
     data: unknown,
     credentials: readonly string[],
+    attempts: number,
+    now: number,
 ): EventbriteError => {
     // Handle proxy errors and malformed payloads without assuming a v3 error object
     const body = isRecord(data) ? data : {};
@@ -71,14 +96,18 @@ export const responseError = (
      *
      * @returns The string with known request secrets replaced.
      */
-    const clean = (value: string): string =>
-        credentials.reduce(
-            (message: string, credential: string) =>
-                message
-                    .replaceAll(credential, "[redacted]")
-                    .replaceAll(encodeURIComponent(credential), "[redacted]"),
-            value,
-        );
+    const clean = (value: string): string => {
+        let result = value;
+        for (const credential of credentials) {
+            if (!credential) continue;
+            const encoded = encodeURIComponent(credential);
+            result = result
+                .replaceAll(credential, "[redacted]")
+                .replaceAll(encoded, "[redacted]")
+                .replaceAll(encoded.replaceAll("%20", "+"), "[redacted]");
+        }
+        return result;
+    };
 
     // Keep unexpected provider text out of the exception message
     const code =
@@ -106,6 +135,7 @@ export const responseError = (
     // Prefer Retry-After and consult rate-limit buckets only for throttled requests
     const requestId = response.headers.get("x-request-id");
     return new EventbriteError(code, {
+        attempts,
         status: response.status,
         description:
             typeof body.error_description === "string"
@@ -114,7 +144,7 @@ export const responseError = (
         argumentErrors,
         requestId: requestId ? clean(requestId) : undefined,
         retryAfterMs:
-            parseRetryAfter(response.headers.get("retry-after")) ??
+            parseRetryAfter(response.headers.get("retry-after"), now) ??
             (response.status === 429
                 ? resetDelay(response.headers.get("x-rate-limit"))
                 : undefined),
@@ -147,11 +177,15 @@ const resetDelay = (header: string | null): number | undefined => {
  * Convert both HTTP forms of Retry-After to a relative delay.
  *
  * @param header - The provider's delay in seconds or an HTTP date.
+ * @param now - Current time in milliseconds.
  *
  * @returns A non-negative millisecond delay, or `undefined` for a missing or
  *     invalid value.
  */
-const parseRetryAfter = (header: string | null): number | undefined => {
+const parseRetryAfter = (
+    header: string | null,
+    now: number,
+): number | undefined => {
     // Convert integer delays directly before trying the date parser
     if (!header) return undefined;
     if (/^\d+$/.test(header)) return Number(header) * 1000;
@@ -159,6 +193,6 @@ const parseRetryAfter = (header: string | null): number | undefined => {
     // Allow an immediate retry when the server's deadline has passed
     const timestamp = Date.parse(header);
     return Number.isFinite(timestamp)
-        ? Math.max(0, timestamp - Date.now())
+        ? Math.max(0, timestamp - now)
         : undefined;
 };

@@ -1,15 +1,10 @@
 import { join } from "node:path";
-import ts from "typescript-compiler";
-import type { Sdk } from "../../src";
-import { ROUTES } from "./examples";
-import {
-    createRegistry,
-    type Registry,
-    type Schema,
-    wireName,
-} from "./schemas";
+import ts from "typescript";
+import type { EventbriteClient } from "../../src";
+import { ROUTES, type Route } from "./examples";
+import { createRegistry, type Registry, type Schema } from "./schemas";
 
-export const ROOT = join(import.meta.dirname, "..");
+export const ROOT = join(import.meta.dirname, "..", "..");
 
 const FILTERS: Record<string, string> = {
     page: "One-based page number. Omit when resuming with a continuation.",
@@ -47,11 +42,46 @@ const FILTERS: Record<string, string> = {
     text_codes: "Comma-separated localisation keys.",
 };
 
-interface Example {
-    target: string;
-    args: unknown[];
-    body?: object;
-}
+// Query and JSON fields are already native, so map only SDK path identifiers
+const PATH_FIELDS: Record<string, string> = {
+    user: "user_id",
+    organization: "organization_id",
+    event: "event_id",
+    series: "event_series_id",
+    attendee: "attendee_id",
+    team: "team_id",
+    order: "order_id",
+    venue: "venue_id",
+    format: "format_id",
+    category: "id",
+    subcategory: "subcategory_id",
+    media: "media_id",
+    discount: "discount_id",
+    question: "question_id",
+    inventoryTier: "inventory_tier_id",
+    ticketGroup: "ticket_group_id",
+    ticketClass: "ticket_class_id",
+    webhook: "id",
+    version: "version",
+};
+const CONTROLS = new Set([
+    "input",
+    "signal",
+    "headers",
+    "timeoutMs",
+    "maxPages",
+    "forSale",
+    "password",
+    "upload_token",
+    "crop_mask",
+]);
+const HELPERS = new Set(["iterate", "stream", "pages"]);
+const NON_PUBLIC = ts.ModifierFlags.Private | ts.ModifierFlags.Protected;
+
+// The same category key filters tickets but identifies a path segment on a category lookup
+const isIdentifier = (id: string, key: string): boolean =>
+    Object.hasOwn(PATH_FIELDS, key) &&
+    (key !== "category" || id === "categories.get");
 
 export interface Parameter {
     name: string;
@@ -65,417 +95,574 @@ export interface Parameter {
 
 export interface Contract {
     id: string;
+    operationId: string;
     group: string;
     summary: string;
-    result: string;
-    guidance: string[];
-    failure?: string;
-    deprecated?: string;
-    remarks?: string;
     method: string;
     path: string;
     parameters: Parameter[];
     sample: string;
     request?: Schema;
-    body?: object;
     response?: Schema;
+    route: Route;
+}
+
+interface Method {
+    member: ts.Symbol;
+    signature: ts.Signature;
 }
 
 /**
- * Resolve all public resource signatures using the package source and its JSDoc.
+ * Resolve public service types and check that every HTTP method has an example.
  *
- * @returns The HTTP contracts and the schema components they reference.
+ * @returns HTTP operations, referenced wire components and the incoming webhook model.
  *
- * @throws {Error} If a method has no example or an example has no corresponding method.
+ * @throws {Error} If an example or a public service has drifted from its contract.
  */
 export const readContracts = async (): Promise<{
     contracts: Contract[];
     schemas: Record<string, Schema>;
     notification: Schema;
 }> => {
-    // Compile only SDK source so generation is independent of consumer projects
+    // Compile the same typed examples executed by the offline route suite
     const entry = join(ROOT, "src", "index.ts");
-    const program = ts.createProgram([entry], {
+    const examples = join(ROOT, "scripts", "docs", "examples.ts");
+    const program = ts.createProgram([entry, examples], {
         target: ts.ScriptTarget.ES2022,
         module: ts.ModuleKind.ESNext,
         moduleResolution: ts.ModuleResolutionKind.Bundler,
         strict: true,
-        types: [],
+        types: ["node"],
         skipLibCheck: true,
+        noUncheckedIndexedAccess: true,
     });
-    const checker = program.getTypeChecker();
-    const sdk = program
-        .getSourceFile(entry)
-        ?.statements.find(
-            (node): node is ts.InterfaceDeclaration =>
-                ts.isInterfaceDeclaration(node) && node.name.text === "Sdk",
+    const diagnostics = ts.getPreEmitDiagnostics(program);
+    if (diagnostics.length)
+        throw new Error(
+            ts.formatDiagnostics(diagnostics, {
+                getCurrentDirectory: () => ROOT,
+                getCanonicalFileName: (name: string) => name,
+                getNewLine: () => "\n",
+            }),
         );
-    if (!sdk) throw new Error("Missing public Sdk interface.");
-
-    // Require an example for each public method except the raw request and composed upload
+    const checker = program.getTypeChecker();
     const registry = createRegistry(checker);
-    const examples = await collectExamples();
-    const contracts: Contract[] = [];
-    for (const resource of checker.getTypeAtLocation(sdk).getProperties()) {
+    const client = exportedType(program, entry, "EventbriteClient");
+    const methods = new Map<string, Method>();
+
+    // The singular alias, raw transport and composed upload do not add provider routes
+    for (const resource of client.getProperties()) {
         const group = resource.getName();
-        if (group === "request") continue;
+        if (group === "request" || group === "event") continue;
         for (const member of checker
             .getTypeOfSymbol(resource)
             .getProperties()) {
             const id = `${group}.${member.getName()}`;
-            const signature = checker
+            const [signature] = checker
                 .getTypeOfSymbol(member)
-                .getCallSignatures()[0];
-            if (!signature || id === "media.upload") continue;
-
-            // Fail on drift in either direction, including removed or renamed SDK calls
-            const example = examples.get(id);
-            if (!example) throw new Error(`Missing HTTP example for ${id}`);
-            contracts.push(
-                readMethod(
-                    checker,
-                    registry,
-                    member,
-                    signature,
-                    group,
-                    example,
-                ),
-            );
-            examples.delete(id);
+                .getCallSignatures();
+            if (
+                !signature ||
+                member.declarations?.some((node: ts.Declaration) =>
+                    Boolean(ts.getCombinedModifierFlags(node) & NON_PUBLIC),
+                ) ||
+                HELPERS.has(member.getName()) ||
+                id === "media.upload" ||
+                id === "pricing.feeRates"
+            )
+                continue;
+            methods.set(id, { member, signature });
         }
     }
-    if (examples.size)
-        throw new Error(`Unknown examples ${[...examples.keys()].join(", ")}`);
 
-    // Notifications arrive outside the authenticated client but share the webhook models
-    const webhook = program
-        .getSourceFile(join(ROOT, "src", "webhooks.ts"))
-        ?.statements.find(
-            (node): node is ts.InterfaceDeclaration =>
-                ts.isInterfaceDeclaration(node) &&
-                node.name.text === "WebhookNotification",
+    // A scoped list may have several examples. Every variant still needs a unique operation ID
+    const pagination = registry.describe(
+        exportedType(
+            program,
+            join(ROOT, "src", "types", "http.ts"),
+            "Pagination",
+        ),
+    );
+    const notification = registry.describe(
+        exportedType(
+            program,
+            join(ROOT, "src", "webhooks.ts"),
+            "WebhookNotification",
+        ),
+    );
+    const missing = new Set(methods.keys());
+    const contracts: Contract[] = [];
+    const variants = new Set<string>();
+    for (const route of ROUTES) {
+        const { id, options } = await capture(route);
+        const method = methods.get(id);
+        if (!method) throw new Error(`Unknown HTTP example ${id}`);
+        const operationId = route.variant ? `${id}.${route.variant}` : id;
+        if (variants.has(operationId))
+            throw new Error(`Duplicate HTTP example ${operationId}`);
+        variants.add(operationId);
+        missing.delete(id);
+        contracts.push(
+            readMethod(
+                checker,
+                registry,
+                method,
+                route,
+                id,
+                operationId,
+                options,
+                pagination,
+            ),
         );
-    if (!webhook) throw new Error("Missing webhook notification interface.");
-    const notification = registry.describe(checker.getTypeAtLocation(webhook));
+    }
+    if (missing.size)
+        throw new Error(`Missing examples for ${[...missing].join(", ")}`);
     return { contracts, schemas: registry.components, notification };
 };
 
 /**
- * Record typed example calls without constructing a client or accessing the network.
+ * Resolve a model from its exported symbol, whether it is an interface or a type alias.
  *
- * @returns The operation name, original SDK arguments and tested HTTP payload for each call.
+ * @param program - The compiler program containing the source.
+ * @param file - Absolute source path.
+ * @param name - Public type to resolve.
  *
- * @throws {Error} If the same SDK method appears twice.
+ * @returns The declared TypeScript model.
  */
-const collectExamples = async (): Promise<Map<string, Example>> => {
-    const examples = new Map<string, Example>();
+const exportedType = (
+    program: ts.Program,
+    file: string,
+    name: string,
+): ts.Type => {
+    const checker = program.getTypeChecker();
+    const source = program.getSourceFile(file);
+    const module = source && checker.getSymbolAtLocation(source);
+    const symbol =
+        module &&
+        checker
+            .getExportsOfModule(module)
+            .find((item: ts.Symbol) => item.name === name);
+    if (!symbol) throw new Error(`Missing exported model ${name} in ${file}`);
+    return checker.getDeclaredTypeOfSymbol(symbol);
+};
 
-    // The route tests send the same arguments through the real SDK and check the wire result
-    for (const [target, invoke, body] of ROUTES) {
-        const client = new Proxy({} as Sdk, {
-            get: (_, group: string) =>
-                new Proxy(
-                    {},
-                    {
-                        get:
-                            (_, method: string) =>
-                            async (...args: unknown[]) => {
-                                const id = `${group}.${method}`;
-                                if (examples.has(id))
-                                    throw new Error(
-                                        `Duplicate SDK example ${id}`,
-                                    );
-                                examples.set(id, { target, args, body });
-                            },
-                    },
-                ),
-        });
-        await invoke(client);
-    }
-    return examples;
+interface Call {
+    id: string;
+    options: Record<string, unknown> | undefined;
+}
+
+/**
+ * Capture a typed SDK call for the code sample without credentials or network access.
+ *
+ * @param route - Callable example also exercised through injected Fetch.
+ *
+ * @returns The method name and original options before transport serialisation.
+ */
+const capture = async (route: Route): Promise<Call> => {
+    let call: Call | undefined;
+    const recorder = new Proxy({} as EventbriteClient, {
+        get: (_, group: string) =>
+            new Proxy(
+                {},
+                {
+                    get:
+                        (_, method: string) =>
+                        (options?: Record<string, unknown>) => {
+                            if (call)
+                                throw new Error(
+                                    `Multiple calls for ${route.target}`,
+                                );
+                            call = { id: `${group}.${method}`, options };
+                        },
+                },
+            ),
+    });
+    await route.invoke(recorder);
+    if (!call) throw new Error(`No call for ${route.target}`);
+    return call;
 };
 
 /**
- * Combine a method's documentation and resolved types with its tested request.
+ * Separate path arguments, filters and request controls using the selected SDK variant.
  *
- * @param checker - The compiler that owns the signature.
- * @param registry - Shared wire schema converter.
- * @param member - The public SDK method or callable media property.
- * @param signature - The method's resolved call signature.
- * @param group - Its property name on the SDK client.
- * @param example - The synthetic request verified by the route suite.
+ * @param checker - Compiler for the public client.
+ * @param registry - Shared native model registry.
+ * @param method - Resolved public method.
+ * @param route - Independently asserted HTTP fixture.
+ * @param id - Service and method name.
+ * @param operationId - Unique name for this scope.
+ * @param options - Example options, omitted for parameterless calls.
+ * @param pagination - Provider metadata component.
  *
- * @returns A documented operation before merging shared HTTP routes.
- *
- * @throws {Error} If documentation or an expected parameter is missing.
+ * @returns One wire operation before merging inventory write variants.
  */
 const readMethod = (
     checker: ts.TypeChecker,
     registry: Registry,
-    member: ts.Symbol,
-    signature: ts.Signature,
-    group: string,
-    example: Example,
+    method: Method,
+    route: Route,
+    id: string,
+    operationId: string,
+    options: Call["options"],
+    pagination: Schema,
 ): Contract => {
-    // Callable media properties carry their comments on the symbol, not the function type
-    const id = `${group}.${member.getName()}`;
-    const summary = ts.displayPartsToString(
-        member.getDocumentationComment(checker),
-    );
-    const tags = member.getJsDocTags(checker);
-
-    /**
-     * Join a wrapped JSDoc tag into one paragraph for the operation description.
-     *
-     * @param name - The tag to read from this member.
-     *
-     * @returns The first matching tag's text or an empty string.
-     */
-    const tag = (name: string): string =>
-        ts
-            .displayPartsToString(
-                tags.find((entry) => entry.name === name)?.text,
-            )
-            .replace(/\s+/g, " ")
-            .trim();
-
-    // Require meaningful method documentation before publishing any generated operation
-    const result = tag("returns");
-    if (!summary || !result)
-        throw new Error(`Incomplete documentation for ${id}`);
-
-    // Match named arguments to the example's path and query before serialising the body
-    const [verb, target] = example.target.split(" ");
+    const { member, signature } = method;
+    const [group] = id.split(".");
+    const [verb, target] = route.target.split(" ");
+    if (!group || !verb || !target) throw new Error(`Invalid example ${id}`);
     const url = new URL(target, "https://www.eventbriteapi.com");
     const parts = url.pathname.split("/");
     const parameters: Parameter[] = [];
-    const guidance: string[] = [];
-    const fields = signature.getParameters();
-    const docs = tags.filter((entry) => entry.name === "param");
-    if (fields.length !== docs.length)
-        throw new Error(`Missing parameter documentation for ${id}`);
+    const [first] = signature.getParameters();
+    // CollectionService uses a rest tuple to require options only for scoped endpoints
+    const parameter =
+        first && checker.getNonNullableType(checker.getTypeOfSymbol(first));
+    const tupleItem =
+        parameter &&
+        checker.isTupleType(parameter) &&
+        parameter.getProperty("0");
+    const input = tupleItem
+        ? checker.getNonNullableType(checker.getTypeOfSymbol(tupleItem))
+        : parameter;
+    const branches = input?.isUnion() ? input.types : input ? [input] : [];
 
-    // Preserve the signature's order in both parameter descriptions and sample arguments
-    for (const [index, field] of fields.entries()) {
-        const name = field.getName();
-        const comment = ts
-            .displayPartsToString(docs[index].text)
-            .replace(/\s+/g, " ");
-        if (!comment.startsWith(`${name} `))
-            throw new Error(`Parameter order mismatch for ${id}.${name}`);
-        const description = comment.slice(name.length).replace(/^\s*-?\s*/, "");
-        const type = checker.getNonNullableType(checker.getTypeOfSymbol(field));
-
-        // Include method-specific advice while keeping shared request controls in the guide
-        if (name !== "options" || !description.endsWith("request controls."))
-            guidance.push(`- \`${name}\` — ${description}`);
-
-        // Optional filters live inside options.query while mandatory filters are separate arguments
-        if (name === "options" || name === "filters") {
-            const query = type.getProperty("query");
-            const filters =
-                name === "filters"
-                    ? type
-                    : query &&
-                      checker.getNonNullableType(
-                          checker.getTypeOfSymbol(query),
-                      );
-            if (filters)
-                parameters.push(
-                    ...queryParameters(checker, registry, filters, url, id),
+    // Restrict union members to this path, keeping optional filters across matching branches
+    const matching = branches.filter((branch: ts.Type) =>
+        branch.getProperties().every((field: ts.Symbol) => {
+            const name = field.name;
+            if (!isIdentifier(id, name) && name !== "forSale") return true;
+            if (options && Object.hasOwn(options, name))
+                return !(
+                    checker.getNonNullableType(checker.getTypeOfSymbol(field))
+                        .flags & ts.TypeFlags.Never
                 );
-            continue;
-        }
+            return Boolean(field.flags & ts.SymbolFlags.Optional);
+        }),
+    );
+    if (input && !matching.length)
+        throw new Error(`No matching options for ${operationId}`);
 
-        // Only scalar arguments can occupy a complete path segment or a named query key
-        const value = example.args[index];
-        if (typeof value !== "string" && typeof value !== "number") continue;
-        const position = parts.indexOf(String(value));
-        if (position !== -1) {
-            const key = wireName(name);
-            parts[position] = `{${key}}`;
-            parameters.push({
-                name: key,
-                in: "path",
-                required: true,
-                schema: { type: "string" },
-                description,
-                example: String(value),
-            });
-        } else if (url.searchParams.has(name)) {
-            parameters.push({
-                name,
-                in: "query",
-                required: true,
-                schema: registry.describe(type),
-                description,
-                example: value,
-            });
-        }
+    // Bind only full path segments, even when a filter has the same example value
+    for (const [name, value] of Object.entries(options ?? {})) {
+        const field = PATH_FIELDS[name];
+        if (!field || !isIdentifier(id, name)) continue;
+        const index = parts.indexOf(String(value));
+        if (index < 0)
+            throw new Error(`Unbound identifier ${operationId}.${name}`);
+        const key =
+            group === "balance"
+                ? `public_${field}`
+                : group === "structuredContent" && name === "event"
+                  ? "id"
+                  : field;
+        parts[index] = `{${key}}`;
+        parameters.push({
+            name: key,
+            in: "path",
+            required: true,
+            schema: { type: typeof value === "number" ? "integer" : "string" },
+            example: value,
+        });
     }
+    if (parts.some((part: string) => /^\d+$/.test(part)))
+        throw new Error(`Unbound path value in ${operationId}`);
+    parameters.push(
+        ...queryParameters(checker, registry, matching, url, operationId),
+    );
 
-    // Reject unbound fixture IDs before publishing a concrete URL as a route template
-    if (parts.some((part) => /^\d+$/.test(part)))
-        throw new Error(`Unbound path value in ${id}`);
+    // Restore only wire envelopes omitted by the service result
     const response = checker.getAwaitedType(signature.getReturnType());
-    if (!response) throw new Error(`Unknown response for ${id}`);
-    const args = example.args
-        .map((arg) => JSON.stringify(arg, null, 4))
-        .join(", ");
-    const schema =
-        response.flags & ts.TypeFlags.Void
-            ? undefined
-            : registry.describe(response);
-
-    // Pricing returns flat pagination metadata that BaseApi normalises for SDK consumers
-    if (id === "pricing.feeRates" && schema?.properties) {
-        delete schema.properties.pagination;
-        Object.assign(
-            schema.properties,
-            registry.components.Pagination.properties,
-        );
-    }
+    const data = response?.getProperty("data");
+    if (!data) throw new Error(`Missing service data for ${id}`);
+    const dataType = checker.getNonNullableType(checker.getTypeOfSymbol(data));
+    const empty = Boolean(
+        dataType.flags & (ts.TypeFlags.Never | ts.TypeFlags.Void),
+    );
+    if (empty !== (route.response === null))
+        throw new Error(`Unexpected empty response for ${id}`);
+    const schema = empty ? undefined : registry.describe(dataType);
+    if ((schema?.type === "array") !== Boolean(route.collection))
+        throw new Error(`Incorrect collection for ${id}`);
+    const summary =
+        ts.displayPartsToString(member.getDocumentationComment(checker)) ||
+        ts.displayPartsToString(signature.getDocumentationComment(checker)) ||
+        operationId;
 
     return {
         id,
+        operationId,
         group,
         summary,
-        result,
-        guidance,
-        failure: tag("throws") || undefined,
-        deprecated: tag("deprecated") || undefined,
-        remarks: tag("remarks") || undefined,
+        route,
+        parameters,
         method: verb.toLowerCase(),
         path: parts.join("/"),
-        parameters,
-        sample: `${schema ? "const result = " : ""}await client.${id}(${args});`,
-        request:
-            example.body && requestSchema(checker, registry, signature, id),
-        body: example.body,
-        response: schema,
+        sample: `const { data, error } = await client.${id}(${options ? JSON.stringify(options, null, 4) : ""});`,
+        request: route.body
+            ? requestSchema(checker, registry, matching, route, id)
+            : undefined,
+        response:
+            schema && route.collection
+                ? pageSchema(registry, route.collection, schema, pagination)
+                : schema,
     };
 };
 
 /**
- * Collect filters across every branch of a discriminated query type.
+ * Read only the filters exposed on this scope, preserving their literal choices.
  *
- * @param checker - Compiler for the resolved field declarations.
- * @param registry - Schema converter for filter values.
- * @param filters - Required method filters or the optional query object.
- * @param url - The tested URL containing sample query values.
- * @param id - The public method name for endpoint-specific constraints.
+ * @param checker - Compiler for the service options.
+ * @param registry - Native schema registry.
+ * @param branches - Options for the selected path.
+ * @param url - URL containing tested example values.
+ * @param operationId - Scoped SDK operation.
  *
- * @returns Query parameters with comma-separated list encoding.
+ * @returns Query parameters with the same comma encoding as the transport.
  */
 const queryParameters = (
     checker: ts.TypeChecker,
     registry: Registry,
-    filters: ts.Type,
+    branches: ts.Type[],
     url: URL,
-    id: string,
+    operationId: string,
 ): Parameter[] => {
     const params = new Map<string, Parameter>();
-    const branches = filters.isUnion() ? filters.types : [filters];
-
-    // A field required on one branch can still be absent from other scopes
+    const configurable =
+        operationId === "events.list.organization" ||
+        operationId === "discounts.list";
     for (const branch of branches) {
         for (const field of branch.getProperties()) {
-            const name = field.getName();
+            const key = field.name;
+            if (CONTROLS.has(key) || isIdentifier(operationId, key)) continue;
+            if (operationId === "teams.list" && key === "term") continue;
+            if (operationId === "roles.list" && key === "page") continue;
             if (
-                params.has(name) ||
-                (id === "orders.listByUser" && name === "page_size")
+                operationId === "seatMaps.list" &&
+                (key === "page" || key === "continuation")
             )
                 continue;
-            const common = filters.getProperty(name);
+            if (key === "limit" && !configurable) continue;
+            const name = key === "limit" ? "page_size" : key;
+            if (params.has(name)) continue;
             const type = checker.getNonNullableType(
-                checker.getTypeOfSymbol(common ?? field),
+                checker.getTypeOfSymbol(field),
             );
-            const schema = registry.describe(type);
+            if (type.flags & ts.TypeFlags.Never) continue;
 
-            // A string or a list is the same comma-delimited value on the wire
-            const array = schema.anyOf?.find((item) => item.type === "array");
+            // The SDK accepts a scalar or a list. HTTP uses a single comma-delimited parameter
+            if (name === "expand") {
+                for (const field of expansions(checker, type, url))
+                    params.set(field.name, field);
+                continue;
+            }
+            const shape = registry.describe(type);
+            // The discount scope discriminates several input shapes on the same path
+            if (key === "scope" && shape.enum) {
+                const values = new Set(shape.enum);
+                for (const candidate of branches) {
+                    const scope = candidate.getProperty(key);
+                    if (!scope) continue;
+                    const choices = registry.describe(
+                        checker.getTypeOfSymbol(scope),
+                    );
+                    for (const choice of choices.enum ?? []) values.add(choice);
+                }
+                shape.enum = [...values];
+            }
+            const array = shape.anyOf?.find(
+                (item: Schema) => item.type === "array",
+            );
+            const schema =
+                array && !shape.anyOf?.some((item: Schema) => item.enum)
+                    ? array
+                    : shape;
+            const multi = schema.type === "array" || Boolean(array);
             const value = url.searchParams.get(name);
+            const required = branches.every((candidate: ts.Type) => {
+                const property = candidate.getProperty(key);
+                return property && !(property.flags & ts.SymbolFlags.Optional);
+            });
             params.set(name, {
                 name,
                 in: "query",
-                schema:
-                    array && schema.anyOf?.some((item) => item.enum)
-                        ? schema
-                        : (array ?? schema),
-                required: Boolean(
-                    common && !(common.flags & ts.SymbolFlags.Optional),
-                ),
-                explode: array || schema.type === "array" ? false : undefined,
+                required,
+                schema,
+                explode: multi ? false : undefined,
                 example:
-                    value && array
-                        ? value.split(",")
-                        : value && schema.type === "number"
-                          ? Number(value)
-                          : (value ?? undefined),
+                    value === null
+                        ? undefined
+                        : multi
+                          ? value.split(",")
+                          : schema.type === "number"
+                            ? Number(value)
+                            : schema.type === "boolean"
+                              ? value === "true"
+                              : value,
                 description:
-                    id === "discounts.listByOrganization" && name === "event_id"
+                    operationId === "discounts.list" && name === "event_id"
                         ? "Required when the discount scope is event."
                         : FILTERS[name],
             });
         }
     }
+    for (const name of url.searchParams.keys()) {
+        if (!params.has(name))
+            throw new Error(`Undocumented filter ${operationId}.${name}`);
+    }
     return [...params.values()];
 };
 
 /**
- * Read the actual POST argument so API wrappers follow changes to the SDK.
+ * Describe both forms of expansion from the resource constraint on the selector.
  *
- * @param checker - Compiler for the method implementation.
- * @param registry - Schema converter shared by requests and responses.
- * @param signature - Public method containing the POST or submission.
- * @param id - Qualified name used to identify custom serialisers.
+ * @param checker - Compiler for the expansion parameter.
+ * @param type - The SDK's selection type, including the optional v2 map.
+ * @param url - The example URL containing selected expansions.
  *
- * @returns The complete JSON body schema, including the resource envelope.
+ * @returns Comma-separated v1 paths and the supported v2 resource keys.
+ */
+const expansions = (
+    checker: ts.TypeChecker,
+    type: ts.Type,
+    url: URL,
+): Parameter[] => {
+    const constraint = checker.getBaseConstraintOfType(type) ?? type;
+    const members = constraint.isUnion() ? constraint.types : [constraint];
+    const map = members.find(
+        (item) => item.aliasSymbol?.name === "ExpansionMap",
+    );
+    const fields = new Map([["expand", constraint]]);
+    for (const field of map?.getProperties() ?? [])
+        fields.set(
+            `expand.${field.name}`,
+            checker.getNonNullableType(checker.getTypeOfSymbol(field)),
+        );
+
+    // Scalar literals and their array forms have the same allowed values on the wire
+    return [...fields].map(([name, field]) => {
+        const values = (field.isUnion() ? field.types : [field]).flatMap(
+            (item) => (item.isStringLiteral() ? [item.value] : []),
+        );
+        if (!values.length)
+            throw new Error(`Missing expansion fields for ${name}`);
+        return {
+            name,
+            in: "query",
+            required: false,
+            explode: false,
+            schema: { type: "array", items: { type: "string", enum: values } },
+            example: url.searchParams.get(name)?.split(","),
+            description:
+                name === "expand"
+                    ? "Comma-separated paths, up to four levels deep."
+                    : "Comma-separated fields for this resource. Omit the plain expand parameter when using this form.",
+        };
+    });
+};
+
+/**
+ * Restore the native collection key and preserve provider-specific paging layouts.
  *
- * @throws {Error} If a write has no identifiable body expression.
+ * @param registry - Component registry containing the pagination model.
+ * @param key - The native collection key asserted by the route test.
+ * @param rows - The public data array schema.
+ * @param pagination - Reference to the provider's pagination model.
+ *
+ * @returns A wire collection, with no SDK metadata or result wrapper.
+ */
+const pageSchema = (
+    registry: Registry,
+    key: string,
+    rows: Schema,
+    pagination: Schema,
+): Schema => {
+    const properties: Record<string, Schema> = { [key]: rows };
+    if (key !== "seatmaps") properties.pagination = pagination;
+    if (key === "fee_rates")
+        Object.assign(properties, registry.components.Pagination?.properties);
+    if (["formats", "categories", "subcategories"].includes(key))
+        properties.locale = { type: "string" };
+    return { type: "object", properties, required: [key] };
+};
+
+/**
+ * Use the public input type for mutations, adding only documented HTTP transformations.
+ *
+ * @param checker - Compiler for serialisable input types.
+ * @param registry - Component registry used by request and response models.
+ * @param branches - Options for the current mutation.
+ * @param route - The tested native envelope.
+ * @param id - Qualified SDK operation.
+ *
+ * @returns The complete JSON body, including provider wrappers.
  */
 const requestSchema = (
     checker: ts.TypeChecker,
     registry: Registry,
-    signature: ts.Signature,
+    branches: ts.Type[],
+    route: Route,
     id: string,
 ): Schema => {
-    // Media completion is a closure behind an interface rather than a class method
-    if (id === "media.completeUpload") {
-        const crop = checker.getTypeOfSymbol(signature.getParameters()[1]);
+    const options = branches[0];
+    if (!options) throw new Error(`Missing options for ${id}`);
+
+    /** Resolve a top-level options property without propagating optional undefined values. */
+    const describe = (name: string): Schema => {
+        const input = options.getProperty(name);
+        if (!input) throw new Error(`Missing ${id}.${name}`);
+        return registry.describe(
+            checker.getNonNullableType(checker.getTypeOfSymbol(input)),
+        );
+    };
+
+    // Two APIs accept named scalar options instead of an input object
+    if (id === "media.completeUpload")
         return {
             type: "object",
             required: ["upload_token"],
             properties: {
-                upload_token: { type: "string" },
-                crop_mask: registry.describe(crop),
+                upload_token: describe("upload_token"),
+                crop_mask: describe("crop_mask"),
             },
         };
-    }
+    if (id === "teams.checkPassword")
+        return {
+            type: "object",
+            required: ["password"],
+            properties: { password: describe("password") },
+        };
 
-    // Follow the argument sent to BaseApi rather than guessing a wrapper from its name
-    const declaration = signature.getDeclaration();
-    const expression = ts.isMethodDeclaration(declaration)
-        ? declaration.body?.statements.find(ts.isReturnStatement)?.expression
-        : undefined;
-    if (
-        !expression ||
-        !ts.isCallExpression(expression) ||
-        !expression.arguments[1]
-    )
-        throw new Error(`Cannot identify request body for ${id}`);
-    const body = registry.describe(
-        checker.getTypeAtLocation(expression.arguments[1]),
-    );
+    const input = describe("input");
+    if (route.envelope)
+        return {
+            type: "object",
+            properties: { [route.envelope]: input },
+            required: [route.envelope],
+        };
+    if (id !== "teams.create" && id !== "webhooks.create") return input;
 
-    // Webhook action arrays become one comma-separated string before transmission
-    if (id.startsWith("webhooks.")) {
-        const webhook = registry.components.WebhookInput;
-        if (webhook.properties)
-            webhook.properties.actions = {
+    // These endpoints add a path ID or convert action arrays to a single string
+    const component = input.$ref?.split("/").at(-1);
+    const base = component ? registry.components[component] : input;
+    if (!base?.properties)
+        throw new Error(`Missing native properties for ${id}`);
+    if (id === "teams.create")
+        return {
+            ...base,
+            properties: {
+                ...base.properties,
+                public_event_id: { type: "string" },
+            },
+            required: [...(base.required ?? []), "public_event_id"],
+        };
+    return {
+        ...base,
+        properties: {
+            ...base.properties,
+            actions: {
                 type: "string",
                 description: "Comma-separated action names.",
-            };
-    }
-    return body;
+            },
+        },
+    };
 };

@@ -1,2 +1,12 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# Keep the SDK checkout consistent with Biome on Windows.
+src/**/*.ts text eol=lf
+scripts/**/*.ts text eol=lf
+scripts/**/*.mjs text eol=lf
+tests/**/*.ts text eol=lf
+/package.json text eol=lf
+/tsconfig*.json text eol=lf
+/tsup.config.ts text eol=lf
+/pnpm-workspace.yaml text eol=lf

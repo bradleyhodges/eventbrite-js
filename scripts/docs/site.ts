@@ -5,7 +5,8 @@ import type { createApiReference } from "@scalar/api-reference";
 import { ROOT } from "./contracts";
 import { generateOpenApi } from "./openapi";
 
-export const OUTPUT = join(ROOT, "dist", "docs");
+// Keep the reference and optional preview out of the published package
+export const OUTPUT = join(ROOT, "build");
 
 const CONFIG = {
     url: "./openapi.json",

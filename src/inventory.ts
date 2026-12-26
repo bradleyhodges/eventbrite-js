@@ -1,6 +1,17 @@
-import { ResourceApi } from "./baseApi";
+import {
+    CollectionService,
+    filters,
+    type ListEndpoint,
+    ResourceApi,
+} from "./baseApi";
+import type { Venue } from "./catalog";
+import type { Event } from "./events";
+import type { Controls, Expand, Expanded, ReadOptions } from "./expansions";
+import type { Image } from "./media";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
-import type { ListOptions, Page, RequestOptions, Resource } from "./types";
+import { type EventbriteResult, toResult } from "./result";
+import type { Resource } from "./types";
 
 export interface HoldInput {
     id?: string;
@@ -14,25 +25,25 @@ export interface HoldInput {
 }
 
 export interface Hold extends Resource {
-    eventId: string;
+    event_id: string;
     name: string;
     abbreviation?: string;
-    sortOrder?: number;
+    sort_order?: number;
     color?: string;
-    quantitySold: number;
-    quantityTotal: number;
-    quantityPending: number;
+    quantity_sold: number;
+    quantity_total: number;
+    quantity_pending: number;
 }
 
 export interface CapacityTier {
-    eventId: string;
-    quantityTotal: number;
-    quantityPending: number;
-    quantitySold: number;
-    capacityTotal: number;
-    capacityPending: number;
-    capacitySold: number;
-    capacityIsCustom: boolean;
+    event_id: string;
+    quantity_total: number;
+    quantity_pending: number;
+    quantity_sold: number;
+    capacity_total: number;
+    capacity_pending: number;
+    capacity_sold: number;
+    capacity_is_custom: boolean;
     holds?: Hold[];
 }
 
@@ -42,37 +53,28 @@ export interface CapacityInput {
 }
 
 export class CapacityApi extends ResourceApi {
-    /**
-     * Check event-wide capacity and ticket commitments.
-     *
-     * @param eventId - The event whose overall capacity to inspect.
-     * @param options - Expansions and request controls.
-     *
-     * @returns Totals for sold and pending inventory, with holds when available.
-     */
-    get(eventId: string, options?: RequestOptions): Promise<CapacityTier> {
-        return this.api.get(path`/events/${eventId}/capacity_tier/`, options);
+    /** Inspect event-wide inventory totals and any reserved holds. */
+    get(
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<CapacityTier>> {
+        return toResult(() =>
+            this.api.get<CapacityTier>(
+                path`/events/${options.event}/capacity_tier/`,
+                options,
+            ),
+        );
     }
 
-    /**
-     * Change the overall event capacity or its reserved quantities.
-     *
-     * @param eventId - The event whose capacity to change.
-     * @param tier - Capacity and hold changes. Supply `capacity_total` when
-     *     adding holds to an event without a capacity.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The revised capacity and inventory totals.
-     */
+    /** Supply `capacity_total` when adding holds to an event without a capacity. */
     update(
-        eventId: string,
-        tier: CapacityInput,
-        options?: RequestOptions,
-    ): Promise<CapacityTier> {
-        return this.api.post(
-            path`/events/${eventId}/capacity_tier/`,
-            { capacity_tier: tier },
-            options,
+        options: Controls & { event: string; input: CapacityInput },
+    ): Promise<EventbriteResult<CapacityTier>> {
+        return toResult(() =>
+            this.api.post<CapacityTier>(
+                path`/events/${options.event}/capacity_tier/`,
+                { capacity_tier: options.input },
+                options,
+            ),
         );
     }
 }
@@ -99,237 +101,215 @@ export type InventoryUpdate = Partial<
 };
 
 export interface InventoryTier extends Resource {
-    eventId: string;
+    event_id: string;
     name: string;
     tier: number;
-    seatmapNumber?: number;
-    sortOrder?: number;
+    seatmap_number?: number;
+    sort_order?: number;
     color?: string;
-    countAgainstEventCapacity?: boolean;
-    imageId?: string | null;
-    quantityHeld?: number;
-    quantitySold: number;
-    quantityTotal: number;
-    quantityPending: number;
-    capacityTotal: number;
-    ticketClassIds?: string[];
+    count_against_event_capacity?: boolean;
+    image_id?: string | null;
+    image?: Image | null;
+    quantity_held?: number;
+    quantity_sold: number;
+    quantity_total: number;
+    quantity_pending: number;
+    capacity_total: number;
+    ticket_class_ids?: string[];
     holds?: Hold[] | null;
 }
 
-type SingleTier = { inventoryTier: InventoryTier };
-type MultipleTiers = { inventoryTiers: InventoryTier[] };
+type SingleTier<E extends Expand<"inventory_tier"> | undefined = undefined> = {
+    inventory_tier: Expanded<InventoryTier, "inventory_tier", E>;
+};
+type MultipleTiers = { inventory_tiers: InventoryTier[] };
+type TierOptions = Controls & { event: string; inventoryTier: string };
+export type ListInventoryTiersOptions = PageOptions &
+    ReadOptions<"inventory_tier"> & {
+        event: string;
+        seatmap_number?: number;
+        count_against_event_capacity?: boolean;
+    };
 
-/** Keep the distinct single and bulk envelopes required by the shared tier endpoint. */
-export class InventoryTiersApi extends ResourceApi {
-    /**
-     * Inspect a single allocation of event inventory.
-     *
-     * @param eventId - The event that owns the inventory.
-     * @param id - The inventory tier ID within the event.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The tier under `inventoryTier`, including available quantity
-     *     details.
-     */
-    get(
-        eventId: string,
-        id: string,
-        options?: RequestOptions,
-    ): Promise<SingleTier> {
-        return this.api.get(
-            path`/events/${eventId}/inventory_tiers/${id}/`,
-            options,
+/** Single and bulk tier operations share a route and have distinct native envelopes. */
+export class InventoryTiersApi extends CollectionService<
+    InventoryTier,
+    ListInventoryTiersOptions
+> {
+    /** Filter allocations by seat map or contribution to event capacity. */
+    protected endpoint(options: ListInventoryTiersOptions): ListEndpoint {
+        return {
+            path: path`/events/${options.event}/inventory_tiers/`,
+            key: "inventory_tiers",
+            params: filters(
+                options,
+                ["event"],
+                ["seatmap_number", "count_against_event_capacity"],
+            ),
+            kind: "inventory_tier",
+        };
+    }
+
+    /** Inspect one allocation and optionally expand its image. */
+    get<const E extends Expand<"inventory_tier"> | undefined = undefined>(
+        options: TierOptions & { expand?: E },
+    ): Promise<EventbriteResult<SingleTier<E>>> {
+        return toResult(() =>
+            this.api.get<SingleTier<E>>(
+                path`/events/${options.event}/inventory_tiers/${options.inventoryTier}/`,
+                options,
+                undefined,
+                "inventory_tier",
+            ),
         );
     }
 
-    /**
-     * Find allocations that contribute to an event's inventory.
-     *
-     * @param eventId - The event that owns the inventory.
-     * @param options - Filter by seat map number or contribution to event
-     *     capacity.
-     *
-     * @returns One page of tiers under `inventoryTiers`.
-     */
-    listByEvent(
-        eventId: string,
-        options?: ListOptions<{
-            seatmap_number?: number;
-            count_against_event_capacity?: boolean;
-        }>,
-    ): Promise<Page<"inventoryTiers", InventoryTier>> {
-        return this.api.list(
-            path`/events/${eventId}/inventory_tiers/`,
-            "inventoryTiers",
-            options,
-        );
-    }
-
-    /**
-     * Allocate inventory to a new tier.
-     *
-     * @param eventId - The event that owns the inventory.
-     * @param tier - The tier name and optional allocation and display settings.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The created tier under `inventoryTier`.
-     */
+    /** Allocate inventory to a new tier under `inventory_tier`. */
     create(
-        eventId: string,
-        tier: InventoryInput,
-        options?: RequestOptions,
-    ): Promise<SingleTier> {
-        return this.api.post(
-            path`/events/${eventId}/inventory_tiers/`,
-            { inventory_tier: tier },
-            options,
+        options: Controls & { event: string; input: InventoryInput },
+    ): Promise<EventbriteResult<SingleTier>> {
+        return toResult(() =>
+            this.api.post<SingleTier>(
+                path`/events/${options.event}/inventory_tiers/`,
+                { inventory_tier: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Create several named allocations for one event in a single request.
-     *
-     * @param eventId - The event that owns the inventory.
-     * @param tiers - New tier definitions without existing IDs.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The created tiers under `inventoryTiers`.
-     */
+    /** Create multiple tiers in one call with no existing tier IDs. */
     createMany(
-        eventId: string,
-        tiers: readonly InventoryInput[],
-        options?: RequestOptions,
-    ): Promise<MultipleTiers> {
-        return this.api.post(
-            path`/events/${eventId}/inventory_tiers/`,
-            { inventory_tiers: tiers },
-            options,
+        options: Controls & { event: string; input: readonly InventoryInput[] },
+    ): Promise<EventbriteResult<MultipleTiers>> {
+        return toResult(() =>
+            this.api.post<MultipleTiers>(
+                path`/events/${options.event}/inventory_tiers/`,
+                { inventory_tiers: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Adjust an allocation or the holds within it.
-     *
-     * @param eventId - The event that owns the inventory.
-     * @param id - The inventory tier ID within the event.
-     * @param tier - Changes to the tier. Supply `capacity_total` when
-     *     reallocating quantities between holds.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The saved tier under `inventoryTier`.
-     */
+    /** Adjust one allocation or reassign quantities between holds. */
     update(
-        eventId: string,
-        id: string,
-        tier: InventoryUpdate,
-        options?: RequestOptions,
-    ): Promise<SingleTier> {
-        return this.api.post(
-            path`/events/${eventId}/inventory_tiers/${id}/`,
-            { inventory_tier: tier },
-            options,
+        options: TierOptions & { input: InventoryUpdate },
+    ): Promise<EventbriteResult<SingleTier>> {
+        return toResult(() =>
+            this.api.post<SingleTier>(
+                path`/events/${options.event}/inventory_tiers/${options.inventoryTier}/`,
+                { inventory_tier: options.input },
+                options,
+            ),
         );
     }
 
     /**
-     * Modify multiple existing tiers in a single request.
+     * Modify several existing allocations in a single request.
      *
-     * @param eventId - The event that owns the inventory.
-     * @param tiers - Changes for each tier, identified by its existing ID.
-     * @param options - Expansions and request controls.
+     * @param options - Event ID and changes identified by each tier's existing ID.
      *
-     * @returns The saved tiers under `inventoryTiers`.
+     * @returns Updated tiers under `inventory_tiers`, or a service error.
      *
      * @example
-     * await client.inventoryTiers.updateMany(eventId, [
-     *     { id: floorId, sort_order: 1 },
-     *     { id: balconyId, sort_order: 2 },
-     * ]);
+     * await client.inventoryTiers.updateMany({
+     *     event,
+     *     input: [
+     *         { id: floorId, sort_order: 1 },
+     *         { id: balconyId, sort_order: 2 },
+     *     ],
+     * });
      */
     updateMany(
-        eventId: string,
-        tiers: readonly (InventoryUpdate & { id: string })[],
-        options?: RequestOptions,
-    ): Promise<MultipleTiers> {
-        // The bulk route uses each tier ID to distinguish updates from creations
-        return this.api.post(
-            path`/events/${eventId}/inventory_tiers/`,
-            { inventory_tiers: tiers },
-            options,
+        options: Controls & {
+            event: string;
+            input: readonly (InventoryUpdate & { id: string })[];
+        },
+    ): Promise<EventbriteResult<MultipleTiers>> {
+        return toResult(() =>
+            this.api.post<MultipleTiers>(
+                path`/events/${options.event}/inventory_tiers/`,
+                { inventory_tiers: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Remove an inventory tier from an event.
-     *
-     * @param eventId - The event that owns the inventory.
-     * @param id - The inventory tier ID within the event.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The `deleted` flag, which Eventbrite may encode as a string.
-     */
+    /** Remove an allocation and preserve the provider's boolean or string deletion flag. */
     delete(
-        eventId: string,
-        id: string,
-        options?: RequestOptions,
-    ): Promise<{ deleted: boolean | string }> {
-        return this.api.remove(
-            path`/events/${eventId}/inventory_tiers/${id}/`,
-            options,
+        options: TierOptions,
+    ): Promise<EventbriteResult<{ deleted: boolean | string }>> {
+        return toResult(() =>
+            this.api.remove<{ deleted: boolean | string }>(
+                path`/events/${options.event}/inventory_tiers/${options.inventoryTier}/`,
+                options,
+            ),
         );
     }
+}
+
+export interface BasicInventoryInfo {
+    has_inventory_tiers: boolean;
+    has_add_ons: boolean;
+    has_ticket_classes: boolean;
+    has_donations: boolean;
+    has_ticket_rules: boolean;
+    has_admission_tiers: boolean;
+    has_holds: boolean;
 }
 
 export interface SeatMap {
     id?: string;
     name: string | null;
-    eventId: string;
-    venueId: string;
+    event_id: string;
+    venue_id: string;
     capacity: number;
-    thumbnailUrl?: string | null;
+    event?: Event;
+    venue?: Venue | null;
+    basic_inventory_info?: BasicInventoryInfo;
+    thumbnail_url?: string | null;
 }
 
-export class SeatMapsApi extends ResourceApi {
-    /**
-     * Find seating layouts that can be reused for an event.
-     *
-     * @param organizationId - The organisation that manages the layouts.
-     * @param options - Venue ID or venue name filter and page selection.
-     *
-     * @returns One page of layouts under `seatmaps`.
-     */
-    listByOrganization(
-        organizationId: string,
-        options?: ListOptions<{
-            venue_id?: string;
-            venue_name_filter?: string;
-        }>,
-    ): Promise<Page<"seatmaps", SeatMap>> {
-        return this.api.list(
-            path`/organizations/${organizationId}/seatmaps/`,
-            "seatmaps",
-            options,
-        );
+export type ListSeatMapsOptions = ReadOptions<"seatmap"> & {
+    organization: string;
+    venue_id?: string;
+    venue_name_filter?: string;
+    page?: never;
+    continuation?: never;
+    limit?: never;
+};
+
+export class SeatMapsApi extends CollectionService<
+    SeatMap,
+    ListSeatMapsOptions
+> {
+    /** Eventbrite currently returns all matching layouts in a single response. */
+    protected endpoint(options: ListSeatMapsOptions): ListEndpoint {
+        return {
+            path: path`/organizations/${options.organization}/seatmaps/`,
+            key: "seatmaps",
+            params: filters(
+                options,
+                ["organization"],
+                ["venue_id", "venue_name_filter"],
+            ),
+            size: "unpaged",
+            kind: "seatmap",
+        };
     }
 
-    /**
-     * Copy an existing seating layout to an event.
-     *
-     * @param eventId - The event receiving the copy.
-     * @param sourceSeatmapId - The ID of the existing layout to copy.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The seat map associated with the destination event.
-     */
+    /** Copy a reusable seating layout into an event. */
     create(
-        eventId: string,
-        sourceSeatmapId: string,
-        options?: RequestOptions,
-    ): Promise<SeatMap> {
-        return this.api.post(
-            path`/events/${eventId}/seatmaps/`,
-            { source_seatmap_id: sourceSeatmapId },
-            options,
+        options: Controls & {
+            event: string;
+            input: { source_seatmap_id: string };
+        },
+    ): Promise<EventbriteResult<SeatMap>> {
+        return toResult(() =>
+            this.api.post<SeatMap>(
+                path`/events/${options.event}/seatmaps/`,
+                options.input,
+                options,
+            ),
         );
     }
 }

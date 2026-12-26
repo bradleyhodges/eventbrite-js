@@ -1,171 +1,233 @@
-import { createFetch } from "ofetch";
+import { setTimeout as sleep } from "node:timers/promises";
 import { EventbriteError, responseError } from "./errors";
-import type { TransportOptions } from "./types";
+import type { HttpMethod, ResponseType, TransportOptions } from "./types";
 
 const TRANSIENT = new Set([408, 429, 500, 502, 503, 504]);
+const READ_METHODS = new Set<HttpMethod>(["GET", "HEAD", "OPTIONS"]);
 const MAX_BACKOFF_MS = 10_000;
 
 interface Attempt {
     url: string;
-    method: string;
+    method: HttpMethod;
     headers: Headers;
-    body?: BodyInit | null;
+    body?: BodyInit;
     signal?: AbortSignal | null;
     credentials: readonly string[];
+    timeoutMs?: number;
+    responseType?: ResponseType;
+    singleAttempt?: boolean;
 }
 
 type Send = (request: Attempt) => Promise<unknown>;
 
+interface RetryTiming {
+    now: () => number;
+    random: () => number;
+    pause: (delay: number, signal?: AbortSignal | null) => Promise<void>;
+}
+
+const SYSTEM_TIMING: RetryTiming = {
+    now: Date.now,
+    random: Math.random,
+    pause: (delay, signal) =>
+        sleep(delay, undefined, { signal: signal ?? undefined }),
+};
+
 /**
- * Create a transport that retries transient GET failures within a fixed budget.
+ * Create a sender with one retry budget per operation, including concurrent reads.
  *
- * @param fetch - A trusted Fetch implementation, defaulting to the runtime's
- *     Fetch.
- * @param timeoutMs - The per-attempt deadline in milliseconds, including body
- *     reads.
- * @param retries - The number of additional GET attempts, from zero to five.
+ * @param config - A trusted Fetch implementation and per-attempt deadline.
+ * @param retries - Number of extra attempts allowed for safely repeatable requests.
+ * @param timing - Clock, jitter and cancellable delay used by the retry loop.
  *
- * @returns A sender that propagates cancellation during an attempt or a retry
- *     delay.
+ * @returns A sender that applies the deadline through body parsing. Raw responses
+ *     transfer ownership to the caller as soon as headers arrive.
  *
- * @throws {RangeError} If the timeout is outside the timer range or the retry
- *     count is invalid.
+ * @throws {RangeError} If the timeout or retry count exceeds its supported range.
+ * @throws {TypeError} If no Fetch implementation is available.
  */
 export const createTransport = (
-    { fetch, timeoutMs = 15_000 }: TransportOptions,
+    config: TransportOptions,
     retries = 0,
+    timing: RetryTiming = SYSTEM_TIMING,
 ): Send => {
-    // Keep deadlines within the timer range and cap the number of extra requests
-    if (
-        !Number.isSafeInteger(timeoutMs) ||
-        timeoutMs < 1 ||
-        timeoutMs > 2_147_483_647
-    )
-        throw new RangeError("Invalid Eventbrite timeout.");
+    // Snapshot this client's defaults so changing one client cannot affect another
+    const fetch = config.fetch ?? globalThis.fetch;
+    const timeoutMs = config.timeoutMs ?? 15_000;
+    if (typeof fetch !== "function")
+        throw new TypeError("Expected a Fetch implementation.");
+    validateTimeout(timeoutMs);
     if (!Number.isInteger(retries) || retries < 0 || retries > 5)
         throw new RangeError("Eventbrite retries must be between 0 and 5.");
 
-    // Isolate any custom Fetch implementation to this client
-    const http = createFetch({ fetch });
-
-    /**
-     * Send a single request and read its response within the same deadline.
-     *
-     * @param request - The prepared request and credentials to redact from
-     *     errors.
-     *
-     * @returns Parsed JSON or `undefined` when the body is empty.
-     *
-     * @throws {EventbriteError} On timeout, network failure, rejected status or
-     *     invalid success JSON. Caller cancellation preserves its own reason.
-     */
-    const attempt = async (request: Attempt): Promise<unknown> => {
-        // Combine caller cancellation with a fresh deadline for this attempt
-        const timeout = AbortSignal.timeout(timeoutMs);
-        const signal = request.signal
-            ? AbortSignal.any([request.signal, timeout])
-            : timeout;
-        signal.throwIfAborted();
-
-        // Keep redirects manual and retain control of parsing and retry decisions
-        const response = await http
-            .raw<unknown, "text">(request.url, {
-                method: request.method,
-                body: request.body,
-                headers: request.headers,
-                cache: "no-store",
-                credentials: "omit",
-                redirect: "manual",
-                responseType: "text",
-                ignoreResponseError: true,
-                retry: false,
-                signal,
-            })
-            .catch(() => {
-                // Preserve cancellation without exposing the underlying request context
-                request.signal?.throwIfAborted();
-                throw new EventbriteError(
-                    timeout.aborted ? "TIMEOUT" : "NETWORK_ERROR",
-                );
-            });
-
-        // Empty responses include 204 and the successful full-order refund
-        const text = response._data;
-        let data: unknown;
-        if (text) {
-            try {
-                data = JSON.parse(text);
-            } catch {
-                // Keep non-JSON error statuses available for retry decisions
-                if (response.ok)
-                    throw new EventbriteError("INVALID_RESPONSE", {
-                        status: response.status,
-                    });
-            }
-        }
-
-        // Expose only selected provider details after redaction
-        if (!response.ok)
-            throw responseError(response, data, request.credentials);
-        return data;
-    };
-
     return async (request: Attempt): Promise<unknown> => {
-        // Keep the retry budget local to each call, including concurrent reads
+        // Never infer write safety from headers or replay a one-shot body
+        const duration = request.timeoutMs ?? timeoutMs;
+        if (request.timeoutMs !== undefined) validateTimeout(duration);
+        const repeatable =
+            !request.singleAttempt &&
+            READ_METHODS.has(request.method) &&
+            !(request.body instanceof ReadableStream);
+        const budget = repeatable ? retries : 0;
+
         for (let index = 0; ; index++) {
+            if (request.signal?.aborted)
+                throw new EventbriteError("ABORTED", { attempts: index });
+
             try {
-                return await attempt(request);
+                return await attempt(
+                    fetch,
+                    request,
+                    duration,
+                    index + 1,
+                    timing,
+                );
             } catch (error) {
-                // Retry only transient read failures while attempts remain
+                // HTTP status wins over any error code supplied in the response
                 if (
-                    request.method !== "GET" ||
-                    index >= retries ||
+                    index >= budget ||
                     !(error instanceof EventbriteError) ||
-                    !(error.status
+                    !(error.status !== undefined
                         ? TRANSIENT.has(error.status)
-                        : ["TIMEOUT", "NETWORK_ERROR"].includes(error.code))
+                        : error.code === "TIMEOUT" ||
+                          error.code === "NETWORK_ERROR")
                 )
                     throw error;
 
-                // Respect provider delays and jitter the fallback to spread concurrent retries
+                // Do not shorten an excessive server delay and retry too early
                 const delay =
                     error.retryAfterMs ??
-                    Math.round((0.5 + Math.random()) * 250 * 2 ** index);
-
-                // Return long waits to the caller without shortening the provider's delay
+                    Math.round((0.5 + timing.random()) * 250 * 2 ** index);
                 if (delay > MAX_BACKOFF_MS) throw error;
-                await pause(delay, request.signal);
+                try {
+                    await timing.pause(delay, request.signal);
+                } catch (reason) {
+                    if (!request.signal?.aborted) throw reason;
+                    throw new EventbriteError("ABORTED", {
+                        attempts: index + 1,
+                    });
+                }
             }
         }
     };
 };
 
+/** Reject fractional or overflowing deadlines before Node can clamp the timer. */
+const validateTimeout = (duration: number): void => {
+    if (
+        !Number.isSafeInteger(duration) ||
+        duration < 1 ||
+        duration > 2_147_483_647
+    )
+        throw new RangeError("Invalid Eventbrite timeout.");
+};
+
 /**
- * Wait between reads without retaining listeners on a shared abort signal.
+ * Send one prepared request and dispose of the deadline on every exit path.
  *
- * @param delay - Number of milliseconds to wait before the next attempt.
- * @param signal - Optional caller cancellation signal.
+ * @param fetch - Client-scoped Fetch implementation.
+ * @param request - Validated request and secrets to remove from reflected errors.
+ * @param duration - Maximum milliseconds for this attempt.
+ * @param attempts - Attempt number, starting at one.
+ * @param timing - Clock for interpreting server retry dates.
  *
- * @returns A promise that resolves after the delay or rejects with the abort
- *     reason.
+ * @returns The unmodified response in raw mode or the requested parsed value.
+ *
+ * @throws {EventbriteError} If the request or body read fails.
  */
-const pause = (delay: number, signal?: AbortSignal | null): Promise<void> =>
-    new Promise<void>((resolve, reject) => {
-        // Avoid starting a timer if cancellation arrived between attempts
-        signal?.throwIfAborted();
+const attempt = async (
+    fetch: typeof globalThis.fetch,
+    request: Attempt,
+    duration: number,
+    attempts: number,
+    timing: RetryTiming,
+): Promise<unknown> => {
+    // Use a new deadline for every attempt, including retries after timeouts
+    const deadline = new AbortController();
+    const signal = request.signal
+        ? AbortSignal.any([request.signal, deadline.signal])
+        : deadline.signal;
+    const timer = setTimeout(() => deadline.abort(), duration);
+    try {
+        // Decline redirects so credentials never follow an untrusted Location
+        const response = await fetch(request.url, {
+            method: request.method,
+            body: request.body,
+            headers: request.headers,
+            cache: "no-store",
+            credentials: "omit",
+            redirect: "manual",
+            signal,
+        });
 
-        /**
-         * Cancel the pending retry immediately and propagate the caller's reason.
-         */
-        const abort = (): void => {
-            clearTimeout(timer);
-            reject(signal?.reason);
-        };
+        // A custom Fetch implementation can resolve even after the caller cancels
+        signal.throwIfAborted();
 
-        // Release the listener on normal completion so long imports do not accumulate them
-        const timer = setTimeout(() => {
-            signal?.removeEventListener("abort", abort);
-            resolve();
-        }, delay);
-        signal?.addEventListener("abort", abort, { once: true });
-    });
+        // Handle errors before allowing raw access to headers and body
+        if (!response.ok) {
+            const data: unknown = await response.json().catch(() => undefined);
+            throw responseError(
+                response,
+                data,
+                request.credentials,
+                attempts,
+                timing.now(),
+            );
+        }
+
+        // Await the body before releasing its deadline, except for caller-owned responses
+        const result = await parseResponse(
+            response,
+            request.responseType,
+            attempts,
+        );
+        signal.throwIfAborted();
+        return result;
+    } catch (error) {
+        // Do not expose native Fetch errors, which can include request details
+        if (request.signal?.aborted)
+            throw new EventbriteError("ABORTED", { attempts });
+        if (error instanceof EventbriteError) throw error;
+        throw new EventbriteError(
+            deadline.signal.aborted ? "TIMEOUT" : "NETWORK_ERROR",
+            { attempts },
+        );
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
+/**
+ * Read a successful response exactly once, allowing empty refund and 204 bodies.
+ *
+ * @param response - Successful HTTP response.
+ * @param format - Desired format, defaulting to JSON.
+ * @param attempts - Attempt count to attach to parsing failures.
+ *
+ * @returns The requested value, or undefined for an empty JSON body.
+ *
+ * @throws {EventbriteError} If a non-empty JSON response is malformed.
+ */
+const parseResponse = async (
+    response: Response,
+    format: ResponseType = "json",
+    attempts: number,
+): Promise<unknown> => {
+    if (format === "raw") return response;
+    if (format === "blob") return response.blob();
+    if (format === "arrayBuffer") return response.arrayBuffer();
+
+    const text = await response.text();
+    if (format === "text") return text;
+    if (!text) return undefined;
+
+    // Treat invalid JSON as a protocol error, distinct from a failed network read
+    try {
+        return JSON.parse(text);
+    } catch {
+        throw new EventbriteError("INVALID_RESPONSE", {
+            status: response.status,
+            attempts,
+        });
+    }
+};

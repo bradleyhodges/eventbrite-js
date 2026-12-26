@@ -1,17 +1,23 @@
-import { ResourceApi } from "./baseApi";
+import {
+    CollectionService,
+    type Exclusive,
+    filters,
+    type ListEndpoint,
+} from "./baseApi";
 import type { Category, Format, Subcategory, Venue } from "./catalog";
+import type { Controls, Expand, Expanded, ReadOptions } from "./expansions";
+import type { BasicInventoryInfo } from "./inventory";
 import type { Image } from "./media";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
+import { type EventbriteResult, toResult } from "./result";
 import type { TicketClass } from "./tickets";
 import type {
     Deleted,
     EventTime,
     Html,
-    ListOptions,
     LocalTime,
     Money,
-    Page,
-    RequestOptions,
     Resource,
     Strings,
     Text,
@@ -85,16 +91,16 @@ export interface EventInput {
 export interface Organizer extends Resource {
     name: string;
     description?: Text;
-    longDescription?: Text;
-    logoId?: string | null;
+    long_description?: Text;
+    logo_id?: string | null;
     logo?: Image;
     url?: string;
-    vanityUrl?: string | null;
-    organizationId?: string;
+    vanity_url?: string | null;
+    organization_id?: string;
     website?: string | null;
-    disableMarketingOptIn?: boolean;
-    numPastEvents?: number;
-    numFutureEvents?: number;
+    disable_marketing_opt_in?: boolean;
+    num_past_events?: number;
+    num_future_events?: number;
     twitter?: string;
     facebook?: string;
 }
@@ -110,91 +116,95 @@ export interface Event extends Resource {
     start: LocalTime;
     end: LocalTime;
     url: string;
-    vanityUrl?: string | null;
+    vanity_url?: string | null;
     created: string;
     changed: string;
     published?: string | null;
     status: EventStatus;
     currency: string;
-    onlineEvent: boolean;
-    organizationId?: string;
-    organizerId?: string;
+    online_event: boolean;
+    organization_id?: string;
+    organizer_id?: string;
     organizer?: Organizer | null;
-    logoId?: string | null;
+    logo_id?: string | null;
     logo?: Image | null;
-    venueId?: string | null;
+    venue_id?: string | null;
     venue?: Venue | null;
-    formatId?: string | null;
+    format_id?: string | null;
     format?: Format | null;
-    categoryId?: string | null;
+    category_id?: string | null;
     category?: Category | null;
-    subcategoryId?: string | null;
+    subcategory_id?: string | null;
     subcategory?: Subcategory | null;
     listed?: boolean;
     shareable?: boolean;
-    inviteOnly?: boolean;
-    showRemaining?: boolean;
+    invite_only?: boolean;
+    show_remaining?: boolean;
     password?: string;
     capacity?: number | null;
-    capacityIsCustom?: boolean;
-    txTimeLimit?: string | number;
-    bookmarkInfo?: { bookmarked: boolean };
-    refundPolicy?: string;
-    checkoutSettings?: {
-        countryCode?: string;
-        currencyCode?: string;
-        checkoutMethod?: string;
-        offlineSettings?: { paymentMethod: string; instructions?: string }[];
+    capacity_is_custom?: boolean;
+    tx_time_limit?: string | number;
+    bookmark_info?: { bookmarked: boolean };
+    refund_policy?: string;
+    checkout_settings?: {
+        country_code?: string;
+        currency_code?: string;
+        checkout_method?: string;
+        offline_settings?: { payment_method: string; instructions?: string }[];
     };
-    hideStartDate?: boolean;
-    hideEndDate?: boolean;
+    hide_start_date?: boolean;
+    hide_end_date?: boolean;
     locale?: string;
-    isLocked?: boolean;
-    privacySetting?: string;
-    isExternallyTicketed?: boolean;
-    isSeries?: boolean;
-    isSeriesParent?: boolean;
-    seriesId?: string | null;
-    isReservedSeating?: boolean;
-    showPickASeat?: boolean;
-    showSeatmapThumbnail?: boolean;
-    showColorsInSeatmapThumbnail?: boolean;
-    isFree?: boolean;
+    is_locked?: boolean;
+    privacy_setting?: string;
+    is_externally_ticketed?: boolean;
+    is_series?: boolean;
+    is_series_parent?: boolean;
+    series_id?: string | null;
+    is_reserved_seating?: boolean;
+    show_pick_a_seat?: boolean;
+    show_seatmap_thumbnail?: boolean;
+    show_colors_in_seatmap_thumbnail?: boolean;
+    is_free?: boolean;
     source?: string;
     version?: string | null;
-    inventoryType?: string;
-    facebookEventId?: string | null;
-    ticketClasses?: TicketClass[];
-    ticketAvailability?: {
-        hasAvailableTickets: boolean;
-        minimumTicketPrice?: Money;
-        maximumTicketPrice?: Money;
-        availableMinimumTicketPrice?: Money | null;
-        availableMaximumTicketPrice?: Money | null;
-        isSoldOut: boolean;
-        startSalesDate?: LocalTime;
-        waitlistAvailable?: boolean;
+    inventory_type?: string;
+    facebook_event_id?: string | null;
+    ticket_classes?: TicketClass[];
+    ticket_availability?: {
+        has_available_tickets: boolean;
+        minimum_ticket_price?: Money;
+        maximum_ticket_price?: Money;
+        available_minimum_ticket_price?: Money | null;
+        available_maximum_ticket_price?: Money | null;
+        is_sold_out: boolean;
+        start_sales_date?: LocalTime;
+        waitlist_available?: boolean;
     };
-    eventSalesStatus?: {
-        salesStatus: string;
-        startSalesDate?: LocalTime;
+    event_sales_status?: {
+        sales_status: string;
+        start_sales_date?: LocalTime;
         message?: string;
-        messageType?: string;
-        messageCode?: string;
+        message_type?: string;
+        message_code?: string;
     };
-    musicProperties?: {
-        ageRestriction?: string;
-        presentedBy?: string;
-        doorTime?: string;
+    music_properties?: {
+        age_restriction?: string;
+        presented_by?: string;
+        door_time?: string;
     };
-    externalTicketing?: {
-        externalUrl: string;
-        ticketingProviderName: string;
-        isFree: boolean;
-        minimumTicketPrice?: Money;
-        maximumTicketPrice?: Money;
+    external_ticketing?: {
+        external_url: string;
+        ticketing_provider_name: string;
+        is_free: boolean;
+        minimum_ticket_price?: Money;
+        maximum_ticket_price?: Money;
     };
-    seriesDates?: Array<
+    basic_inventory_info?: BasicInventoryInfo | null;
+    publish_settings?: Record<string, unknown> | null;
+    listing_properties?: Record<string, unknown> | null;
+    has_digital_content?: boolean | null;
+    series_dates?: Array<
         Pick<Event, "id" | "start" | "end" | "url" | "status" | "locale">
     >;
 }
@@ -218,299 +228,211 @@ export interface ScheduleInput {
 
 export interface Schedule {
     id: string;
-    occurrenceDuration: number;
-    recurrenceRule: string;
-    createdEventIds: string[];
+    occurrence_duration: number;
+    recurrence_rule: string;
+    created_event_ids: string[];
 }
 
-type EventPage = Page<"events", Event>;
+export type EventListOptions = PageOptions &
+    ReadOptions<"event"> &
+    Exclusive<
+        | ({ organization: string } & EventFilters)
+        | ({
+              venue: string;
+              status?: StatusFilter;
+              order_by?: OrderBy;
+              only_public?: boolean;
+          } & RangeFilter)
+        | ({ series: string; time_filter?: TimeFilter } & RangeFilter)
+    >;
 
-/** Work with drafts, published events, series and individual occurrences. */
-export class EventsApi extends ResourceApi {
-    /**
-     * Retrieve one event with optional related records.
-     *
-     * @param id - The event ID.
-     * @param options - Use `expand` to include records such as the venue or
-     *     organiser.
-     *
-     * @returns The event with any requested expansions available to this account.
-     *
-     * @example
-     * const event = await client.events.get(eventId, {
-     *     expand: ["venue", "organizer", "ticket_availability"],
-     * });
-     */
-    get(id: string, options?: RequestOptions): Promise<Event> {
-        return this.api.get(path`/events/${id}/`, options);
+const dateRange = ["start_date.range_start", "start_date.range_end"];
+
+export class EventsApi extends CollectionService<Event, EventListOptions> {
+    /** Only organisation event lists accept a configurable page size. */
+    protected endpoint(options: EventListOptions): ListEndpoint {
+        const base = { key: "events", kind: "event" } as const;
+        if (options.organization !== undefined)
+            return {
+                ...base,
+                path: path`/organizations/${options.organization}/events/`,
+                size: "variable",
+                params: filters(
+                    options,
+                    ["organization"],
+                    [
+                        "name_filter",
+                        "currency_filter",
+                        "order_by",
+                        "series_filter",
+                        "show_series_parent",
+                        "status",
+                        "event_group_id",
+                        "collection_id",
+                        "time_filter",
+                        "venue_filter",
+                        "organizer_filter",
+                        "inventory_type_filter",
+                        "event_ids_to_exclude",
+                        "event_ids",
+                        "collection_ids_to_exclude",
+                    ],
+                ),
+            };
+        if (options.venue !== undefined)
+            return {
+                ...base,
+                path: path`/venues/${options.venue}/events/`,
+                params: filters(
+                    options,
+                    ["venue"],
+                    [...dateRange, "status", "order_by", "only_public"],
+                ),
+            };
+        return {
+            ...base,
+            path: path`/series/${options.series}/events/`,
+            params: filters(options, ["series"], [...dateRange, "time_filter"]),
+        };
     }
 
-    /**
-     * Fetch the full event description separately from the listing summary.
-     *
-     * @param id - The event ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The description as HTML. Sanitise it before rendering in a page.
-     */
+    /** Retrieve an event with the requested optional relationships in one call. */
+    get<const E extends Expand<"event"> | undefined = undefined>(
+        options: Controls & { event: string; expand?: E },
+    ): Promise<EventbriteResult<Expanded<Event, "event", E>>> {
+        return toResult(() =>
+            this.api.get<Expanded<Event, "event", E>>(
+                path`/events/${options.event}/`,
+                options,
+                undefined,
+                "event",
+            ),
+        );
+    }
+
+    /** Read the separately hosted event description. */
     description(
-        id: string,
-        options?: RequestOptions,
-    ): Promise<{ description: string }> {
-        return this.api.get(path`/events/${id}/description/`, options);
-    }
-
-    /**
-     * Retrieve the parent record for a recurring event.
-     *
-     * @param seriesId - The ID of the series parent.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The series as an event, with `seriesDates` when available.
-     */
-    getSeries(seriesId: string, options?: RequestOptions): Promise<Event> {
-        return this.api.get(path`/series/${seriesId}/`, options);
-    }
-
-    /**
-     * Browse events managed by an organisation.
-     *
-     * @param organizationId - The organisation ID from an accessible membership.
-     * @param options - Filters for status, date, ordering and series, plus page
-     *     selection.
-     *
-     * @returns One page of events, including series parents when requested.
-     *
-     * @example
-     * const page = await client.events.listByOrganization(organizationId, {
-     *     query: { time_filter: "current_future", order_by: "start_asc" },
-     *     expand: ["venue"],
-     * });
-     */
-    listByOrganization(
-        organizationId: string,
-        options?: ListOptions<EventFilters>,
-    ): Promise<EventPage> {
-        return this.api.list(
-            path`/organizations/${organizationId}/events/`,
-            "events",
-            options,
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<{ description: string }>> {
+        return toResult(() =>
+            this.api.get<{ description: string }>(
+                path`/events/${options.event}/description/`,
+                options,
+            ),
         );
     }
 
-    /**
-     * Find events at a particular location.
-     *
-     * @param venueId - The venue shared by the events.
-     * @param options - Start date range, publication status, ordering and
-     *     `only_public` filter.
-     *
-     * @returns One page of matching events visible to the caller.
-     */
-    listByVenue(
-        venueId: string,
-        options?: ListOptions<
-            RangeFilter & {
-                status?: StatusFilter;
-                order_by?: OrderBy;
-                only_public?: boolean;
-            }
-        >,
-    ): Promise<EventPage> {
-        return this.api.list(
-            path`/venues/${venueId}/events/`,
-            "events",
-            options,
+    /** Read the parent event for a recurring series. */
+    getSeries<const E extends Expand<"event"> | undefined = undefined>(
+        options: Controls & { series: string; expand?: E },
+    ): Promise<EventbriteResult<Expanded<Event, "event", E>>> {
+        return toResult(() =>
+            this.api.get<Expanded<Event, "event", E>>(
+                path`/series/${options.series}/`,
+                options,
+                undefined,
+                "event",
+            ),
         );
     }
 
-    /**
-     * Browse the individual occurrences of a recurring event.
-     *
-     * @param seriesId - The ID of the series parent.
-     * @param options - Use `time_filter` or the `start_date` range keys to select
-     *     dates.
-     *
-     * @returns One page of occurrences, each with its own event ID.
-     */
-    listBySeries(
-        seriesId: string,
-        options?: ListOptions<RangeFilter & { time_filter?: TimeFilter }>,
-    ): Promise<EventPage> {
-        return this.api.list(
-            path`/series/${seriesId}/events/`,
-            "events",
-            options,
-        );
-    }
-
-    /**
-     * Create a draft for an organisation to configure before publication.
-     *
-     * @param organizationId - The organisation that will own the draft.
-     * @param event - Listing fields with UTC timestamps, time zones and currency.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The draft with the ID needed to add tickets and publish it.
-     *
-     * @example
-     * const draft = await client.events.create(organizationId, {
-     *     name: { html: "Open day" },
-     *     start: { utc: "2030-06-01T01:00:00Z", timezone: "Australia/Perth" },
-     *     end: { utc: "2030-06-01T07:00:00Z", timezone: "Australia/Perth" },
-     *     currency: "AUD",
-     * });
-     */
+    /** Create a draft. Publication is a separate action. */
     create(
-        organizationId: string,
-        event: EventInput,
-        options?: RequestOptions,
-    ): Promise<Event> {
-        return this.api.post(
-            path`/organizations/${organizationId}/events/`,
-            { event },
-            options,
+        options: Controls & { organization: string; input: EventInput },
+    ): Promise<EventbriteResult<Event>> {
+        return toResult(() =>
+            this.api.post<Event>(
+                path`/organizations/${options.organization}/events/`,
+                { event: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Edit selected fields on an existing event.
-     *
-     * @param id - The event ID.
-     * @param event - Fields to change, using API keys such as `venue_id`.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The event after Eventbrite applies the changes.
-     */
+    /** Submit only the changes to the event, preserving explicit null values. */
     update(
-        id: string,
-        event: Partial<EventInput>,
-        options?: RequestOptions,
-    ): Promise<Event> {
-        return this.api.post(path`/events/${id}/`, { event }, options);
+        options: Controls & { event: string; input: Partial<EventInput> },
+    ): Promise<EventbriteResult<Event>> {
+        return toResult(() =>
+            this.api.post<Event>(
+                path`/events/${options.event}/`,
+                { event: options.input },
+                options,
+            ),
+        );
     }
 
-    /**
-     * Generate occurrences for an existing series parent.
-     *
-     * @param id - The ID of the series parent.
-     * @param schedule - The recurrence rule and duration of each occurrence in
-     *     seconds.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The saved schedule with the generated IDs in `createdEventIds`.
-     *
-     * @example
-     * const schedule = await client.events.createSchedule(seriesId, {
-     *     occurrence_duration: 3600,
-     *     recurrence_rule: "DTSTART:20300601T010000Z\nRRULE:FREQ=WEEKLY;COUNT=3",
-     * });
-     */
+    /** Schedule occurrences using a recurrence rule and duration in seconds. */
     createSchedule(
-        id: string,
-        schedule: ScheduleInput,
-        options?: RequestOptions,
-    ): Promise<Schedule> {
-        return this.api.post(
-            path`/events/${id}/schedules/`,
-            { schedule },
-            options,
+        options: Controls & { event: string; input: ScheduleInput },
+    ): Promise<EventbriteResult<Schedule>> {
+        return toResult(() =>
+            this.api.post<Schedule>(
+                path`/events/${options.event}/schedules/`,
+                { schedule: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Duplicate an event, optionally overriding its listing details.
-     *
-     * @param id - The source event ID.
-     * @param changes - Replacement name, dates, time zone or summary for the
-     *     copy.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The new event with a distinct ID.
-     */
+    /** Copy an event with optional overrides for the new draft. */
     copy(
-        id: string,
-        changes: CopyEvent = {},
-        options?: RequestOptions,
-    ): Promise<Event> {
-        // Send copy overrides at the top level because this route has no event wrapper
-        return this.api.post(path`/events/${id}/copy/`, changes, options);
-    }
-
-    /**
-     * Submit a configured event for publication.
-     *
-     * @param id - The event ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns Eventbrite's `published` flag for this request.
-     *
-     * @throws {EventbriteError} If Eventbrite rejects an incomplete listing.
-     */
-    publish(
-        id: string,
-        options?: RequestOptions,
-    ): Promise<{ published: boolean }> {
-        return this.api.post(path`/events/${id}/publish/`, undefined, options);
-    }
-
-    /**
-     * Withdraw a published listing while keeping its event record.
-     *
-     * @param id - The event ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns Eventbrite's `unpublished` flag for this request.
-     */
-    unpublish(
-        id: string,
-        options?: RequestOptions,
-    ): Promise<{ unpublished: boolean }> {
-        return this.api.post(
-            path`/events/${id}/unpublish/`,
-            undefined,
-            options,
+        options: Controls & { event: string; input?: CopyEvent },
+    ): Promise<EventbriteResult<Event>> {
+        return toResult(() =>
+            this.api.post<Event>(
+                path`/events/${options.event}/copy/`,
+                options.input ?? {},
+                options,
+            ),
         );
     }
 
-    /**
-     * Mark an event as cancelled while retaining its record.
-     *
-     * @param id - The event ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The cancellation result under the API's `canceled` key.
-     */
+    /** Publish the event once ticketing and listing details are ready. */
+    publish(
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<{ published: boolean }>> {
+        return toResult(() =>
+            this.api.post<{ published: boolean }>(
+                path`/events/${options.event}/publish/`,
+                undefined,
+                options,
+            ),
+        );
+    }
+
+    /** Return the event to draft status. */
+    unpublish(
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<{ unpublished: boolean }>> {
+        return toResult(() =>
+            this.api.post<{ unpublished: boolean }>(
+                path`/events/${options.event}/unpublish/`,
+                undefined,
+                options,
+            ),
+        );
+    }
+
+    /** Cancel an event without deleting it. */
     cancel(
-        id: string,
-        options?: RequestOptions,
-    ): Promise<{ canceled: boolean }> {
-        return this.api.post(path`/events/${id}/cancel/`, undefined, options);
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<{ canceled: boolean }>> {
+        return toResult(() =>
+            this.api.post<{ canceled: boolean }>(
+                path`/events/${options.event}/cancel/`,
+                undefined,
+                options,
+            ),
+        );
     }
 
-    /**
-     * Permanently remove an event when Eventbrite permits deletion.
-     *
-     * @param id - The event ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The deletion result reported by Eventbrite.
-     */
-    delete(id: string, options?: RequestOptions): Promise<Deleted> {
-        return this.api.remove(path`/events/${id}/`, options);
-    }
-
-    /**
-     * Call the retired public event search route for legacy integrations.
-     *
-     * @param options - Legacy search parameters and request controls.
-     *
-     * @returns One page of matches if the route is available.
-     *
-     * @deprecated Eventbrite closed public search in December 2019. Use
-     *     `listByOrganization` or `listByVenue` for a known scope.
-     */
-    search(options?: RequestOptions): Promise<EventPage> {
-        return this.api.list("/events/search/", "events", options);
+    /** Delete the event and retain the provider acknowledgement. */
+    delete(
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<Deleted>> {
+        return toResult(() =>
+            this.api.remove<Deleted>(path`/events/${options.event}/`, options),
+        );
     }
 }

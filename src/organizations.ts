@@ -1,114 +1,91 @@
-import { ResourceApi } from "./baseApi";
+import { CollectionService, filters, type ListEndpoint } from "./baseApi";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
-import type { ListOptions, Page, Resource } from "./types";
+import type { Resource } from "./types";
 import type { User } from "./users";
 
 export interface Organization extends Resource {
     name: string;
-    imageId?: string | null;
-    locale?: string;
+    image_id?: string | null;
+    locale?: string | null;
     vertical?: "Default" | "Music";
 }
 
 export interface Role extends Resource {
-    organizationId: string;
+    organization_id: string;
     name: string;
     description: string;
     permissions?: string[];
     immutable?: boolean;
     grantable?: boolean;
     deletable?: boolean;
-    permissionType?: string;
+    permission_type?: "user" | "event";
 }
 
 export interface Member {
-    userId?: string;
+    user_id?: string;
     user?: User;
     roles?: Role[];
     grants?: {
         id: string;
-        granteeId: string;
-        granteeType: string;
-        roleId: string;
-        userId: string;
-        organizationId?: string;
-        eventId?: string;
-        entityType?: string;
+        grantee_id: string;
+        grantee_type: string;
+        role_id: string;
+        user_id: string;
+        organization_id?: string;
+        event_id?: string;
+        entity_type?: string;
+        entity_id?: string | null;
     }[];
 }
 
-/** Resolve membership with the bound user's permissions. */
-export class OrganizationsApi extends ResourceApi {
-    /**
-     * Find the organisations available to the token owner.
-     *
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of organisations whose IDs can scope subsequent requests.
-     */
-    mine(options?: ListOptions): Promise<Page<"organizations", Organization>> {
-        return this.api.list(
-            "/users/me/organizations/",
-            "organizations",
-            options,
-        );
-    }
+export type OrganizationListOptions = PageOptions & { user?: string };
 
-    /**
-     * Look up another user's visible memberships with the current token.
-     *
-     * @param userId - The user whose memberships to inspect.
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of organisations visible to the caller.
-     */
-    getByUser(
-        userId: string,
-        options?: ListOptions,
-    ): Promise<Page<"organizations", Organization>> {
-        return this.api.list(
-            path`/users/${userId}/organizations/`,
-            "organizations",
-            options,
-        );
+/** List the current user's organisations or select another visible account by user ID. */
+export class OrganizationsApi extends CollectionService<
+    Organization,
+    OrganizationListOptions
+> {
+    /** Treat an omitted user as the account bound to this client. */
+    protected endpoint(options: OrganizationListOptions): ListEndpoint {
+        const user = options.user === undefined ? "me" : options.user;
+        return {
+            path: path`/users/${user}/organizations/`,
+            key: "organizations",
+            params: filters(options, ["user"]),
+        };
     }
+}
 
-    /**
-     * Inspect who belongs to an organisation and how access is assigned.
-     *
-     * @param organizationId - The organisation whose membership to inspect.
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of members with any roles and grants supplied by
-     *     Eventbrite.
-     */
-    members(
-        organizationId: string,
-        options?: ListOptions,
-    ): Promise<Page<"members", Member>> {
-        return this.api.list(
-            path`/organizations/${organizationId}/members/`,
-            "members",
-            options,
-        );
+export type MemberListOptions = PageOptions & { organization: string };
+
+/** Inspect membership, roles and grants disclosed by the selected organisation. */
+export class MembersApi extends CollectionService<Member, MemberListOptions> {
+    /** Use the organisation ID, which is distinct from a public organiser profile ID. */
+    protected endpoint(options: MemberListOptions): ListEndpoint {
+        return {
+            path: path`/organizations/${options.organization}/members/`,
+            key: "members",
+            params: filters(options, ["organization"]),
+        };
     }
+}
 
-    /**
-     * Find the roles defined for an organisation.
-     *
-     * @param organizationId - The organisation whose roles to inspect.
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of roles and any permissions disclosed for each role.
-     */
-    roles(
-        organizationId: string,
-        options?: ListOptions,
-    ): Promise<Page<"roles", Role>> {
-        return this.api.list(
-            path`/organizations/${organizationId}/roles/`,
-            "roles",
-            options,
-        );
+export type RoleListOptions = PageOptions & {
+    organization: string;
+    page?: never;
+    limit?: never;
+};
+
+/** List the permissions assigned to roles in one organisation. */
+export class RolesApi extends CollectionService<Role, RoleListOptions> {
+    /** Roles use continuation tokens and may omit the total number of records. */
+    protected endpoint(options: RoleListOptions): ListEndpoint {
+        return {
+            path: path`/organizations/${options.organization}/roles/`,
+            key: "roles",
+            size: "cursor",
+            params: filters(options, ["organization"]),
+        };
     }
 }

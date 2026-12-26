@@ -1,6 +1,9 @@
-import { ResourceApi } from "./baseApi";
+import { filters, ResourceApi } from "./baseApi";
+import type { Controls } from "./expansions";
+import { type PageOptions, pageQuery } from "./pagination";
 import { path } from "./request";
-import type { ListOptions, Pagination, RequestOptions, Strings } from "./types";
+import { type EventbriteResult, toResult } from "./result";
+import type { Pagination, Strings } from "./types";
 
 export interface DisplayInput {
     show_start_date?: boolean;
@@ -15,54 +18,31 @@ export interface DisplayInput {
     terminology?: "tickets_vertical" | "endurance_vertical";
 }
 
-export interface DisplaySettings {
-    showStartDate?: boolean;
-    showEndDate?: boolean;
-    showStartEndTime?: boolean;
-    showTimezone?: boolean;
-    showMap?: boolean;
-    showRemaining?: boolean;
-    showOrganizerFacebook?: boolean;
-    showOrganizerTwitter?: boolean;
-    showFacebookFriendsGoing?: boolean;
-    terminology?: DisplayInput["terminology"];
-}
+export type DisplaySettings = DisplayInput;
 
 export class DisplaySettingsApi extends ResourceApi {
-    /**
-     * Inspect which details appear on an event listing.
-     *
-     * @param eventId - The event whose listing to inspect.
-     * @param options - Expansions and request controls.
-     *
-     * @returns Visibility flags and terminology used on the listing.
-     */
-    get(eventId: string, options?: RequestOptions): Promise<DisplaySettings> {
-        return this.api.get(
-            path`/events/${eventId}/display_settings/`,
-            options,
+    /** Inspect event listing visibility and terminology. */
+    get(
+        options: Controls & { event: string },
+    ): Promise<EventbriteResult<DisplaySettings>> {
+        return toResult(() =>
+            this.api.get<DisplaySettings>(
+                path`/events/${options.event}/display_settings/`,
+                options,
+            ),
         );
     }
 
-    /**
-     * Control which event details are displayed to visitors.
-     *
-     * @param eventId - The event whose listing to configure.
-     * @param settings - Display fields to change, such as `show_map` or
-     *     `show_timezone`.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The saved visibility and terminology settings.
-     */
+    /** Change the supplied display flags for this event listing. */
     update(
-        eventId: string,
-        settings: DisplayInput,
-        options?: RequestOptions,
-    ): Promise<DisplaySettings> {
-        return this.api.post(
-            path`/events/${eventId}/display_settings/`,
-            { display_settings: settings },
-            options,
+        options: Controls & { event: string; input: DisplayInput },
+    ): Promise<EventbriteResult<DisplaySettings>> {
+        return toResult(() =>
+            this.api.post<DisplaySettings>(
+                path`/events/${options.event}/display_settings/`,
+                { display_settings: options.input },
+                options,
+            ),
         );
     }
 }
@@ -71,7 +51,8 @@ type Purpose = "listing" | "digital_content";
 type TextData = {
     body: { text: string; alignment?: "left" | "right" | "center" };
 };
-type ContentOptions = ListOptions<{ purpose?: Purpose }>;
+
+export type ContentOptions = PageOptions & { event: string; purpose?: Purpose };
 
 export type ModuleInput = {
     layout?: "image_left" | "image_top" | "image_grid" | "carousel" | "grid";
@@ -104,24 +85,24 @@ export interface ContentInput {
 export type ContentModule = {
     id: string;
     layout?: string;
-    semanticPurpose?: string;
-    timedDisplay?: {
-        absoluteStartUtc?: string;
-        absoluteEndUtc?: string;
-        relativeStart?: number;
-        relativeEnd?: number;
+    semantic_purpose?: string;
+    timed_display?: {
+        absolute_start_utc?: string;
+        absolute_end_utc?: string;
+        relative_start?: number;
+        relative_end?: number;
     };
-    resourceUris?: Record<string, string>;
+    resource_uris?: Record<string, string>;
 } & (
     | { type: "text"; data: TextData }
     | {
           type: "image";
           data: {
               image: {
-                  imageId: string;
+                  image_id: string;
                   alt?: string;
-                  displaySize?: string;
-                  cornerStyle?: string;
+                  display_size?: string;
+                  corner_style?: string;
               };
               caption?: TextData;
           };
@@ -130,9 +111,10 @@ export type ContentModule = {
           type: "video";
           data: {
               video: {
-                  embedUrl: string;
-                  thumbnailUrl?: string;
-                  displaySize?: string;
+                  embed_url: string;
+                  url?: string;
+                  thumbnail_url?: string;
+                  display_size?: string;
               };
               caption?: TextData;
           };
@@ -140,83 +122,83 @@ export type ContentModule = {
 );
 
 export interface ContentPage {
-    accessType?: "private" | "public";
+    access_type?: "private" | "public";
     modules: ContentModule[];
     widgets?: unknown[];
-    pageVersionNumber: string;
-    hasAutogeneratedContent?: boolean;
-    hideVirtualVenueContent?: boolean;
+    page_version_number: string;
+    has_autogenerated_content?: boolean;
+    hide_virtual_venue_content?: boolean;
     pagination?: Pagination;
     purpose: Purpose;
-    resourceUris?: Record<string, string>;
+    resource_uris?: Record<string, string>;
 }
 
-/** Keep drafts separate from the public listing and require an explicit version for edits. */
+/** A content page includes its version and access settings alongside its modules. */
 export class StructuredContentApi extends ResourceApi {
-    /**
-     * Read the most recently published version of an event page.
-     *
-     * @param eventId - The event whose published page to read.
-     * @param options - Set `query.purpose` to `digital_content` for the online
-     *     event page. The default is `listing`.
-     *
-     * @returns The published modules and their page version.
-     */
-    published(eventId: string, options?: ContentOptions): Promise<ContentPage> {
-        return this.api.get(
-            path`/events/${eventId}/structured_content/`,
-            options,
+    /** Read the published listing, or use `purpose: "digital_content"` for the online page. */
+    published(options: ContentOptions): Promise<EventbriteResult<ContentPage>> {
+        return toResult(() =>
+            this.api.get<ContentPage>(
+                path`/events/${options.event}/structured_content/`,
+                options,
+                { purpose: options.purpose, ...pageQuery(options) },
+            ),
         );
     }
 
-    /**
-     * Read the latest editable page, including unpublished changes.
-     *
-     * @param eventId - The event whose working copy to read.
-     * @param options - Set `query.purpose` to `digital_content` for the online
-     *     event page. The default is `listing`.
-     *
-     * @returns The current modules and the `pageVersionNumber` needed for edits.
-     */
-    working(eventId: string, options?: ContentOptions): Promise<ContentPage> {
-        return this.api.get(
-            path`/events/${eventId}/structured_content/edit/`,
-            options,
+    /** Read the current draft and its `page_version_number` before replacing content. */
+    working(options: ContentOptions): Promise<EventbriteResult<ContentPage>> {
+        return toResult(() =>
+            this.api.get<ContentPage>(
+                path`/events/${options.event}/structured_content/edit/`,
+                options,
+                { purpose: options.purpose, ...pageQuery(options) },
+            ),
         );
     }
 
     /**
      * Replace the modules on a versioned event page.
      *
-     * @param eventId - The event whose listing to configure.
-     * @param version - The current working version for the same page purpose.
-     * @param page - The full set of modules to retain. Include `publish: true` to
-     *     publish them.
-     * @param options - Expansions and request controls.
+     * @param options - Event, current draft version and the full set of modules
+     *     to retain. Include `publish: true` to publish them.
      *
-     * @returns The saved page with its updated version number.
-     *
-     * @throws {EventbriteError} If the version is stale. Read the working copy
-     *     again before merging changes.
+     * @returns The saved page and new version, or a service error. If the
+     *     version is stale, read the working copy before merging changes.
      *
      * @example
-     * const page = await client.structuredContent.working(eventId);
-     * await client.structuredContent.set(eventId, page.pageVersionNumber, {
-     *     modules: [{ type: "text", data: { body: { text: "Doors at 7" } } }],
-     *     publish: false,
+     * const { data, error } = await client.structuredContent.working({ event });
+     * if (!error) await client.structuredContent.set({
+     *     event,
+     *     version: data.page_version_number,
+     *     input: {
+     *         modules: [{ type: "text", data: { body: { text: "Doors at 7" } } }],
+     *         publish: false,
+     *     },
      * });
      */
     set(
-        eventId: string,
-        version: number | string,
-        page: ContentInput,
-        options?: RequestOptions,
-    ): Promise<ContentPage> {
-        return this.api.post(
-            path`/events/${eventId}/structured_content/${String(version)}/`,
-            page,
-            options,
-        );
+        options: Controls & {
+            event: string;
+            version: number | string;
+            input: ContentInput;
+        },
+    ): Promise<EventbriteResult<ContentPage>> {
+        return toResult(() => {
+            // Avoid converting an absent version to the literal path segment "undefined"
+            const { version } = options;
+            if (
+                typeof version === "number" &&
+                (!Number.isSafeInteger(version) || version < 0)
+            )
+                throw new TypeError("Expected a non-negative content version.");
+            const id = typeof version === "number" ? String(version) : version;
+            return this.api.post<ContentPage>(
+                path`/events/${options.event}/structured_content/${id}/`,
+                options.input,
+                options,
+            );
+        });
     }
 }
 
@@ -226,54 +208,42 @@ export type TextOverridesInput = TextScope & {
 };
 
 export interface TextOverride {
-    textCode: string;
+    text_code: string;
     message?: string;
-    messageCode?: string;
-    defaultMessage: string;
-    messageType: string;
+    message_code?: string;
+    default_message: string;
+    message_type: string;
 }
 
 export class TextOverridesApi extends ResourceApi {
-    /**
-     * Resolve custom wording for the selected text codes.
-     *
-     * @param organizationId - The organisation whose wording to inspect.
-     * @param filters - Text codes with optional locale, event and venue
-     *     restrictions.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The override and the default text supplied by Eventbrite.
-     */
+    /** Resolve custom wording for text codes with optional locale, event and venue filters. */
     get(
-        organizationId: string,
-        filters: TextScope & { text_codes: Strings },
-        options?: RequestOptions,
-    ): Promise<TextOverride> {
-        return this.api.get(
-            path`/organizations/${organizationId}/text_overrides/`,
-            { ...options, query: { ...options?.query, ...filters } },
+        options: Controls &
+            TextScope & { organization: string; text_codes: Strings },
+    ): Promise<EventbriteResult<TextOverride>> {
+        return toResult(() =>
+            this.api.get<TextOverride>(
+                path`/organizations/${options.organization}/text_overrides/`,
+                options,
+                filters(
+                    options,
+                    ["organization"],
+                    ["text_codes", "locale", "event_id", "venue_id"],
+                ),
+            ),
         );
     }
 
-    /**
-     * Customise wording for an organisation, event or venue.
-     *
-     * @param organizationId - The organisation that owns the wording.
-     * @param input - Text codes and replacements with their target scope and
-     *     locale.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The saved wording and its default message.
-     */
+    /** Apply replacement messages to the selected organisation, event or venue. */
     create(
-        organizationId: string,
-        input: TextOverridesInput,
-        options?: RequestOptions,
-    ): Promise<TextOverride> {
-        return this.api.post(
-            path`/organizations/${organizationId}/text_overrides/`,
-            input,
-            options,
+        options: Controls & { organization: string; input: TextOverridesInput },
+    ): Promise<EventbriteResult<TextOverride>> {
+        return toResult(() =>
+            this.api.post<TextOverride>(
+                path`/organizations/${options.organization}/text_overrides/`,
+                options.input,
+                options,
+            ),
         );
     }
 }

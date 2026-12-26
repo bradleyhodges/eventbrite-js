@@ -1,13 +1,22 @@
-import { ResourceApi } from "./baseApi";
+import {
+    CollectionService,
+    type Exclusive,
+    filters,
+    type ListEndpoint,
+    ResourceApi,
+} from "./baseApi";
+import { EventbriteError } from "./errors";
+import type { Event } from "./events";
+import type { Controls, Expand, Expanded, ReadOptions } from "./expansions";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
-import type {
-    ListOptions,
-    Money,
-    Page,
-    RequestOptions,
-    Resource,
-    Strings,
-} from "./types";
+import {
+    type EventbritePageResult,
+    type EventbriteResult,
+    toResult,
+} from "./result";
+import type { TicketGroup } from "./tickets";
+import type { Money, Query, Resource, Strings } from "./types";
 
 type DiscountType = "coded" | "access" | "public" | "hold";
 export interface DiscountInput {
@@ -16,36 +25,37 @@ export interface DiscountInput {
     amount_off?: string;
     percent_off?: string;
     event_id?: string;
-    ticket_class_ids?: string[];
+    ticket_class_ids?: readonly string[];
     quantity_available?: number;
-    start_date?: string;
-    start_date_relative?: number;
-    end_date?: string;
-    end_date_relative?: number;
+    start_date?: string | null;
+    start_date_relative?: number | null;
+    end_date?: string | null;
+    end_date_relative?: number | null;
     ticket_group_id?: string;
-    hold_ids?: string[];
+    hold_ids?: readonly string[] | null;
 }
 
 export interface Discount extends Resource {
     type: DiscountType;
     code?: string;
-    amountOff?: string | null;
-    percentOff?: string | null;
-    eventId?: string;
-    ticketClassIds?: string[];
-    quantityAvailable?: number;
-    quantitySold?: number;
-    startDate?: string;
-    startDateRelative?: number;
-    endDate?: string;
-    endDateRelative?: number;
-    ticketGroupId?: string;
-    holdIds?: string[] | null;
+    amount_off?: string | null;
+    percent_off?: string | null;
+    event_id?: string | null;
+    ticket_class_ids?: string[];
+    quantity_available?: number;
+    quantity_sold?: number;
+    start_date?: string | null;
+    start_date_relative?: number | null;
+    end_date?: string | null;
+    end_date_relative?: number | null;
+    ticket_group_id?: string | null;
+    hold_ids?: string[] | null;
+    event?: Event | null;
+    ticket_group?: TicketGroup | null;
+    reserved_seating?: Record<string, unknown> | null;
 }
 
 export type DiscountFilters = {
-    code_filter?: string;
-    code?: string;
     type?: DiscountType;
     ticket_group_id?: string;
     order_by?:
@@ -56,101 +66,110 @@ export type DiscountFilters = {
         | "start_asc"
         | "start_desc";
     hold_ids?: Strings;
-} & ({ scope: "event"; event_id: string } | { scope: "multi_events" | "user" });
+} & Exclusive<{ code?: string } | { code_filter?: string }> &
+    Exclusive<
+        | { scope: "event"; event_id: string }
+        | { scope: "multi_events" | "user" }
+    >;
 
-export class DiscountsApi extends ResourceApi {
+export type DiscountListOptions = PageOptions &
+    ReadOptions<"discount"> &
+    DiscountFilters & { organization: string };
+
+export class DiscountsApi extends CollectionService<
+    Discount,
+    DiscountListOptions
+> {
     /**
-     * Inspect a promotion's value, validity and usage.
+     * Restrict the search to one organisation and the requested discount scope.
      *
-     * @param id - The discount ID.
-     * @param options - Expansions and request controls.
+     * @param options - Event scope requires an event ID. Exact and approximate
+     *     code searches are mutually exclusive.
      *
-     * @returns The discount with any associated event or ticket restrictions.
+     * @returns The scoped route, native filters and variable page size policy.
      */
-    get(id: string, options?: RequestOptions): Promise<Discount> {
-        return this.api.get(path`/discounts/${id}/`, options);
+    protected endpoint(options: DiscountListOptions): ListEndpoint {
+        // Apply the same scope and search rules to untyped JavaScript calls
+        const { scope, event_id, code, code_filter } = options;
+        if (
+            !["event", "multi_events", "user"].includes(scope) ||
+            (scope === "event" ? !event_id?.trim() : event_id !== undefined) ||
+            (code !== undefined && code_filter !== undefined)
+        )
+            throw new EventbriteError("INVALID_FILTER");
+
+        return {
+            path: path`/organizations/${options.organization}/discounts/`,
+            key: "discounts",
+            kind: "discount",
+            size: "variable",
+            params: filters(
+                options,
+                ["organization"],
+                [
+                    "scope",
+                    "event_id",
+                    "code_filter",
+                    "code",
+                    "type",
+                    "ticket_group_id",
+                    "order_by",
+                    "hold_ids",
+                ],
+            ),
+        };
     }
 
-    /**
-     * Find promotions at the event, multi-event or user level.
-     *
-     * @param organizationId - The organisation offering the discount.
-     * @param filters - The required scope and optional filters. Event scope
-     *     requires `event_id`.
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of discounts within the selected scope.
-     *
-     * @example
-     * const page = await client.discounts.listByOrganization(organizationId, {
-     *     scope: "event",
-     *     event_id: eventId,
-     * });
-     */
-    listByOrganization(
-        organizationId: string,
-        filters: DiscountFilters,
-        options?: ListOptions,
-    ): Promise<Page<"discounts", Discount>> {
-        return this.api.list(
-            path`/organizations/${organizationId}/discounts/`,
-            "discounts",
-            { ...options, query: { ...options?.query, ...filters } },
+    /** Read a discount and any requested event, ticket group or seating information. */
+    get<const E extends Expand<"discount"> | undefined = undefined>(
+        options: Controls & { discount: string; expand?: E },
+    ): Promise<EventbriteResult<Expanded<Discount, "discount", E>>> {
+        return toResult(() =>
+            this.api.get<Expanded<Discount, "discount", E>>(
+                path`/discounts/${options.discount}/`,
+                options,
+                undefined,
+                "discount",
+            ),
         );
     }
 
-    /**
-     * Define a price reduction or access code for eligible tickets.
-     *
-     * @param organizationId - The organisation offering the discount.
-     * @param discount - Discount type, value and any ticket or event
-     *     restrictions.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The saved promotion and its ID.
-     */
+    /** Define a price reduction or access code for eligible tickets. */
     create(
-        organizationId: string,
-        discount: DiscountInput,
-        options?: RequestOptions,
-    ): Promise<Discount> {
-        return this.api.post(
-            path`/organizations/${organizationId}/discounts/`,
-            { discount },
-            options,
+        options: Controls & { organization: string; input: DiscountInput },
+    ): Promise<EventbriteResult<Discount>> {
+        return toResult(() =>
+            this.api.post<Discount>(
+                path`/organizations/${options.organization}/discounts/`,
+                { discount: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Change the terms of an existing promotion.
-     *
-     * @param id - The discount ID.
-     * @param discount - Fields to change, using API keys such as
-     *     `quantity_available`.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The revised discount and any reported usage counts.
-     */
+    /** Change only the supplied terms of an existing promotion. */
     update(
-        id: string,
-        discount: Partial<DiscountInput>,
-        options?: RequestOptions,
-    ): Promise<Discount> {
-        return this.api.post(path`/discounts/${id}/`, { discount }, options);
+        options: Controls & { discount: string; input: Partial<DiscountInput> },
+    ): Promise<EventbriteResult<Discount>> {
+        return toResult(() =>
+            this.api.post<Discount>(
+                path`/discounts/${options.discount}/`,
+                { discount: options.input },
+                options,
+            ),
+        );
     }
 
-    /**
-     * Remove an unused promotion.
-     *
-     * @param id - The discount ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The discount record returned on deletion.
-     *
-     * @throws {EventbriteError} If the discount has already been used.
-     */
-    delete(id: string, options?: RequestOptions): Promise<Discount> {
-        return this.api.remove(path`/discounts/${id}/`, options);
+    /** Remove an unused discount and return the removed record. */
+    delete(
+        options: Controls & { discount: string },
+    ): Promise<EventbriteResult<Discount>> {
+        return toResult(() =>
+            this.api.remove<Discount>(
+                path`/discounts/${options.discount}/`,
+                options,
+            ),
+        );
     }
 }
 
@@ -168,19 +187,31 @@ export interface PriceInput {
 }
 
 export interface ItemPricing {
-    organizerShare: Money;
-    totalFees: Money;
-    totalTaxes: Money;
-    totalPrice: Money;
+    organizer_share: Money;
+    total_fees: Money;
+    total_taxes: Money;
+    total_price: Money;
 }
 
 export type FeeFilters = {
     country: string;
     currency: string;
-    plan?: string;
-    payment_type?: string;
-    channel?: string;
-    item_type?: string;
+    plan?: "any" | "package1" | "package2";
+    payment_type?:
+        | "any"
+        | "eventbrite"
+        | "authnet"
+        | "moneris"
+        | "paypal"
+        | "google"
+        | "manual"
+        | "free"
+        | "offline"
+        | "cash"
+        | "check"
+        | "invoice";
+    channel?: "any" | "atd" | "web";
+    item_type?: "any" | "ticket" | "product";
 };
 
 export interface FeeRate {
@@ -189,116 +220,148 @@ export interface FeeRate {
     minimum?: Money | null;
     country: string;
     currency: string;
-    feeName: string;
+    fee_name: string;
     plan?: string;
-    paymentType?: string;
+    payment_type?: string;
     channel?: string;
-    itemType?: string;
+    item_type?: string;
     percent: string;
 }
 
-export class PricingApi extends ResourceApi {
-    /**
-     * Estimate the fees and taxes for one item before a sale.
-     *
-     * @param item - Base price in minor units, country and scope for the
-     *     calculation.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The buyer total, fees, taxes and organiser share under
-     *     `itemPricing`.
-     *
-     * @example
-     * const { itemPricing } = await client.pricing.calculate({
-     *     base_price: "AUD,2500",
-     *     country: "AU",
-     *     scope: { type: "event", identifier: eventId },
-     * });
-     */
-    calculate(
-        item: PriceInput,
-        options?: RequestOptions,
-    ): Promise<{ itemPricing: ItemPricing }> {
-        return this.api.post(
-            "/pricing/calculate_price_for_item/",
-            item,
-            options,
-        );
+export type PricingListOptions = PageOptions & FeeFilters;
+
+export class PricingApi extends CollectionService<FeeRate, PricingListOptions> {
+    /** Keep the trailing slash used by the existing client on fee rate reads. */
+    protected endpoint(options: PricingListOptions): ListEndpoint {
+        if (!options.country?.trim() || !options.currency?.trim())
+            throw new EventbriteError("INVALID_FILTER");
+
+        return {
+            path: "/pricing/fee_rates/",
+            key: "fee_rates",
+            params: filters(
+                options,
+                [],
+                [
+                    "country",
+                    "currency",
+                    "plan",
+                    "payment_type",
+                    "channel",
+                    "item_type",
+                ],
+            ),
+        };
+    }
+
+    /** Look up one page of fees. Use list, iterate or stream with the same filters. */
+    feeRates(
+        options: PricingListOptions,
+    ): Promise<EventbritePageResult<FeeRate>> {
+        return this.list(options);
     }
 
     /**
-     * Look up applicable fees for a market and currency.
+     * Estimate the fees and taxes for one item before a sale.
      *
-     * @param filters - Country and currency codes, optionally refined by plan or
-     *     channel.
-     * @param options - Page selection, expansions and request controls.
+     * @param options - Base price in minor units, country, scope and request controls.
      *
-     * @returns One page of fee rates with any fixed and percentage components.
+     * @returns The buyer total, fees, taxes and organiser share under `item_pricing`.
+     *
+     * @example
+     * const { data, error } = await client.pricing.calculate({
+     *     input: {
+     *         base_price: "AUD,2500",
+     *         country: "AU",
+     *         scope: { type: "event", identifier: eventId },
+     *     },
+     * });
      */
-    feeRates(
-        filters: FeeFilters,
-        options?: ListOptions,
-    ): Promise<Page<"feeRates", FeeRate>> {
-        return this.api.list("/pricing/fee_rates/", "feeRates", {
-            ...options,
-            query: { ...options?.query, ...filters },
-        });
+    calculate(
+        options: Controls & { input: PriceInput },
+    ): Promise<EventbriteResult<{ item_pricing: ItemPricing }>> {
+        return toResult(() =>
+            this.api.post<{ item_pricing: ItemPricing }>(
+                "/pricing/calculate_price_for_item/",
+                options.input,
+                options,
+            ),
+        );
     }
 }
 
 export interface Balance {
     currency: string;
-    eventId: string;
-    latestOrderId?: string;
-    latestTimestamp?: string;
-    organizationId: string;
+    event_id: string;
+    latest_order_id?: string;
+    latest_timestamp?: string;
+    organization_id: string;
     value: number;
 }
 
 export class BalanceApi extends ResourceApi {
-    /**
-     * Read an event's balance within its owning organisation.
-     *
-     * @param organizationId - The organisation responsible for the event.
-     * @param eventId - The event whose balance to inspect.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The amount, currency and any latest order details under `balance`.
-     */
+    /** Read a restricted event balance using the organisation and event IDs in the path. */
     get(
-        organizationId: string,
-        eventId: string,
-        options?: RequestOptions,
-    ): Promise<{ balance: Balance }> {
-        return this.api.get(
-            path`/balance/${organizationId}/events/${eventId}/`,
-            options,
+        options: Controls & { organization: string; event: string },
+    ): Promise<EventbriteResult<{ balance: Balance }>> {
+        return toResult(() =>
+            this.api.get<{ balance: Balance }>(
+                path`/balance/${options.organization}/events/${options.event}/`,
+                options,
+            ),
         );
     }
 }
 
-/**
- * Use `event_ids` to select events. Encode any additional ticket or currency
- * restrictions in `filter_by` as a JSON string.
- */
+/** Select events with `event_ids` and encode ticket or currency filters as JSON in `filter_by`. */
 export type ReportFilters = {
     event_ids: Strings;
     event_status?: "all" | "live" | "ended";
     start_date?: string;
     end_date?: string;
     filter_by?: string;
-    group_by?: string;
+    group_by?:
+        | "payment_method"
+        | "payment_method_application"
+        | "ticket"
+        | "ticket_application"
+        | "currency"
+        | "event_currency"
+        | "reserved_section"
+        | "event"
+        | "event_ticket"
+        | "event_application"
+        | "country"
+        | "city"
+        | "state"
+        | "source"
+        | "zone"
+        | "location"
+        | "access_level"
+        | "device_name"
+        | "sales_channel_lvl_1"
+        | "sales_channel_lvl_2"
+        | "sales_channel_lvl_3"
+        | "delivery_method";
     period?: number;
-    date_facet?: string;
+    date_facet?:
+        | "fifteen"
+        | "hour"
+        | "day"
+        | "event_day"
+        | "week"
+        | "month"
+        | "year"
+        | "none";
     timezone?: string;
 };
 
 export interface Report<Totals> {
     timezone: string;
-    eventIds: string[];
+    event_ids: string[];
     data: {
         date: string;
-        dateLocalized: string;
+        date_localized: string;
         topics?: unknown;
         totals: Totals;
     }[];
@@ -314,18 +377,17 @@ export interface SalesTotals {
 }
 
 export interface AttendeeTotals {
-    numAttendees: number;
-    numOrders: number;
+    num_attendees: number;
+    num_orders: number;
 }
 
 export class ReportsApi extends ResourceApi {
     /**
      * Aggregate ticket revenue and fees across selected events.
      *
-     * @param filters - Event IDs, date window, grouping and reporting time zone.
-     * @param options - Expansions and request controls.
+     * @param options - Event IDs, date window, grouping and reporting time zone.
      *
-     * @returns Dated totals with quantity, currency, gross and net sales.
+     * @returns The complete report, including its dated totals and currency.
      *
      * @example
      * const report = await client.reports.sales({
@@ -334,31 +396,53 @@ export class ReportsApi extends ResourceApi {
      * });
      */
     sales(
-        filters: ReportFilters,
-        options?: RequestOptions,
-    ): Promise<Report<SalesTotals>> {
-        return this.api.get("/reports/sales/", {
-            ...options,
-            query: { ...options?.query, ...filters },
-        });
+        options: Controls & ReportFilters,
+    ): Promise<EventbriteResult<Report<SalesTotals>>> {
+        return toResult(() =>
+            this.api.get<Report<SalesTotals>>(
+                "/reports/sales/",
+                options,
+                reportParams(options),
+            ),
+        );
     }
 
-    /**
-     * Compare registrations with orders across selected events.
-     *
-     * @param filters - Event IDs and optional date, grouping and time zone
-     *     filters.
-     * @param options - Expansions and request controls.
-     *
-     * @returns Dated totals with separate counts for attendees and orders.
-     */
+    /** Compare attendee and order counts without losing the report's own data array. */
     attendees(
-        filters: ReportFilters,
-        options?: RequestOptions,
-    ): Promise<Report<AttendeeTotals>> {
-        return this.api.get("/reports/attendees/", {
-            ...options,
-            query: { ...options?.query, ...filters },
-        });
+        options: Controls & ReportFilters,
+    ): Promise<EventbriteResult<Report<AttendeeTotals>>> {
+        return toResult(() =>
+            this.api.get<Report<AttendeeTotals>>(
+                "/reports/attendees/",
+                options,
+                reportParams(options),
+            ),
+        );
     }
 }
+
+/** Require a concrete event selection and forward only the shared report filters. */
+const reportParams = (options: ReportFilters): Query => {
+    const ids =
+        typeof options.event_ids === "string"
+            ? [options.event_ids]
+            : options.event_ids;
+    if (!ids?.length || ids.some((id: string) => !id.trim()))
+        throw new EventbriteError("INVALID_FILTER");
+
+    return filters(
+        options,
+        [],
+        [
+            "event_ids",
+            "event_status",
+            "start_date",
+            "end_date",
+            "filter_by",
+            "group_by",
+            "period",
+            "date_facet",
+            "timezone",
+        ],
+    );
+};

@@ -1,6 +1,9 @@
-import { ResourceApi } from "./baseApi";
+import { CollectionService, filters, type ListEndpoint } from "./baseApi";
+import type { Controls } from "./expansions";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
-import type { ListOptions, Page, RequestOptions, Resource } from "./types";
+import { type EventbriteResult, toResult } from "./result";
+import type { Resource } from "./types";
 
 export type WebhookAction =
     | "attendee.checked_in"
@@ -26,10 +29,10 @@ export interface WebhookInput {
 }
 
 export interface Webhook extends Resource {
-    endpointUrl: string;
+    endpoint_url: string;
     actions: WebhookAction[];
-    eventId?: string | null;
-    userId?: string;
+    event_id?: string | null;
+    user_id?: string;
     created: string;
 }
 
@@ -47,112 +50,76 @@ export interface WebhookNotification {
     };
 }
 
-/**
- * Serialise webhook actions for both registration routes.
- *
- * @param input - The callback details and optional action names.
- *
- * @returns A copy with action arrays joined by commas and existing strings
- *     preserved.
- */
-const payload = (input: WebhookInput): WebhookInput => ({
-    ...input,
-    actions: Array.isArray(input.actions)
-        ? input.actions.join(",")
-        : input.actions,
-});
+export type WebhookListOptions = PageOptions & { organization: string };
 
-export class WebhooksApi extends ResourceApi {
-    /**
-     * Inspect callbacks already registered for an organisation.
-     *
-     * @param organizationId - The organisation whose subscriptions to read.
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of subscriptions and their action lists.
-     */
-    listByOrganization(
-        organizationId: string,
-        options?: ListOptions,
-    ): Promise<Page<"webhooks", Webhook>> {
-        return this.api.list(
-            path`/organizations/${organizationId}/webhooks/`,
-            "webhooks",
-            options,
-        );
+/** Manage subscriptions without following URLs in incoming notifications. */
+export class WebhooksApi extends CollectionService<
+    Webhook,
+    WebhookListOptions
+> {
+    /** Scope subscription reads to the organisation that owns them. */
+    protected endpoint(options: WebhookListOptions): ListEndpoint {
+        return {
+            path: path`/organizations/${options.organization}/webhooks/`,
+            key: "webhooks",
+            params: filters(options, ["organization"]),
+        };
     }
 
     /**
      * Register a callback for an organisation or a single event.
      *
-     * @param organizationId - The organisation that will own the subscription.
-     * @param webhook - The callback URL and actions. Supply `event_id` to
-     *     restrict delivery to one event.
-     * @param options - Expansions and request controls.
+     * @param options - Owning organisation and callback details. Supply
+     *     `input.event_id` to restrict deliveries to one event.
      *
      * @returns The subscription with the ID needed to remove it later.
      *
      * @example
-     * const hook = await client.webhooks.create(organizationId, {
-     *     endpoint_url: "https://example.com/webhooks/eventbrite",
-     *     actions: ["attendee.updated", "order.placed"],
-     *     event_id: eventId,
+     * const hook = await client.webhooks.create({
+     *     organization,
+     *     input: {
+     *         endpoint_url: "https://example.org/webhooks/eventbrite",
+     *         actions: ["attendee.updated", "order.placed"],
+     *     },
      * });
      */
     create(
-        organizationId: string,
-        webhook: WebhookInput,
-        options?: RequestOptions,
-    ): Promise<Webhook> {
-        return this.api.post(
-            path`/organizations/${organizationId}/webhooks/`,
-            payload(webhook),
-            options,
-        );
+        options: Controls & { organization: string; input: WebhookInput },
+    ): Promise<EventbriteResult<Webhook>> {
+        return toResult(() => {
+            // Registration accepts a comma-separated string, while responses carry an array
+            const { actions, endpoint_url, event_id } = options.input;
+            if (!endpoint_url?.trim())
+                throw new TypeError("Expected a webhook endpoint.");
+            return this.api.post<Webhook>(
+                path`/organizations/${options.organization}/webhooks/`,
+                {
+                    endpoint_url,
+                    actions: Array.isArray(actions)
+                        ? actions.join(",")
+                        : actions,
+                    event_id,
+                },
+                options,
+            );
+        });
     }
 
     /**
      * Stop deliveries for a registered callback.
      *
-     * @param id - The webhook ID returned at registration.
-     * @param options - Expansions and request controls.
+     * @param options - The webhook ID returned at registration and request controls.
      *
      * @returns The acknowledgement, including a deletion flag when supplied.
      */
     delete(
-        id: string,
-        options?: RequestOptions,
-    ): Promise<{ deleted?: boolean }> {
-        return this.api.remove(path`/webhooks/${id}/`, options);
-    }
-
-    /**
-     * Read subscriptions from the original account-wide route.
-     *
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of legacy webhook registrations.
-     *
-     * @deprecated Use `listByOrganization` with the owning organisation's ID.
-     */
-    listLegacy(options?: ListOptions): Promise<Page<"webhooks", Webhook>> {
-        return this.api.list("/webhooks/", "webhooks", options);
-    }
-
-    /**
-     * Register a callback on the original account-wide route.
-     *
-     * @param webhook - The callback URL, actions and optional event ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The resulting legacy subscription.
-     *
-     * @deprecated Use `create` with the owning organisation's ID.
-     */
-    createLegacy(
-        webhook: WebhookInput,
-        options?: RequestOptions,
-    ): Promise<Webhook> {
-        return this.api.post("/webhooks/", payload(webhook), options);
+        options: Controls & { webhook: string },
+    ): Promise<EventbriteResult<{ deleted?: boolean }>> {
+        return toResult(() =>
+            this.api.remove<{ deleted?: boolean }>(
+                path`/webhooks/${options.webhook}/`,
+                options,
+            ),
+        );
     }
 }

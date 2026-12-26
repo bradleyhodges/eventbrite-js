@@ -1,4 +1,4 @@
-import ts from "typescript-compiler";
+import ts from "typescript";
 
 export interface Schema {
     $ref?: string;
@@ -26,18 +26,6 @@ export interface Registry {
 }
 
 /**
- * Recover Eventbrite's JSON field names from the SDK's resource properties.
- *
- * @param name - A field name from the TypeScript declaration.
- *
- * @returns The original API spelling, including numbered address lines.
- */
-export const wireName = (name: string): string =>
-    name
-        .replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)
-        .replace(/^address([12])$/, "address_$1");
-
-/**
  * Build JSON Schema components from the SDK's resolved TypeScript contracts.
  *
  * @param checker - The compiler instance that resolved the SDK entry point.
@@ -57,6 +45,12 @@ export const createRegistry = (checker: ts.TypeChecker): Registry => {
      * @throws {TypeError} If the type has no supported JSON representation.
      */
     const describe = (type: ts.Type): Schema => {
+        // A generic selection narrows fields for callers. The wire model includes all optional relations
+        const model =
+            type.aliasSymbol?.name === "Expanded" &&
+            type.aliasTypeArguments?.[0];
+        if (model) return describe(model);
+
         // Preserve literal choices and distinguish nullable values from optional keys
         if (type.flags & ts.TypeFlags.Unknown) return {};
         if (type.flags & ts.TypeFlags.Null) return { type: "null" };
@@ -65,7 +59,9 @@ export const createRegistry = (checker: ts.TypeChecker): Registry => {
             const members = type.types.filter(
                 (item) => !(item.flags & ts.TypeFlags.Undefined),
             );
-            if (members.length === 1) return describe(members[0]);
+            const [first] = members;
+            if (!first) throw new TypeError("No serialisable union member.");
+            if (members.length === 1) return describe(first);
             if (members.every((item) => item.isStringLiteral()))
                 return {
                     type: "string",
@@ -147,7 +143,11 @@ export const createRegistry = (checker: ts.TypeChecker): Registry => {
 
         // Retain property-level guidance and optionality from the source declaration
         for (const field of type.getProperties()) {
-            const key = wireName(field.getName());
+            // Native API declarations also preserve dictionary keys and leading underscores
+            const key = field.getName();
+            const fieldType = checker.getTypeOfSymbol(field);
+            if (fieldType.flags & (ts.TypeFlags.Never | ts.TypeFlags.Undefined))
+                continue;
             const description = ts.displayPartsToString(
                 field.getDocumentationComment(checker),
             );
@@ -155,7 +155,7 @@ export const createRegistry = (checker: ts.TypeChecker): Registry => {
                 .getJsDocTags(checker)
                 .find((tag) => tag.name === "deprecated");
             properties[key] = {
-                ...describe(checker.getTypeOfSymbol(field)),
+                ...describe(fieldType),
                 description:
                     description ||
                     ts.displayPartsToString(deprecated?.text) ||

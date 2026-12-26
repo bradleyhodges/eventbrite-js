@@ -1,14 +1,86 @@
-import { EventbriteError, isRecord } from "./errors";
+import { EventbriteError, isRecord, toEventbriteError } from "./errors";
+import { type ExpansionResource, validateExpand } from "./expansions";
+import {
+    collectPages,
+    type PageOptions,
+    type PageSize,
+    type PaginationOptions,
+    pageQuery,
+    paginate,
+    parsePage,
+    streamPages,
+} from "./pagination";
+import {
+    type EventbriteCollectionResult,
+    type EventbritePage,
+    type EventbritePageResult,
+    failure,
+} from "./result";
 import type {
     Deleted,
     JSONRequest,
-    Page,
-    Pagination,
-    RawOptions,
+    Query,
+    QueryValue,
     RequestOptions,
 } from "./types";
 
-/** Shared wire conventions for resource methods. The raw request keeps original field names. */
+export interface ListEndpoint {
+    path: string;
+    key: string;
+    params?: Query;
+    size?: PageSize;
+    kind?: ExpansionResource;
+}
+
+// A union alone permits combining keys from different scopes in an object literal
+type Keys<T> = T extends unknown ? keyof T : never;
+export type Exclusive<T, K extends PropertyKey = Keys<T>> = T extends unknown
+    ? T & Partial<Record<Exclude<K, keyof T>, never>>
+    : never;
+
+const controls = new Set([
+    "headers",
+    "signal",
+    "timeoutMs",
+    "expand",
+    "page",
+    "continuation",
+    "limit",
+    "maxPages",
+]);
+
+/** Pass only the selected scope's provider filters, never IDs or SDK controls. */
+export const filters = (
+    options: object,
+    scope: readonly string[],
+    allowed: readonly string[] = [],
+): Query => {
+    const params: Query = {};
+    for (const [key, value] of Object.entries(options)) {
+        if (value === undefined || controls.has(key) || scope.includes(key))
+            continue;
+        if (!allowed.includes(key)) throw new EventbriteError("INVALID_FILTER");
+        params[key] = value as QueryValue;
+    }
+    return params;
+};
+
+/** Whitelist request controls even when a JavaScript caller passes raw fetch options. */
+const controlsFor = (
+    { headers, signal, timeoutMs, expand }: RequestOptions,
+    kind?: ExpansionResource,
+): RequestOptions => {
+    validateExpand(kind, expand);
+    return { headers, signal, timeoutMs, expand };
+};
+
+/** Validate the resource envelope without traversing signed fields or expanded records. */
+const resource = <T>(value: unknown): T => {
+    if (!isRecord(value)) throw new EventbriteError("INVALID_RESPONSE");
+    return value as T;
+};
+
+/** Shared wire conventions. Services own the route, filters and body of each operation. */
 export class BaseApi {
     readonly #request: JSONRequest;
 
@@ -16,226 +88,144 @@ export class BaseApi {
         this.#request = request;
     }
 
-    /**
-     * Read a resource and convert nested response fields in one pass.
-     *
-     * @param route - The relative path for this operation.
-     * @param options - Request controls and any endpoint-specific query
-     *     parameters.
-     *
-     * @returns The camel-case representation of the response object.
-     *
-     * @throws {EventbriteError} If the response is missing or is not a JSON
-     *     object.
-     */
-    async get<T>(route: string, options?: RequestOptions): Promise<T> {
-        // Enforce a bodyless GET even when an untyped caller passes raw options
-        const result = await this.#request(route, {
-            ...options,
-            method: "GET",
-            body: undefined,
-        });
-        return resource<T>(result);
-    }
-
-    /**
-     * Check a collection before exposing its rows to a consumer.
-     *
-     * @param route - The relative path for this operation.
-     * @param key - The camel-case name of the expected collection.
-     * @param options - Request controls and any endpoint-specific query
-     *     parameters.
-     *
-     * @returns One page with pagination metadata normalised when present.
-     *
-     * @throws {EventbriteError} If the collection, its rows or its pagination
-     *     envelope have an invalid shape.
-     */
-    async list<Key extends string, Item>(
+    async get<T>(
         route: string,
-        key: Key,
-        options?: RequestOptions,
-    ): Promise<Page<Key, Item>> {
-        // Use the same field conversion for collection keys, rows and metadata
-        const result = await this.get<Page<Key, Item> & Pagination>(
-            route,
-            options,
+        options: RequestOptions = {},
+        params?: Query,
+        kind?: ExpansionResource,
+    ): Promise<T> {
+        return resource<T>(
+            await this.#request("GET", route, {
+                ...controlsFor(options, kind),
+                params,
+            }),
         );
-
-        // Reject missing collections instead of treating malformed responses as empty pages
-        if (!Array.isArray(result[key]) || !result[key].every(isRecord))
-            throw new EventbriteError("INVALID_RESPONSE");
-
-        // Pricing exposes page counts alongside the rows, so copy them into the shared shape
-        if (result.pagination === undefined && "pageNumber" in result) {
-            const {
-                pageNumber,
-                pageCount,
-                pageSize,
-                objectCount,
-                hasMoreItems,
-                continuation,
-            } = result;
-            result.pagination = {
-                pageNumber,
-                pageCount,
-                pageSize,
-                objectCount,
-                hasMoreItems,
-                continuation,
-            };
-        }
-
-        // Allow unpaginated catalogues while rejecting malformed pagination objects
-        if (result.pagination !== undefined && !isRecord(result.pagination))
-            throw new EventbriteError("INVALID_RESPONSE");
-        return result;
     }
 
-    /**
-     * Submit a mutation that returns a JSON resource.
-     *
-     * @param route - The relative path for this operation.
-     * @param input - The endpoint payload, or `undefined` for a bodyless action.
-     * @param options - Request controls and any endpoint-specific query
-     *     parameters.
-     *
-     * @returns The updated resource or action result with camel-case keys.
-     *
-     * @throws {EventbriteError} If the response is missing or is not a JSON
-     *     object.
-     */
     async post<T>(
         route: string,
-        input: object | undefined,
-        options?: RequestOptions,
+        body: object | undefined,
+        options: RequestOptions = {},
+        kind?: ExpansionResource,
     ): Promise<T> {
-        const result = await this.#request(route, jsonBody(input, options));
-        return resource<T>(result);
+        return resource<T>(
+            await this.#request("POST", route, {
+                ...controlsFor(options, kind),
+                body,
+            }),
+        );
     }
 
-    /**
-     * Submit a mutation that can succeed with an empty response.
-     *
-     * @param route - The relative path for this operation.
-     * @param input - The payload in Eventbrite's wire format.
-     * @param options - Request controls and any endpoint-specific query
-     *     parameters.
-     *
-     * @returns A promise that resolves on success without requiring a resource
-     *     body.
-     */
+    /** Restricted refunds can succeed without a JSON acknowledgement. */
     async submit(
         route: string,
-        input: object,
-        options?: RequestOptions,
-    ): Promise<void> {
-        await this.#request(route, jsonBody(input, options));
+        body: object,
+        options: RequestOptions = {},
+    ): Promise<null> {
+        await this.#request("POST", route, { ...controlsFor(options), body });
+        return null;
     }
 
-    /**
-     * Delete a resource and retain the endpoint's acknowledgement.
-     *
-     * @param route - The relative path for this operation.
-     * @param options - Request controls and any endpoint-specific query
-     *     parameters.
-     *
-     * @returns The deletion flag or, for discounts, the removed record.
-     *
-     * @throws {EventbriteError} If the response is missing or is not a JSON
-     *     object.
-     */
     async remove<T = Deleted>(
         route: string,
-        options?: RequestOptions,
+        options: RequestOptions = {},
     ): Promise<T> {
-        const result = await this.#request(route, {
-            ...options,
-            method: "DELETE",
-            body: undefined,
+        return resource<T>(
+            await this.#request("DELETE", route, controlsFor(options)),
+        );
+    }
+
+    /** Parse the native collection directly. Only the public method converts failures to results. */
+    async list<T>(
+        endpoint: ListEndpoint,
+        options: PageOptions & RequestOptions,
+    ): Promise<EventbritePage<T>> {
+        const { path, key, params, size, kind } = endpoint;
+        const result = await this.#request("GET", path, {
+            ...controlsFor(options, kind),
+            params: { ...params, ...pageQuery(options, size) },
         });
-        return resource<T>(result);
+        return parsePage<T>(result, key, options, size);
     }
 }
 
-/** Share the bound transport across groups without allocating every method per connection. */
+/** All services on an account reuse the same authenticated transport. */
 export abstract class ResourceApi {
     protected readonly api: BaseApi;
-
     constructor(api: BaseApi) {
         this.api = api;
     }
 }
 
-/**
- * Prepare a JSON write while preserving explicit null and false values.
- *
- * @param input - The API payload, or `undefined` to omit the body.
- * @param options - Per-call headers, query parameters and cancellation signal.
- *
- * @returns POST options with a serialised body and a consistent content type.
- */
-const jsonBody = (
-    input: object | undefined,
-    options?: RequestOptions,
-): RawOptions => {
-    // Override conflicting content types on a copy of the caller's headers
-    const headers = new Headers(options?.headers);
-    headers.set("Content-Type", "application/json");
-    return { ...options, headers, method: "POST", body: JSON.stringify(input) };
-};
+type Arguments<P> =
+    Record<never, never> extends P ? [options?: P] : [options: P];
 
-/**
- * Check the outer response shape before mapping resource fields.
- *
- * @param input - The parsed response from the raw transport.
- *
- * @returns A converted object. Endpoint-specific fields rely on the API contract.
- *
- * @throws {EventbriteError} If the response is missing or is not a JSON object.
- */
-const resource = <T>(input: unknown): T => {
-    // Reject empty and scalar successes before assigning the resource type
-    if (!isRecord(input)) throw new EventbriteError("INVALID_RESPONSE");
+/** Each collection specifies only its supported scope, filters and native envelope. */
+export abstract class CollectionService<
+    T,
+    P extends PageOptions,
+> extends ResourceApi {
+    protected abstract endpoint(options: P): ListEndpoint;
 
-    // Limit the field-name cache to this response
-    return camelCase(input, new Map()) as T;
-};
-
-/**
- * Convert nested API keys while preserving signed upload fields verbatim.
- *
- * @param input - A JSON value from this response.
- * @param fields - A conversion cache shared by records within this response.
- *
- * @returns A copy with camel-case field names, preserving leading underscores.
- */
-const camelCase = (input: unknown, fields: Map<string, string>): unknown => {
-    // Visit expanded collections in order and leave scalar values intact
-    if (Array.isArray(input))
-        return input.map((item: unknown) => camelCase(item, fields));
-    if (!isRecord(input)) return input;
-
-    // Reuse converted names across repeated records on the same page
-    const output: Record<string, unknown> = {};
-    for (const name of Object.keys(input)) {
-        let key = fields.get(name);
-        if (key === undefined) {
-            key = name.replace(
-                /(?<=[a-z0-9])_([a-z0-9])/g,
-                (_: string, letter: string) => letter.toUpperCase(),
-            );
-            fields.set(name, key);
+    /** Fetch one page. The count is the provider's total across all matching pages. */
+    async list(...[options]: Arguments<P>): Promise<EventbritePageResult<T>> {
+        try {
+            const input = options ?? ({} as P);
+            return await this.api.list<T>(this.endpoint(input), input);
+        } catch (error) {
+            return failure(error);
         }
-
-        // Skip the prototype setter when copying keys from untrusted JSON
-        if (key === "__proto__") continue;
-
-        // Changing signed form keys would invalidate the media upload
-        output[key] =
-            name === "upload_data"
-                ? input[name]
-                : camelCase(input[name], fields);
     }
-    return output;
-};
+
+    /** Collect in order. A failed page discards the partial array. */
+    iterate(
+        ...[options]: Arguments<P & PaginationOptions>
+    ): Promise<EventbriteCollectionResult<T>> {
+        return collectPages(this.readPages(options));
+    }
+
+    /** Fetch on demand. A failed request throws after any previously delivered rows. */
+    stream(...[options]: Arguments<P & PaginationOptions>): AsyncGenerator<T> {
+        return streamPages(this.readPages(options), options?.signal);
+    }
+
+    /** Yield complete pages for checkpointing. Break to stop before the next request. */
+    pages(
+        ...[options]: Arguments<P & PaginationOptions>
+    ): AsyncGenerator<EventbritePage<T>> {
+        return this.readPages(options);
+    }
+
+    /** Resolve the endpoint once, on first consumption, and retain its filters between pages. */
+    private readPages(
+        options?: P & PaginationOptions,
+    ): AsyncGenerator<EventbritePage<T>> {
+        const input = { ...options } as P & PaginationOptions;
+        const { headers, signal, timeoutMs, expand }: RequestOptions = input;
+        const defaults = {
+            headers,
+            signal,
+            timeoutMs,
+            expand,
+            limit: input.limit,
+        };
+        let endpoint: ListEndpoint | undefined;
+
+        /** Keep streaming errors typed even if path validation fails before the first request. */
+        const load = async (
+            position: PageOptions,
+        ): Promise<EventbritePage<T>> => {
+            try {
+                endpoint ??= this.endpoint(input);
+                // A returned cursor replaces the page number and vice versa
+                return await this.api.list<T>(endpoint, {
+                    ...defaults,
+                    ...position,
+                });
+            } catch (error) {
+                throw toEventbriteError(error);
+            }
+        };
+        return paginate(load, input);
+    }
+}

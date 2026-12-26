@@ -1,19 +1,13 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { validate } from "@scalar/openapi-parser";
-import {
-    type Contract,
-    type Parameter,
-    ROOT,
-    readContracts,
-} from "./contracts";
+import { type Contract, type Parameter, readContracts } from "./contracts";
+import { RETIRED_ROUTES } from "./examples";
 import type { Schema } from "./schemas";
 
 const PROVIDER = "https://www.eventbrite.com";
 const SOURCE = `${PROVIDER}/platform/new/api`;
 const JSON_TYPE = "application/json";
 const ERROR = { $ref: "#/components/schemas/ApiError" };
-const EXPAND = { $ref: "#/components/parameters/Expand" };
+const BLUEPRINT = `${PROVIDER}/platform/new/docs/eventbrite-api-v3-public.apib`;
 const ERROR_STATUSES = {
     "400": "Check the submitted arguments and field errors.",
     "401": "Check the bearer token or reconnect the affected account.",
@@ -53,10 +47,12 @@ interface Operation {
     tags: string[];
     summary: string;
     description: string;
-    deprecated?: boolean;
+    externalDocs: { url: string };
+    "x-blueprint": { url: string; line: number; method: string }[];
+    "x-retry-eligible": boolean;
     "x-sdk-methods": string[];
     "x-codeSamples": { lang: string; label: string; source: string }[];
-    parameters: (Parameter | typeof EXPAND)[];
+    parameters: Parameter[];
     requestBody?: {
         required: boolean;
         content: Record<
@@ -82,10 +78,10 @@ interface Reference {
     security: Record<string, string[]>[];
     tags: { name: string }[];
     paths: Record<string, Record<string, Operation>>;
+    "x-retired-routes": typeof RETIRED_ROUTES;
     webhooks: Record<string, object>;
     components: {
         securitySchemes: typeof SECURITY;
-        parameters: Record<string, object>;
         responses: Record<string, object>;
         schemas: Record<string, Schema & { example?: object }>;
     };
@@ -99,18 +95,7 @@ interface Reference {
  * @throws {Error} If coverage, schema resolution or OpenAPI validation fails.
  */
 export const generateOpenApi = async (): Promise<Reference> => {
-    // Use the same integration guide in the package and the interactive reference
-    const [{ contracts, schemas, notification }, readme] = await Promise.all([
-        readContracts(),
-        readFile(join(ROOT, "README.md"), "utf8"),
-    ]);
-    const description = readme
-        .replace(/\r/g, "")
-        .split("## Development")[0]
-        .replace(/^# Eventbrite v3\s*/, "")
-        .replace("[keys.ts](./keys.ts)", "`keys.ts`")
-        .replace(/^## /gm, "# ")
-        .trim();
+    const { contracts, schemas, notification } = await readContracts();
 
     // OpenAPI permits only one operation per HTTP verb at each path
     const routes = new Map<string, Contract[]>();
@@ -122,10 +107,18 @@ export const generateOpenApi = async (): Promise<Reference> => {
     }
     const paths: Record<string, Record<string, Operation>> = {};
     for (const variants of routes.values()) {
-        const { path, method } = variants[0];
+        const first = variants[0];
+        if (!first) throw new Error("Empty HTTP operation.");
+        const { path, method } = first;
         paths[path] ??= {};
         paths[path][method] = operation(variants);
     }
+
+    // Guard the audited v3 inventory independently of duplicate scope examples
+    if (routes.size !== 99 || contracts.length !== 101)
+        throw new Error(
+            `Unexpected route inventory: ${routes.size} operations and ${contracts.length} examples`,
+        );
 
     // Keep provider failures distinct from the SDK's redacted EventbriteError class
     const responses = Object.fromEntries(
@@ -153,7 +146,11 @@ export const generateOpenApi = async (): Promise<Reference> => {
         info: {
             title: "Eventbrite TypeScript SDK",
             version: "3.0.0",
-            description,
+            description: [
+                "This reference describes HTTP requests and responses for the Eventbrite v3 operations supported by the SDK.",
+                "TypeScript samples assume a client created with `createClient({ token })`. Service calls return `{ data, error, count, meta }` and list calls place rows in `data`.",
+                "Examples use synthetic values and run against offline fixtures. Check the linked provider reference and account permissions before sending requests, especially writes and refunds.",
+            ].join("\n\n"),
         },
         externalDocs: { url: SOURCE, description: "Eventbrite API reference" },
         servers: [{ url: "https://www.eventbriteapi.com/v3" }],
@@ -162,6 +159,7 @@ export const generateOpenApi = async (): Promise<Reference> => {
             (name) => ({ name }),
         ),
         paths,
+        "x-retired-routes": RETIRED_ROUTES,
         webhooks: {
             notification: {
                 post: {
@@ -183,16 +181,6 @@ export const generateOpenApi = async (): Promise<Reference> => {
         },
         components: {
             securitySchemes: SECURITY,
-            parameters: {
-                Expand: {
-                    name: "expand",
-                    in: "query",
-                    explode: false,
-                    description:
-                        "Comma-separated expansions supported by this resource. For v2, use expand.<resource> with the relevant fields.",
-                    schema: { type: "array", items: { type: "string" } },
-                },
-            },
             responses,
             schemas: {
                 ...schemas,
@@ -245,24 +233,22 @@ export const generateOpenApi = async (): Promise<Reference> => {
  */
 const operation = (variants: Contract[]): Operation => {
     const first = variants[0];
+    if (!first) throw new Error("Missing HTTP variant.");
     const multiple = variants.length > 1;
-    if (multiple && first.id !== "inventoryTiers.create")
+    if (
+        multiple &&
+        variants
+            .map((variant: Contract) => variant.id)
+            .sort()
+            .join(",") !==
+            "inventoryTiers.create,inventoryTiers.createMany,inventoryTiers.updateMany"
+    )
         throw new Error(`Unexpected shared HTTP route ${first.path}`);
 
     // Keep SDK arguments and results distinct from the HTTP request and response panels
     const description = variants
-        .map((variant) =>
-            [
-                multiple ? `**client.${variant.id}**` : undefined,
-                variant.summary,
-                variant.deprecated,
-                variant.guidance.join("\n"),
-                `**Returns** ${variant.result}`,
-                variant.failure ? `**Throws** ${variant.failure}` : undefined,
-                variant.remarks,
-            ]
-                .filter(Boolean)
-                .join("\n\n"),
+        .map((variant: Contract) =>
+            [variant.summary, variant.route.note].filter(Boolean).join("\n\n"),
         )
         .join("\n\n");
     const samples = variants.map(({ id, sample }) => ({
@@ -277,26 +263,31 @@ const operation = (variants: Contract[]): Operation => {
     const examples = Object.fromEntries(
         variants.map((variant) => [
             variant.id,
-            { summary: variant.id, value: variant.body },
+            { summary: variant.id, value: variant.route.body },
         ]),
     );
     const success =
         first.id === "ticketGroups.setForTicketClass" ? "204" : "200";
 
     return {
-        operationId: multiple ? "inventoryTiers.write" : first.id,
+        operationId: multiple ? "inventoryTiers.write" : first.operationId,
         tags: [first.group],
         summary: multiple
             ? "inventoryTiers.create / createMany / updateMany"
-            : first.id,
+            : first.operationId,
         description,
-        deprecated: first.deprecated ? true : undefined,
+        externalDocs: { url: `${SOURCE}#section-ref-${first.route.source[0]}` },
+        "x-blueprint": variants.map(({ route, id }) => ({
+            url: BLUEPRINT,
+            line: route.source[1],
+            method: id,
+        })),
+        // A signed upload grant is a workflow step and must be requested only once
+        "x-retry-eligible":
+            first.method === "get" && first.id !== "media.prepareUpload",
         "x-sdk-methods": variants.map((variant) => variant.id),
         "x-codeSamples": samples,
-        parameters:
-            first.method === "get"
-                ? [...first.parameters, EXPAND]
-                : first.parameters,
+        parameters: first.parameters,
         requestBody: requests.length
             ? {
                   required: first.id !== "events.copy",
@@ -335,5 +326,7 @@ const alternatives = (schemas: Schema[]): Schema => {
     const unique = new Map(
         schemas.map((schema) => [JSON.stringify(schema), schema]),
     );
-    return unique.size === 1 ? schemas[0] : { anyOf: [...unique.values()] };
+    const first = schemas[0];
+    if (!first) throw new Error("Missing request or response schema.");
+    return unique.size === 1 ? first : { anyOf: [...unique.values()] };
 };

@@ -1,13 +1,9 @@
-import { ResourceApi } from "./baseApi";
+import { CollectionService, filters, type ListEndpoint } from "./baseApi";
+import type { Controls } from "./expansions";
+import type { PageOptions } from "./pagination";
 import { path } from "./request";
-import type {
-    Address,
-    AddressInput,
-    ListOptions,
-    Page,
-    RequestOptions,
-    Resource,
-} from "./types";
+import { type EventbriteResult, toResult } from "./result";
+import type { Address, AddressInput, Resource } from "./types";
 
 export interface VenueInput {
     name: string;
@@ -21,7 +17,7 @@ export interface VenueInput {
 export interface Venue extends Resource {
     name: string;
     address: Address;
-    ageRestriction?: string | null;
+    age_restriction?: string | null;
     capacity?: number | null;
     latitude?: string | null;
     longitude?: string | null;
@@ -29,9 +25,9 @@ export interface Venue extends Resource {
 
 export interface Format extends Resource {
     name: string;
-    nameLocalized?: string;
-    shortName?: string;
-    shortNameLocalized?: string;
+    name_localized?: string;
+    short_name?: string;
+    short_name_localized?: string;
     locale?: string;
 }
 
@@ -40,153 +36,123 @@ export interface Category extends Format {
 }
 
 export interface Subcategory extends Format {
-    parentCategory?: Category;
+    parent_category?: Category;
 }
 
-/** Keep venue writes scoped to their owning organization or existing venue. */
-export class VenuesApi extends ResourceApi {
-    /**
-     * Resolve an event's venue reference to a physical location.
-     *
-     * @param id - The venue ID, such as an event's `venueId`.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The venue, its address and any available coordinates.
-     */
-    get(id: string, options?: RequestOptions): Promise<Venue> {
-        return this.api.get(path`/venues/${id}/`, options);
+export type ListVenuesOptions = PageOptions & { organization: string };
+
+/** Scope the venue list to an organisation and look up saved venues by ID. */
+export class VenuesApi extends CollectionService<Venue, ListVenuesOptions> {
+    /** Browse the organisation's reusable locations. */
+    protected endpoint(options: ListVenuesOptions): ListEndpoint {
+        return {
+            path: path`/organizations/${options.organization}/venues/`,
+            key: "venues",
+            params: filters(options, ["organization"]),
+        };
     }
 
-    /**
-     * Find existing venues to reuse when setting up an event.
-     *
-     * @param organizationId - The organisation whose venues to search.
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns One page of venues with their Eventbrite IDs.
-     */
-    listByOrganization(
-        organizationId: string,
-        options?: ListOptions,
-    ): Promise<Page<"venues", Venue>> {
-        return this.api.list(
-            path`/organizations/${organizationId}/venues/`,
-            "venues",
-            options,
+    /** Resolve a venue reference to its address and available coordinates. */
+    get(
+        options: Controls & { venue: string },
+    ): Promise<EventbriteResult<Venue>> {
+        return toResult(() =>
+            this.api.get<Venue>(path`/venues/${options.venue}/`, options),
         );
     }
 
-    /**
-     * Register a location for use across an organisation's events.
-     *
-     * @param organizationId - The organisation that will own the venue.
-     * @param venue - Venue name and optional location details in API field names.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The saved venue with its new ID.
-     */
+    /** Register a venue for use across the organisation's events. */
     create(
-        organizationId: string,
-        venue: VenueInput,
-        options?: RequestOptions,
-    ): Promise<Venue> {
-        return this.api.post(
-            path`/organizations/${organizationId}/venues/`,
-            { venue },
-            options,
+        options: Controls & { organization: string; input: VenueInput },
+    ): Promise<EventbriteResult<Venue>> {
+        return toResult(() =>
+            this.api.post<Venue>(
+                path`/organizations/${options.organization}/venues/`,
+                { venue: options.input },
+                options,
+            ),
         );
     }
 
-    /**
-     * Change the shared venue record used by events at this location.
-     *
-     * @param id - The existing venue ID.
-     * @param venue - Only the fields to change, using keys such as
-     *     `age_restriction`.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The venue with the supplied changes applied.
-     */
+    /** Change shared venue details for all events using this location. */
     update(
-        id: string,
-        venue: Partial<VenueInput>,
-        options?: RequestOptions,
-    ): Promise<Venue> {
-        return this.api.post(path`/venues/${id}/`, { venue }, options);
+        options: Controls & { venue: string; input: Partial<VenueInput> },
+    ): Promise<EventbriteResult<Venue>> {
+        return toResult(() =>
+            this.api.post<Venue>(
+                path`/venues/${options.venue}/`,
+                { venue: options.input },
+                options,
+            ),
+        );
     }
 }
 
-export class CategoriesApi extends ResourceApi {
-    /**
-     * Resolve the subject classification on an event.
-     *
-     * @param id - The event's category ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The category and any expanded subcategories.
-     */
-    get(id: string, options?: RequestOptions): Promise<Category> {
-        return this.api.get(path`/categories/${id}/`, options);
+export class CategoriesApi extends CollectionService<Category, PageOptions> {
+    /** Browse top-level subjects, including any nested subcategories. */
+    protected endpoint(options: PageOptions): ListEndpoint {
+        return {
+            path: "/categories/",
+            key: "categories",
+            params: filters(options, []),
+        };
     }
 
-    /**
-     * Find the available top-level subjects for an event.
-     *
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns The categories and any locale or pagination metadata supplied.
-     */
-    list(options?: ListOptions): Promise<Page<"categories", Category>> {
-        return this.api.list("/categories/", "categories", options);
-    }
-
-    /**
-     * Look up a more specific subject within an event category.
-     *
-     * @param id - The event's subcategory ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The subcategory and its parent when expanded.
-     */
-    getSubcategory(id: string, options?: RequestOptions): Promise<Subcategory> {
-        return this.api.get(path`/subcategories/${id}/`, options);
-    }
-
-    /**
-     * Browse the available subjects across parent categories.
-     *
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns The subcategories and any locale or pagination metadata supplied.
-     */
-    listSubcategories(
-        options?: ListOptions,
-    ): Promise<Page<"subcategories", Subcategory>> {
-        return this.api.list("/subcategories/", "subcategories", options);
+    /** Resolve an event's subject classification under the native `category` key. */
+    get(
+        options: Controls & { category: string },
+    ): Promise<EventbriteResult<{ category: Category }>> {
+        return toResult(() =>
+            this.api.get<{ category: Category }>(
+                path`/categories/${options.category}/`,
+                options,
+            ),
+        );
     }
 }
 
-export class FormatsApi extends ResourceApi {
-    /**
-     * Resolve an event's format to its display labels.
-     *
-     * @param id - The event's format ID.
-     * @param options - Expansions and request controls.
-     *
-     * @returns The format with localised labels when available.
-     */
-    get(id: string, options?: RequestOptions): Promise<Format> {
-        return this.api.get(path`/formats/${id}/`, options);
+export class SubcategoriesApi extends CollectionService<
+    Subcategory,
+    PageOptions
+> {
+    /** Browse all subjects independently of their parent categories. */
+    protected endpoint(options: PageOptions): ListEndpoint {
+        return {
+            path: "/subcategories/",
+            key: "subcategories",
+            params: filters(options, []),
+        };
     }
 
-    /**
-     * Find the presentation formats available when classifying an event.
-     *
-     * @param options - Page selection, expansions and request controls.
-     *
-     * @returns The format catalogue, which may omit pagination metadata.
-     */
-    list(options?: ListOptions): Promise<Page<"formats", Format>> {
-        return this.api.list("/formats/", "formats", options);
+    /** Resolve the `subcategory` record and any included parent category. */
+    get(
+        options: Controls & { subcategory: string },
+    ): Promise<EventbriteResult<{ subcategory: Subcategory }>> {
+        return toResult(() =>
+            this.api.get<{ subcategory: Subcategory }>(
+                path`/subcategories/${options.subcategory}/`,
+                options,
+            ),
+        );
+    }
+}
+
+export class FormatsApi extends CollectionService<Format, PageOptions> {
+    /** Browse presentation formats available for an event. */
+    protected endpoint(options: PageOptions): ListEndpoint {
+        return {
+            path: "/formats/",
+            key: "formats",
+            params: filters(options, []),
+        };
+    }
+
+    /** Look up the display labels for an event format. */
+    get(
+        options: Controls & { format: string },
+    ): Promise<EventbriteResult<Format>> {
+        return toResult(() =>
+            this.api.get<Format>(path`/formats/${options.format}/`, options),
+        );
     }
 }

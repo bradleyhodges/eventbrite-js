@@ -5,11 +5,11 @@ import type { TransportOptions } from "./http";
  * defaults.
  */
 export interface SdkConfig extends TransportOptions {
-    /** Explicit owner or connected account token. Omit to use keys(). */
+    /** Explicit account token. Omit to read EVENTBRITE_PRIVATE_TOKEN. */
     token?: string;
     /** Trusted API root including the version. Requires an explicit token. */
     baseUrl?: string;
-    /** Extra GET attempts, from zero to five. Defaults to two. */
+    /** Extra attempts for repeatable reads, from zero to five. Defaults to two. */
     retries?: number;
 }
 
