@@ -58,8 +58,8 @@ const FEATURES = [
 const EventbriteLogo = () => {
     return (
         <div className="h-10 md:h-12 w-auto inline-block align-middle">
-            <Image src={EventbriteLogoWhite} alt="Eventbrite Logo" unoptimized className="h-[inherit] w-auto hidden dark:block" aria-hidden={true} />
-            <Image src={EventbriteLogoColour} alt="Eventbrite Logo" className="h-[inherit] w-auto block dark:hidden" aria-hidden={true} />
+            <Image src={EventbriteLogoWhite} alt="" unoptimized className="h-[inherit] w-auto hidden dark:block" aria-hidden={true} />
+            <Image src={EventbriteLogoColour} alt="" className="h-[inherit] w-auto block dark:hidden" aria-hidden={true} />
             <span className="sr-only">Eventbrite</span>
         </div>
     );
@@ -80,7 +80,7 @@ const HomePage = (): ReactElement => {
             </h1>
 
             <p className="mb-10 max-w-2xl text-fd-muted-foreground text-lg leading-relaxed">
-                eventbrite-js is a high-performance, zero-dependency isomorphic SDK for working with the <Link href="https://www.eventbrite.com/platform/new/api" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline hover:text-[#f05537]">Eventbrite v3 API</Link> in Node.js projects
+                eventbrite-js is a high-performance, zero-dependency isomorphic SDK for working with the <Link href="https://www.eventbrite.com/platform/new/api?utm_source=https://docs.eventbrite.oss.bhodges.me&utm_medium=referral&utm_campaign=eventbrite-js-docs" target="_blank" rel="noopener noreferrer" className="font-semibold hover:underline hover:text-[#f05537]">Eventbrite v3 API</Link> in Node.js projects
             </p>
 
             <div className="mb-12 flex flex-wrap gap-3">
