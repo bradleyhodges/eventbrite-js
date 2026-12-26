@@ -40,7 +40,7 @@
         "test": "pnpm tsc:native -p tsconfig.test.json && tsx --test tests/*.test.ts",
         "verify": "pnpm verify:sdk && pnpm verify:docs",
         "pub": "pnpm prepack && npm publish --access public",
-        "bump-deps": "npx npm-check-updates --deep -u -x @biomejs/biome",
+        "bump-deps": "npx npm-check-updates --deep -u -x @biomejs/biome,typescript",
         "typecheck": "pnpm tsc:native --noEmit --emitDeclarationOnly false",
         "version:select": "node scripts/prebuild.mjs",
         "verify:sdk": "pnpm lint:sdk && pnpm typecheck && pnpm test && pnpm build && pnpm openapi",
