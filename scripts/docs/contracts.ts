@@ -52,7 +52,6 @@ const PATH_FIELDS: Record<string, string> = {
     event: "event_id",
     series: "event_series_id",
     attendee: "attendee_id",
-    team: "team_id",
     order: "order_id",
     venue: "venue_id",
     format: "format_id",
@@ -74,7 +73,6 @@ const CONTROLS = new Set([
     "timeoutMs",
     "maxPages",
     "forSale",
-    "password",
     "upload_token",
     "crop_mask",
 ]);
@@ -401,11 +399,7 @@ const readMethod = (
         if (index < 0)
             throw new Error(`Unbound identifier ${operationId}.${name}`);
         const key =
-            group === "balance"
-                ? `public_${field}`
-                : group === "structuredContent" && name === "event"
-                  ? "id"
-                  : field;
+            group === "structuredContent" && name === "event" ? "id" : field;
         parts[index] = `{${key}}`;
         parameters.push({
             name: key,
@@ -498,13 +492,7 @@ const sdkParameters = (
             if (
                 !path &&
                 !query &&
-                ![
-                    "input",
-                    "limit",
-                    "password",
-                    "crop_mask",
-                    "upload_token",
-                ].includes(key)
+                !["input", "limit", "crop_mask", "upload_token"].includes(key)
             )
                 continue;
             const type = checker.getNonNullableType(
@@ -559,7 +547,6 @@ const queryParameters = (
         for (const field of branch.getProperties()) {
             const key = field.name;
             if (CONTROLS.has(key) || isIdentifier(operationId, key)) continue;
-            if (operationId === "teams.list" && key === "term") continue;
             if (operationId === "roles.list" && key === "page") continue;
             if (
                 operationId === "seatMaps.list" &&
@@ -741,7 +728,7 @@ const requestSchema = (
         );
     };
 
-    // Two APIs accept named scalar options instead of an input object
+    // Media registration accepts named options instead of an input object
     if (id === "media.completeUpload")
         return {
             type: "object",
@@ -751,12 +738,6 @@ const requestSchema = (
                 crop_mask: describe("crop_mask"),
             },
         };
-    if (id === "teams.checkPassword")
-        return {
-            type: "object",
-            required: ["password"],
-            properties: { password: describe("password") },
-        };
 
     const input = describe("input");
     if (route.envelope)
@@ -765,22 +746,13 @@ const requestSchema = (
             properties: { [route.envelope]: input },
             required: [route.envelope],
         };
-    if (id !== "teams.create" && id !== "webhooks.create") return input;
+    if (id !== "webhooks.create") return input;
 
-    // These endpoints add a path ID or convert action arrays to a single string
+    // Eventbrite accepts webhook actions as a single comma-separated string
     const component = input.$ref?.split("/").at(-1);
     const base = component ? registry.components[component] : input;
     if (!base?.properties)
         throw new Error(`Missing native properties for ${id}`);
-    if (id === "teams.create")
-        return {
-            ...base,
-            properties: {
-                ...base.properties,
-                public_event_id: { type: "string" },
-            },
-            required: [...(base.required ?? []), "public_event_id"],
-        };
     return {
         ...base,
         properties: {

@@ -34,7 +34,7 @@ console.log(data.name.text, data.venue?.name);
 
 ## Attendees
 
-Track registrations and check-ins by event, organisation or team. See the [Attendees reference](/docs/sdk-reference/attendees).
+Track registrations and check-ins by event or organisation. See the [Attendees reference](/docs/sdk-reference/attendees).
 
 ```ts title="Common attendee operations"
 // List attendees for an event
@@ -208,25 +208,6 @@ Upload an image or look up a media ID. See the [Media reference](/docs/sdk-refer
 const record = await eventbrite.media.get({
   media: "MY_MEDIA_ID",
   width: 10
-});
-
-if (record.error) throw record.error;
-```
-
-## Teams
-
-The test account received HTTP 404 when listing, searching and creating event teams. Use [attendees](/docs/sdk-reference/attendees) to read event registrations. See the [Teams reference](/docs/sdk-reference/teams).
-
-```ts title="Common team operations"
-const teams = await eventbrite.teams.list({
-  event: "MY_EVENT_ID",
-});
-
-if (teams.error) throw teams.error;
-
-const record = await eventbrite.teams.get({
-  event: "MY_EVENT_ID",
-  team: "MY_TEAM_ID",
 });
 
 if (record.error) throw record.error;
@@ -428,19 +409,6 @@ const record = await eventbrite.textOverrides.get({
 if (record.error) throw record.error;
 ```
 
-## Balance
-
-Eventbrite specifies a separate balance service and an SOA token. The public v3 route returned HTTP 404 on the test account. See the [Balance reference](/docs/sdk-reference/balance).
-
-```ts title="Common balance operations"
-const record = await eventbrite.balance.get({
-  organization: "MY_ORGANIZATION_ID",
-  event: "MY_EVENT_ID",
-});
-
-if (record.error) throw record.error;
-```
-
 ## Pricing
 
 Look up fee rates or calculate the price of an item. See the [Pricing reference](/docs/sdk-reference/pricing).
@@ -456,7 +424,7 @@ if (pricing.error) throw pricing.error;
 
 ## Reports
 
-Pass the organisation that owns the selected events. Omitting `organization` selects the legacy user endpoints, which can return HTTP 403. See the [Reports reference](/docs/sdk-reference/reports).
+Both methods require `organization` and `event_ids`. Use the organisation that owns the selected events. See the [Reports reference](/docs/sdk-reference/reports).
 
 ```ts title="Common report operations"
 const sales = await eventbrite.reports.sales({

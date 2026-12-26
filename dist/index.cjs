@@ -825,12 +825,6 @@ var AttendeesApi = class extends CollectionService {
         )
       };
     }
-    if (options.team !== void 0)
-      return {
-        ...base,
-        path: path`/events/${options.event}/teams/${options.team}/attendees/`,
-        params: filters(options, ["event", "team"])
-      };
     if (options.last_item_seen !== void 0 && !options.changed_since?.trim())
       throw new EventbriteError("INVALID_FILTER");
     return {
@@ -851,53 +845,6 @@ var AttendeesApi = class extends CollectionService {
         options,
         void 0,
         "attendee"
-      )
-    );
-  }
-};
-var TeamsApi = class extends CollectionService {
-  endpoint(options) {
-    const { event, term } = options;
-    return {
-      path: term === void 0 ? path`/events/${event}/teams/` : path`/events/${event}/teams/search/`,
-      key: "teams",
-      params: filters(options, ["event"], ["term"])
-    };
-  }
-  /** Search one page by name. Pass the same term to stream for a longer search. */
-  search(options) {
-    if (typeof options?.term !== "string" || !options.term.trim())
-      return Promise.resolve(
-        failure(new EventbriteError("INVALID_FILTER"))
-      );
-    return this.list(options);
-  }
-  /** Read a team in an event. */
-  get(options) {
-    return toResult(
-      () => this.api.get(
-        path`/events/${options.event}/teams/${options.team}/`,
-        options
-      )
-    );
-  }
-  /** Use the same event ID in the route and in the required team payload. */
-  create(options) {
-    return toResult(
-      () => this.api.post(
-        path`/events/${options.event}/teams/create/`,
-        { ...options.input, public_event_id: options.event },
-        options
-      )
-    );
-  }
-  /** Exchange a team password for its access token. */
-  checkPassword(options) {
-    return toResult(
-      () => this.api.post(
-        path`/events/${options.event}/teams/${options.team}/check_password/`,
-        { password: options.password },
-        options
       )
     );
   }
@@ -1123,41 +1070,37 @@ var PricingApi = class extends CollectionService {
     );
   }
 };
-var BalanceApi = class extends ResourceApi {
-  /**
-   * Request the remaining balance. Eventbrite specifies a separate balance
-   * host, an SOA token and event.billing.payouts_summary permission.
-   */
-  get(options) {
-    return toResult(
-      () => this.api.get(
-        path`/balance/${options.organization}/events/${options.event}/`,
-        options
-      )
-    );
-  }
-};
 var ReportsApi = class extends ResourceApi {
+  /**
+   * Aggregate sales for events owned by an organisation.
+   *
+   * @example
+   * const report = await client.reports.sales({
+   *     organization: organizationId,
+   *     event_ids: [eventId],
+   *     group_by: "currency",
+   * });
+   */
   sales(options) {
     return toResult(
       () => this.api.get(
-        reportPath("sales", options),
+        path`/organizations/${options.organization}/reports/sales/`,
         options,
         reportParams(options)
       )
     );
   }
+  /** Compare registrations and orders across an organisation's events. */
   attendees(options) {
     return toResult(
       () => this.api.get(
-        reportPath("attendees", options),
+        path`/organizations/${options.organization}/reports/attendees/`,
         options,
         reportParams(options)
       )
     );
   }
 };
-var reportPath = (kind, { organization }) => organization === void 0 ? path`/reports/${kind}/` : path`/organizations/${organization}/reports/${kind}/`;
 var reportParams = (options) => {
   const ids = typeof options.event_ids === "string" ? [options.event_ids] : options.event_ids;
   if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string" || !id.trim()))
@@ -2337,7 +2280,6 @@ var createClient = (config = {}) => {
     members: new MembersApi(api),
     roles: new RolesApi(api),
     attendees: new AttendeesApi(api),
-    teams: new TeamsApi(api),
     orders: new OrdersApi(api),
     venues: new VenuesApi(api),
     categories: new CategoriesApi(api),
@@ -2356,7 +2298,6 @@ var createClient = (config = {}) => {
     displaySettings: new DisplaySettingsApi(api),
     structuredContent: new StructuredContentApi(api),
     textOverrides: new TextOverridesApi(api),
-    balance: new BalanceApi(api),
     pricing: new PricingApi(api),
     reports: new ReportsApi(api)
   };

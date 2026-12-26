@@ -215,6 +215,7 @@ test("scopes, incremental filters, identifiers and expansion paths are checked i
     });
     for (const input of [
         { organization: "1", event },
+        { event, team: "1" },
         { event, team: "1", status: "attending" },
         { team: "1" },
         { organization: "1", status: "unpaid" },
@@ -305,7 +306,7 @@ test("version conflicts, declined expansions and malformed success bodies remain
         );
     assert.equal(responses.length, 0);
 });
-test("invalid searches, irrelevant v2 groups and missing refund reasons make no request", async () => {
+test("irrelevant v2 groups and missing refund reasons make no request", async () => {
     let calls = 0;
     const client = createClient({
         token: "test",
@@ -314,10 +315,6 @@ test("invalid searches, irrelevant v2 groups and missing refund reasons make no 
             return Response.json({});
         },
     });
-    assert.equal(
-        (await client.teams.search({ event, term: " " })).error?.code,
-        "INVALID_FILTER",
-    );
     const input: unknown = { order: "O", input: {} };
     assert.equal(
         (

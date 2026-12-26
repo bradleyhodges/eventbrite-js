@@ -14,10 +14,10 @@ The API reference is split by endpoint family. See the [endpoint catalogue](/doc
   rows={[
     { service: "Accounts and integrations", methods: "users, organisations, members, roles, webhooks" },
     { service: "Event setup", methods: "events, venues, categories, subcategories, formats, media" },
-    { service: "Registration and orders", methods: "attendees, teams, orders, questions, default questions" },
+    { service: "Registration and orders", methods: "attendees, orders, questions, default questions" },
     { service: "Tickets and inventory", methods: "ticket classes, ticket groups, buyer settings, inventory tiers, capacity, seat maps, discounts" },
     { service: "Event content", methods: "display settings, structured content, text overrides" },
-    { service: "Finance and reports", methods: "balance, pricing, reports" },
+    { service: "Finance and reports", methods: "pricing, reports" },
   ]}
 />
 
@@ -65,14 +65,13 @@ Most list endpoints return a pagination object alongside a named array of record
 Most entity endpoints return the entity directly. A successful response without a body
 returns `data: null` in the SDK. See [Errors](/docs/errors) for unsuccessful responses and rate limits.
 
-The contract covers 101 HTTP operations represented by 103 request examples. Three inventory-tier writes share one POST path. Subscription management uses the API, while incoming webhook notifications go to your callback. The OpenAPI document describes incoming deliveries separately.
+The contract covers 92 HTTP operations represented by 94 request examples. Three inventory-tier writes share one POST path. Subscription management uses the API, while incoming webhook notifications go to your callback. The OpenAPI document describes incoming deliveries separately.
 
 Example responses come from anonymised Eventbrite requests, including writes on temporary events. Upload grants and image URLs are placeholders. Illustrative responses show requests without a verified success. A shortened page keeps the original pagination fields. Availability and permissions depend on the connected account. Compare the [Eventbrite reference](https://www.eventbrite.com/platform/new/api) and [published API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib) when confirming provider behaviour.
 
 - Individual [default-question operations](/docs/api-reference/default-questions) retain the plural `/events/` path and a trailing slash. The provider's published form differs. The test event accepted both a list request without `include_all` and one with `include_all=true`.
 - [Pricing](/docs/api-reference/pricing) uses `/pricing/fee_rates/` with a trailing slash. The published reference omits it.
-- [Reports](/docs/api-reference/reports) use `/organizations/{organization_id}/reports/` for sales and attendance. The legacy paths in the public reference returned HTTP 403 on the test account.
-- [Event teams](/docs/api-reference/teams) returned HTTP 404 for list, search and creation. For registrations, use [event attendees](/docs/api-reference/attendees).
-- [Balance](/docs/api-reference/balance) has separate authentication requirements in the Blueprint. The public API returned HTTP 404. Check access with Eventbrite before relying on balances or [refunds](/docs/api-reference/orders).
+- [Reports](/docs/api-reference/reports) require the organisation ID in the path and `event_ids` in the query for both sales and attendance.
+- Check [refund permissions](/docs/api-reference/orders) with Eventbrite before issuing a refund.
 
 The SDK never tries a second write path to resolve a discrepancy.

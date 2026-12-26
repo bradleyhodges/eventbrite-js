@@ -70,12 +70,6 @@ const SCHEDULE = {
     recurrence_rule: "DTSTART:20270301T000000Z\r\nRRULE:FREQ=DAILY;COUNT=2",
     occurrence_duration: 7200,
 };
-const TEAM = {
-    id: "4",
-    event_id: eventRecord.id,
-    name: "A & B Robotics",
-    spots_left: 7,
-};
 const CATEGORY = {
     id: "102",
     name: "Science & Technology",
@@ -107,10 +101,6 @@ const PRICE = {
     country: "AU",
     scope: { type: "event", identifier: eventRecord.id },
 } as const;
-const PERIOD = {
-    date: "2026-12-19T16:00:00Z",
-    date_localized: "2026-12-20T00:00:00",
-};
 const CONTENT: ContentInput = {
     modules: [{ type: "text", data: { body: { text: "Doors at 7" } } }],
     publish: false,
@@ -376,74 +366,6 @@ export const ROUTES: Route[] = [
         ...page("attendees", ATTENDEE),
     },
     {
-        source: ["event-teams", 1649],
-        target: `GET /events/${eventRecord.id}/teams/4/attendees/`,
-        invoke: (client) =>
-            client.attendees.list({ event: eventRecord.id, team: "4" }),
-        variant: "team",
-        ...page("attendees", ATTENDEE),
-    },
-    {
-        source: ["event-teams", 1613],
-        target: `GET /events/${eventRecord.id}/teams/`,
-        invoke: (client) => client.teams.list({ event: eventRecord.id }),
-        ...page("teams", TEAM),
-        note: "The public API returned HTTP 404 for the team path on the test event. Use the event attendees endpoint to list registrations.",
-    },
-    {
-        source: ["event-teams", 1632],
-        target: `GET /events/${eventRecord.id}/teams/4/`,
-        invoke: (client) =>
-            client.teams.get({ event: eventRecord.id, team: "4" }),
-        response: TEAM,
-    },
-    {
-        source: ["event-teams", 1668],
-        target: `POST /events/${EVENT.id}/teams/create/`,
-        invoke: (client) =>
-            client.teams.create({
-                event: EVENT.id,
-                input: { name: TEAM.name },
-            }),
-        body: { public_event_id: EVENT.id, name: TEAM.name },
-        response: {
-            id: TEAM.id,
-            name: TEAM.name,
-            spots_left: TEAM.spots_left,
-            token: "synthetic",
-        },
-        note: "The public API returned HTTP 404 when creating a team on a test draft.",
-    },
-    {
-        source: ["event-teams", 1693],
-        target: `POST /events/${eventRecord.id}/teams/4/check_password/`,
-        invoke: (client) =>
-            client.teams.checkPassword({
-                event: eventRecord.id,
-                team: "4",
-                password: "sample",
-            }),
-        body: { password: "sample" },
-        response: { token: "synthetic" },
-    },
-    {
-        source: ["event-teams", 1713],
-        target: `GET /events/${eventRecord.id}/teams/search/?term=A+%26+B`,
-        invoke: (client) =>
-            client.teams.search({ event: eventRecord.id, term: "A & B" }),
-        ...page("teams", {
-            id: TEAM.id,
-            name: TEAM.name,
-            token: false,
-            has_password: true,
-            is_full: false,
-            logo: false,
-            spots_left: TEAM.spots_left,
-            is_team_member: false,
-        }),
-        note: "The public API returned HTTP 404 for the search path on the test event.",
-    },
-    {
         source: ["order", 2786],
         target: `GET /orders/${ORDER.id}/?expand=attendees`,
         invoke: (client) =>
@@ -640,24 +562,6 @@ export const ROUTES: Route[] = [
         response: samples["discounts.delete"],
     },
     {
-        source: ["balance", 966],
-        target: `GET /balance/${eventRecord.organization_id}/events/${eventRecord.id}/`,
-        invoke: (client) =>
-            client.balance.get({
-                organization: eventRecord.organization_id,
-                event: eventRecord.id,
-            }),
-        response: {
-            balance: {
-                organization_id: eventRecord.organization_id,
-                event_id: eventRecord.id,
-                currency: "AUD",
-                value: 0,
-            },
-        },
-        note: "The public v3 host returned HTTP 404 with the IDs in the path, in the query or both. Confirm access with Eventbrite. A sales report does not show the remaining payout balance.",
-    },
-    {
         source: ["pricing", 3117],
         target: "GET /pricing/fee_rates/?country=AU&currency=AUD",
         invoke: (client) =>
@@ -694,31 +598,6 @@ export const ROUTES: Route[] = [
             }),
         variant: "organization",
         response: samples["reports.sales.organization"],
-        note: "Eventbrite lists the legacy user path in its reference. The organisation path returned HTTP 200 with the same event selection.",
-    },
-    {
-        source: ["reports", 3382],
-        target: `GET /reports/sales/?event_ids=${eventRecord.id}`,
-        note: "The test account returned HTTP 403. Use the organisation sales report instead.",
-        invoke: (client) =>
-            client.reports.sales({ event_ids: [eventRecord.id] }),
-        response: {
-            timezone: "Australia/Perth",
-            event_ids: [eventRecord.id],
-            data: [
-                {
-                    ...PERIOD,
-                    totals: {
-                        currency: "AUD",
-                        gross: 0,
-                        net: 0,
-                        fees: 0,
-                        royalty: 0,
-                        quantity: 1,
-                    },
-                },
-            ],
-        },
     },
     {
         source: ["reports", 3446],
@@ -733,19 +612,6 @@ export const ROUTES: Route[] = [
             }),
         variant: "organization",
         response: samples["reports.attendees.organization"],
-        note: "Eventbrite lists the legacy user path in its reference. The organisation path returned HTTP 200 with the same event selection.",
-    },
-    {
-        source: ["reports", 3446],
-        target: `GET /reports/attendees/?event_ids=${eventRecord.id}`,
-        note: "The test account returned HTTP 403. Use the organisation attendance report instead.",
-        invoke: (client) =>
-            client.reports.attendees({ event_ids: [eventRecord.id] }),
-        response: {
-            timezone: "Australia/Perth",
-            event_ids: [eventRecord.id],
-            data: [{ ...PERIOD, totals: { num_attendees: 1, num_orders: 1 } }],
-        },
     },
     {
         source: ["display-settings", 1288],

@@ -19,7 +19,6 @@ export const groups = {
     ],
     "Registration and orders": [
         "attendees",
-        "teams",
         "orders",
         "questions",
         "defaultQuestions",
@@ -34,7 +33,7 @@ export const groups = {
         "discounts",
     ],
     "Event content": ["displaySettings", "structuredContent", "textOverrides"],
-    "Finance and reports": ["balance", "pricing", "reports"],
+    "Finance and reports": ["pricing", "reports"],
 } as const;
 
 export const services: Record<string, [title: string, description: string]> = {
@@ -63,15 +62,11 @@ export const services: Record<string, [title: string, description: string]> = {
     media: ["Media", "Upload an image or look up a media ID."],
     attendees: [
         "Attendees",
-        "Attendee methods cover registrations and check-ins for events, organisations, and teams.",
+        "Attendee methods cover registrations and check-ins for events and organisations.",
     ],
     orders: [
         "Orders",
         "Inspect a purchase, check fee retention or submit an authorised refund.",
-    ],
-    teams: [
-        "Teams",
-        "Event team operations and their availability on the public API.",
     ],
     questions: ["Questions", "Manage custom registration questions."],
     defaultQuestions: [
@@ -112,10 +107,6 @@ export const services: Record<string, [title: string, description: string]> = {
         "Text overrides",
         "Look up or customise wording by text code.",
     ],
-    balance: [
-        "Balance",
-        "Requirements for the restricted event balance endpoint.",
-    ],
     pricing: [
         "Pricing",
         "Look up fee rates or calculate the price of an item.",
@@ -151,12 +142,6 @@ export const titles: Record<string, string> = {
     "attendees.get": "Get an attendee",
     "attendees.list.event": "List event attendees",
     "attendees.list.organization": "List organisation attendees",
-    "attendees.list.team": "List team attendees",
-    "teams.list": "List event teams",
-    "teams.get": "Get a team",
-    "teams.create": "Create a team",
-    "teams.checkPassword": "Check a team password",
-    "teams.search": "Search for teams",
     "orders.get": "Get an order",
     "orders.list.organization": "List organisation orders",
     "orders.list.user": "List a user's orders",
@@ -181,13 +166,10 @@ export const titles: Record<string, string> = {
     "discounts.create": "Create a discount",
     "discounts.update": "Update a discount",
     "discounts.delete": "Delete a discount",
-    "balance.get": "Get the event balance",
     "pricing.list": "List fee rates",
     "pricing.calculate": "Calculate an item price",
     "reports.sales.organization": "Get a sales report",
     "reports.attendees.organization": "Get an attendance report",
-    "reports.sales": "Get a legacy sales report",
-    "reports.attendees": "Get a legacy attendance report",
     "displaySettings.get": "Get display settings",
     "displaySettings.update": "Update display settings",
     "structuredContent.published": "Read published content",
@@ -238,10 +220,6 @@ const guidance: Record<string, string> = {
         "Use the organisation that owns the selected events. Amounts are decimal strings. When grouping by currency, read `topic_totals` for each currency and `data[].topics` for each period. Eventbrite omits combined totals.",
     "reports.attendees.organization":
         "Use the organisation that owns the selected events. Read `totals` for all selected events or `topic_totals` for each group. One order can contain several attendees.",
-    "reports.sales":
-        "Omit the organisation only if your account still supports legacy reports.",
-    "reports.attendees":
-        "Omit the organisation only if your account still supports legacy reports.",
     "organizations.list.mine": "Omit user to use the account behind the token.",
     "organizations.list.user":
         "Pass the user ID to look up that account's organisations, subject to your access.",
@@ -257,9 +235,7 @@ const guidance: Record<string, string> = {
         "Pass a series ID alone to read individual occurrences.",
     "attendees.list.event": "Loads one page of attendees for an event.",
     "attendees.list.organization":
-        "Pass an organisation ID without an event or team to read registrations across events.",
-    "attendees.list.team":
-        "Supply both the event and its team. This illustration shows the first page of 123 registrations. The team list returned HTTP 404 on the test event.",
+        "Pass an organisation ID without an event to read registrations across events.",
     "orders.list.organization":
         "Use an organisation ID to read purchases across its events.",
     "orders.list.event":
@@ -274,12 +250,6 @@ const guidance: Record<string, string> = {
         "Include the venue address when changing capacity. Eventbrite rejected an update that only supplied capacity.",
     "events.unpublish":
         "Return a published event to draft status. The recorded failure shows an event that was already a draft.",
-    "teams.get":
-        "Retrieve a team by ID. The test event’s team list returned HTTP 404, so the successful response is illustrative.",
-    "teams.checkPassword":
-        "Exchange the team password for its access token. This requires an existing team. The response is illustrative.",
-    "teams.list":
-        "Read teams for this event. Adding a `term` to the SDK options selects the separate team search route.",
     "discounts.list":
         "Include `event_id` only for event scope, where it is required. Choose either `code` or `code_filter`.",
     "defaultQuestions.list":

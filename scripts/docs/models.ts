@@ -4,7 +4,6 @@ export const modelDescriptions: Record<string, string> = {
     Answer: "An attendee's response to a registration question.",
     AttendeeProfile: "Contact details supplied for an individual attendee.",
     AttendeeTotals: "Registration and order counts for an attendance report.",
-    Balance: "Balance for an event and the latest order included in it.",
     Barcode: "A ticket barcode and its current check-in status.",
     BasicInventoryInfo: "Inventory features configured for an event.",
     CapacityTier: "Event capacity, ticket quantities, and holds.",
@@ -25,7 +24,7 @@ export const modelDescriptions: Record<string, string> = {
     LocalTime: "The same instant expressed in local time and UTC.",
     Member: "An organisation member and their assigned permissions.",
     Order: "A purchase that can include tickets for multiple attendees.",
-    Organization: "An account that owns events, venues, and team memberships.",
+    Organization: "An account that owns events and venues.",
     Organizer: "The public organiser profile shown on an event.",
     Pagination:
         "Native Eventbrite pagination values before the SDK normalises them.",
@@ -33,11 +32,10 @@ export const modelDescriptions: Record<string, string> = {
         "A registration form question with its choices and visibility rules.",
     RefundPolicy: "Refund terms for an event.",
     Role: "A set of permissions that can be granted to a member.",
-    SalesTotals: "Ticket sales and revenue for a report group.",
+    OrganizationSalesTotals: "Ticket sales and revenue for a report group.",
     Schedule: "Occurrences created for a recurring event.",
     SeatMap: "A seating layout that can be copied to an event.",
     Subcategory: "An event subject within a parent category.",
-    Team: "A group of attendees registered together for an event.",
     NullableText:
         "Optional text and HTML content. Both values can be null when no message is configured.",
     Text: "Plain text and HTML representations of the same content.",
@@ -70,7 +68,6 @@ export const modelDescriptions: Record<string, string> = {
     RefundInput:
         "Reason, payment method, and notification options for a refund.",
     ScheduleInput: "Duration and recurrence rule for an event series.",
-    TeamInput: "Team details for an event registration.",
     TicketBuyerInput: "Checkout and confirmation options for ticket buyers.",
     TicketGroupInput: "Ticket classes to group by event.",
     TicketInput: "Price, inventory, and sale dates for a ticket type.",

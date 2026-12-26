@@ -40,23 +40,9 @@ const success = "if (error) throw error;";
 export const withResponseExample = (contract: Contract): Contract => {
     const { route, operationId } = contract;
     const response = recorded[operationId];
-    if (response !== undefined)
-        return { ...contract, route: { ...route, response } };
-    if (operationId !== "attendees.list.team") return contract;
-
-    // The test event has a single attendee. Use the team example to explain
-    // multiple pages, storing only the first registration displayed in the excerpt.
-    const pagination = {
-        page_number: 1,
-        page_size: 50,
-        page_count: 3,
-        object_count: 123,
-        has_more_items: true,
-    };
-    return {
-        ...contract,
-        route: { ...route, response: { ...route.response, pagination } },
-    };
+    return response === undefined
+        ? contract
+        : { ...contract, route: { ...route, response } };
 };
 
 interface ResponseBlock {
@@ -72,9 +58,8 @@ const responseBlock = (
     firstValue = false,
 ): ResponseBlock => {
     const id = contract.operationId;
-    const walkthrough = id === "attendees.list.team";
     const title = firstValue ? "First value" : "Example response";
-    const length = walkthrough ? 50 : excerptSizes[id];
+    const length = excerptSizes[id];
     if (
         length &&
         result &&
@@ -82,7 +67,7 @@ const responseBlock = (
         Array.isArray(Reflect.get(result, key))
     ) {
         return {
-            title: `${title} · 1 of ${length} rows${walkthrough ? " (illustrative)" : ""}`,
+            title: `${title} · 1 of ${length} rows`,
             json: json(result),
         };
     }
@@ -170,8 +155,6 @@ export const sdkEntry = async (
         related.push("[Expansions](/docs/expansions)");
     if (contract.route.collection)
         related.push("[Pagination](/docs/pagination)");
-    if (contract.id === "teams.list")
-        related.push("[Team search](#teamssearch)");
     if (contract.id === "ticketClasses.list")
         related.push("[Tickets for sale](#ticketclassesforsale)");
     page.grid({
@@ -405,10 +388,7 @@ export const httpEntry = async (
         {
             name: "Authorization",
             type: "Bearer token",
-            description:
-                contract.id === "balance.get"
-                    ? "The Blueprint specifies an SOA token for the separate balance service. This public API request returned HTTP 404."
-                    : "Use a server-side access token.",
+            description: "Use a server-side access token.",
             required: true,
         },
     ];
@@ -441,10 +421,7 @@ export const httpEntry = async (
         contract.id === "media.completeUpload"
     )
         related.push("media.upload");
-    if (
-        contract.id === "teams.search" ||
-        contract.id === "ticketClasses.forSale"
-    )
+    if (contract.id === "ticketClasses.forSale")
         related.push(`${contract.group}.list`);
     const links = related.map((id) => `[${id}()](${sdkLink(id)})`);
     // Long service pages often return the same model on several reads and writes
@@ -490,13 +467,7 @@ export const httpEntry = async (
         ],
         links: links.join(" · "),
         code: [
-            block(
-                "bash",
-                contract.id === "balance.get"
-                    ? "Public API request · HTTP 404"
-                    : "Request",
-                curl(contract),
-            ),
+            block("bash", "Request", curl(contract)),
             body,
             await errorBlock(contract, false),
         ],

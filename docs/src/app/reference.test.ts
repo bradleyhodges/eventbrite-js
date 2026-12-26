@@ -118,13 +118,11 @@ describe("paired references", () => {
         const http = await getLLMText(api);
         expect(service).toContain("limit: 50");
         expect(service).toContain('"data": [');
-        expect(service).toContain("Example response · 1 of 50 rows");
-        expect(service).toContain('"count": 123,');
-        expect(service).toContain('"hasMore": true');
+        expect(service).toContain('"count": 1,');
+        expect(service).toContain('"hasMore": false');
         expect(service).toContain("attendees.stream()");
         expect(http).toContain('"attendees": [');
-        expect(http).toContain("Example response · 1 of 50 rows");
-        expect(http).toContain('"object_count": 123,');
+        expect(http).toContain('"object_count": 1,');
         expect(http).not.toContain("page_size=");
 
         const [event] = await responses("attendees");
@@ -181,6 +179,14 @@ describe("paired references", () => {
             count: 2,
             meta: { limit: 200 },
         });
+        const questions = source.getPage([
+            "sdk-reference",
+            "default-questions",
+        ]);
+        if (!questions) throw new Error("Missing default questions reference");
+        expect(await getLLMText(questions)).toContain(
+            "Example response · 1 of 22 rows",
+        );
         expect((await responses("default-questions"))[0]).toMatchObject({
             count: 22,
             meta: { limit: 10000 },
@@ -281,9 +287,11 @@ describe("paired references", () => {
         );
     });
 
-    it("shows organisation aggregates and the recorded legacy failures in each reference", async () => {
+    it("shows only organisation reports and preserves the aggregates in both references", async () => {
         const sdk = await responses("reports");
         const api = await responses("reports", "api-reference");
+        expect(api).toHaveLength(2);
+        expect(sdk).toHaveLength(2);
         expect(api[0]).toMatchObject({
             topic_totals: [
                 {
@@ -296,38 +304,47 @@ describe("paired references", () => {
             ],
         });
         expect(api[0]).not.toHaveProperty("totals");
-        expect(api[2]).toMatchObject({
+        expect(api[1]).toMatchObject({
             totals: { num_orders: 1, num_attendees: 1 },
             data: [{ topics: [{ num_orders: 1, num_attendees: 1 }] }],
         });
-        for (const index of [0, 2]) {
+        for (const index of [0, 1]) {
             expect(sdk[index]).toEqual({
                 data: api[index],
                 error: null,
                 count: null,
                 meta: null,
             });
-            expect(api[index + 1]).toMatchObject({
-                error: "NOT_AUTHORIZED",
-                status_code: 403,
-            });
-            expect(sdk[index + 1]).toMatchObject({
-                data: null,
-                error: { code: "NOT_AUTHORIZED", status: 403 },
-                count: null,
-                meta: null,
-            });
         }
     });
 
-    it("shows observed errors separately from illustrative successes", async () => {
-        expect((await responses("balance"))[0]).toMatchObject({
-            data: null,
-            error: { code: "NOT_FOUND", status: 404 },
-        });
-        expect((await responses("teams", "api-reference"))[0]).toMatchObject({
-            error: "NOT_FOUND",
-            status_code: 404,
-        });
+    it("shows the recorded failure separately from a successful unpublish", async () => {
+        expect(await responses("events", "api-reference")).toEqual(
+            expect.arrayContaining([
+                { unpublished: true },
+                expect.objectContaining({
+                    error: "NOT_PUBLISHED",
+                    status_code: 400,
+                }),
+            ]),
+        );
+        expect(await responses("events")).toContainEqual(
+            expect.objectContaining({
+                data: null,
+                error: expect.objectContaining({
+                    code: "NOT_PUBLISHED",
+                    status: 400,
+                }),
+                count: null,
+                meta: null,
+            }),
+        );
+    });
+
+    it("omits withdrawn services from both references", () => {
+        for (const section of ["api-reference", "sdk-reference"]) {
+            for (const service of ["teams", "balance"])
+                expect(source.getPage([section, service])).toBeUndefined();
+        }
     });
 });

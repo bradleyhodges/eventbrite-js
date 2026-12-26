@@ -120,7 +120,7 @@ export const generateOpenApi = async (
     }
 
     // Guard the audited v3 inventory independently of duplicate scope examples
-    if (routes.size !== 101 || contracts.length !== 103)
+    if (routes.size !== 92 || contracts.length !== 94)
         throw new Error(
             `Unexpected route inventory: ${routes.size} operations and ${contracts.length} examples`,
         );

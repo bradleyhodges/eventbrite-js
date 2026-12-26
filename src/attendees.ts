@@ -10,19 +10,13 @@ import type { Controls, Expand, Expanded, ReadOptions } from "./expansions";
 import type { Costs, Order } from "./orders";
 import type { PageOptions } from "./pagination";
 import { path } from "./request";
-import {
-    type EventbritePageResult,
-    type EventbriteResult,
-    failure,
-    toResult,
-} from "./result";
+import { type EventbriteResult, toResult } from "./result";
 import type {
     Address,
     ContactListPreferences,
     Resource,
     Strings,
 } from "./types";
-import type { User } from "./users";
 
 export interface AttendeeProfile {
     name?: string;
@@ -62,24 +56,6 @@ export interface Barcode {
     is_printed?: boolean;
 }
 
-export interface Team extends Resource {
-    name: string;
-    creator?: User;
-    created?: string;
-    changed?: string;
-    attendee_count?: number;
-    token?: string | false;
-    event_id?: string;
-    date_joined?: string;
-    spots_left?: number;
-    /** Whether joining this team requires a password. */
-    has_password?: boolean;
-    is_full?: boolean;
-    /** Team thumbnail URL, or false when the team has no logo. */
-    logo?: string | false;
-    is_team_member?: boolean;
-}
-
 /**
  * One registration. Several attendees can share an order ID, and their profile
  * details can differ from the buyer's.
@@ -100,7 +76,6 @@ export interface Attendee extends Resource {
     }[];
     answers?: Answer[] | null;
     barcodes?: Barcode[];
-    team?: Team | null;
     affiliate?: string | null;
     checked_in: boolean;
     cancelled: boolean;
@@ -142,12 +117,6 @@ export type AttendeeFilters = {
     | { changed_since?: never; last_item_seen?: never }
 );
 
-export interface TeamInput {
-    name?: string;
-    password?: string;
-    preferred_start_time?: string;
-}
-
 export type AttendeeListOptions = PageOptions &
     ReadOptions<"attendee"> &
     Exclusive<
@@ -157,7 +126,6 @@ export type AttendeeListOptions = PageOptions &
               status?: "attending" | "not_attending";
               changed_since?: string;
           }
-        | { event: string; team: string }
     >;
 
 export class AttendeesApi extends CollectionService<
@@ -183,12 +151,6 @@ export class AttendeesApi extends CollectionService<
                 ),
             };
         }
-        if (options.team !== undefined)
-            return {
-                ...base,
-                path: path`/events/${options.event}/teams/${options.team}/attendees/`,
-                params: filters(options, ["event", "team"]),
-            };
         if (
             options.last_item_seen !== undefined &&
             !options.changed_since?.trim()
@@ -215,75 +177,6 @@ export class AttendeesApi extends CollectionService<
                 options,
                 undefined,
                 "attendee",
-            ),
-        );
-    }
-}
-
-export type TeamListOptions = PageOptions & { event: string; term?: string };
-
-/**
- * Eventbrite lists team routes in the v3 reference, but the public API can
- * return NOT_FOUND for the path itself. Use attendees.list({ event }) for registrations.
- */
-export class TeamsApi extends CollectionService<Team, TeamListOptions> {
-    protected endpoint(options: TeamListOptions): ListEndpoint {
-        const { event, term } = options;
-        return {
-            path:
-                term === undefined
-                    ? path`/events/${event}/teams/`
-                    : path`/events/${event}/teams/search/`,
-            key: "teams",
-            params: filters(options, ["event"], ["term"]),
-        };
-    }
-
-    /** Search one page by name. Pass the same term to stream for a longer search. */
-    search(
-        options: TeamListOptions & { term: string },
-    ): Promise<EventbritePageResult<Team>> {
-        if (typeof options?.term !== "string" || !options.term.trim())
-            return Promise.resolve(
-                failure(new EventbriteError("INVALID_FILTER")),
-            );
-        return this.list(options);
-    }
-
-    /** Read a team in an event. */
-    get(
-        options: Controls & { event: string; team: string },
-    ): Promise<EventbriteResult<Team>> {
-        return toResult(() =>
-            this.api.get<Team>(
-                path`/events/${options.event}/teams/${options.team}/`,
-                options,
-            ),
-        );
-    }
-
-    /** Use the same event ID in the route and in the required team payload. */
-    create(
-        options: Controls & { event: string; input: TeamInput },
-    ): Promise<EventbriteResult<Team>> {
-        return toResult(() =>
-            this.api.post<Team>(
-                path`/events/${options.event}/teams/create/`,
-                { ...options.input, public_event_id: options.event },
-                options,
-            ),
-        );
-    }
-
-    /** Exchange a team password for its access token. */
-    checkPassword(
-        options: Controls & { event: string; team: string; password: string },
-    ): Promise<EventbriteResult<{ token: string }>> {
-        return toResult(() =>
-            this.api.post<{ token: string }>(
-                path`/events/${options.event}/teams/${options.team}/check_password/`,
-                { password: options.password },
-                options,
             ),
         );
     }

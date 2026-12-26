@@ -295,32 +295,6 @@ export class PricingApi extends CollectionService<FeeRate, PricingListOptions> {
     }
 }
 
-export interface Balance {
-    currency: string;
-    event_id: string;
-    latest_order_id?: string;
-    latest_timestamp?: string;
-    organization_id: string;
-    value: number;
-}
-
-export class BalanceApi extends ResourceApi {
-    /**
-     * Request the remaining balance. Eventbrite specifies a separate balance
-     * host, an SOA token and event.billing.payouts_summary permission.
-     */
-    get(
-        options: Controls & { organization: string; event: string },
-    ): Promise<EventbriteResult<{ balance: Balance }>> {
-        return toResult(() =>
-            this.api.get<{ balance: Balance }>(
-                path`/balance/${options.organization}/events/${options.event}/`,
-                options,
-            ),
-        );
-    }
-}
-
 /** Select events with `event_ids` and encode ticket or currency filters as JSON in `filter_by`. */
 export type ReportFilters = {
     event_ids: Strings;
@@ -364,27 +338,6 @@ export type ReportFilters = {
     timezone?: string;
 };
 
-/** Report returned by the legacy user-scoped endpoints. */
-export interface Report<Totals> {
-    timezone: string;
-    event_ids: string[];
-    data: {
-        date: string;
-        date_localized: string;
-        topics?: unknown;
-        totals: Totals;
-    }[];
-}
-
-export interface SalesTotals {
-    currency: string;
-    gross: number;
-    net: number;
-    quantity: number;
-    fees: number;
-    royalty: number;
-}
-
 export interface AttendeeTotals {
     num_attendees: number;
     num_orders: number;
@@ -426,8 +379,6 @@ export type OrganizationReportOptions = Controls &
     ReportFilters & {
         organization: string;
     };
-type LegacyReportOptions = Controls & ReportFilters & { organization?: never };
-type ReportOptions = OrganizationReportOptions | LegacyReportOptions;
 
 export class ReportsApi extends ResourceApi {
     /**
@@ -442,24 +393,10 @@ export class ReportsApi extends ResourceApi {
      */
     sales(
         options: OrganizationReportOptions,
-    ): Promise<EventbriteResult<OrganizationReport<OrganizationSalesTotals>>>;
-    /**
-     * Read a sales report using the legacy user endpoint.
-     * @deprecated Pass organization to use the organisation report.
-     */
-    sales(
-        options: LegacyReportOptions,
-    ): Promise<EventbriteResult<Report<SalesTotals>>>;
-    sales(
-        options: ReportOptions,
-    ): Promise<
-        EventbriteResult<
-            OrganizationReport<OrganizationSalesTotals> | Report<SalesTotals>
-        >
-    > {
+    ): Promise<EventbriteResult<OrganizationReport<OrganizationSalesTotals>>> {
         return toResult(() =>
-            this.api.get(
-                reportPath("sales", options),
+            this.api.get<OrganizationReport<OrganizationSalesTotals>>(
+                path`/organizations/${options.organization}/reports/sales/`,
                 options,
                 reportParams(options),
             ),
@@ -469,24 +406,10 @@ export class ReportsApi extends ResourceApi {
     /** Compare registrations and orders across an organisation's events. */
     attendees(
         options: OrganizationReportOptions,
-    ): Promise<EventbriteResult<OrganizationReport<AttendeeTotals>>>;
-    /**
-     * Read an attendance report using the legacy user endpoint.
-     * @deprecated Pass organization to use the organisation report.
-     */
-    attendees(
-        options: LegacyReportOptions,
-    ): Promise<EventbriteResult<Report<AttendeeTotals>>>;
-    attendees(
-        options: ReportOptions,
-    ): Promise<
-        EventbriteResult<
-            OrganizationReport<AttendeeTotals> | Report<AttendeeTotals>
-        >
-    > {
+    ): Promise<EventbriteResult<OrganizationReport<AttendeeTotals>>> {
         return toResult(() =>
-            this.api.get(
-                reportPath("attendees", options),
+            this.api.get<OrganizationReport<AttendeeTotals>>(
+                path`/organizations/${options.organization}/reports/attendees/`,
                 options,
                 reportParams(options),
             ),
@@ -494,17 +417,8 @@ export class ReportsApi extends ResourceApi {
     }
 }
 
-/** Keep legacy calls explicit. A failed request must never switch account scope. */
-const reportPath = (
-    kind: "sales" | "attendees",
-    { organization }: ReportOptions,
-): string =>
-    organization === undefined
-        ? path`/reports/${kind}/`
-        : path`/organizations/${organization}/reports/${kind}/`;
-
 /** Require a concrete event selection and forward only the shared report filters. */
-const reportParams = (options: ReportOptions): Query => {
+const reportParams = (options: OrganizationReportOptions): Query => {
     const ids =
         typeof options.event_ids === "string"
             ? [options.event_ids]

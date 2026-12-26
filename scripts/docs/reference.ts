@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { type Contract, readContracts } from "./contracts";
 import {
@@ -255,6 +256,37 @@ const referencePages = (extra: Record<string, string> = {}): string[] => {
     return ["index", "auth", ...titles.map(([name]) => name)];
 };
 
+/** Remove obsolete generated pages before Fumadocs indexes the directory, including unlisted pages. */
+const writeReferenceIndex = async (
+    section: "sdk-reference" | "api-reference",
+    title: string,
+    pages: string[],
+): Promise<void> => {
+    const directory = join(content, section);
+    const generated = join(site, ".generated");
+
+    // Only prune pages marked by the generator. Handwritten guides can be absent from the sidebar.
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+        if (!entry.isFile() || !entry.name.endsWith(".mdx")) continue;
+        const name = entry.name.slice(0, -4);
+        if (pages.includes(name)) continue;
+        const file = join(directory, entry.name);
+        const header = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(
+            await readFile(file, "utf8"),
+        )?.[1];
+        if (!header || !/^generated: true\r?$/m.test(header)) continue;
+
+        await rm(file, { force: true });
+        await rm(join(generated, "fields", section, `${name}.json`), {
+            force: true,
+        });
+        await rm(join(generated, "markdown", section, `${name}.md`), {
+            force: true,
+        });
+    }
+    await save(join(directory, "meta.json"), json({ title, pages }));
+};
+
 /** Generate page-local data ahead of indexing, keeping the SDK and compiler out of Next.js. */
 const generate = async (): Promise<void> => {
     const snapshot = await readContracts();
@@ -325,28 +357,23 @@ const generate = async (): Promise<void> => {
     await Promise.all([
         catalogue.write(),
         typesPage(models, snapshot.exports, new Set(Object.keys(sdkSchemas))),
-        save(
-            join(content, "sdk-reference", "meta.json"),
-            json({
-                title: "SDK Reference",
-                pages: referencePages({
-                    http: "Raw HTTP",
-                    types: "Type shapes",
-                    utilities: "Utilities",
-                }),
+        writeReferenceIndex(
+            "sdk-reference",
+            "SDK Reference",
+            referencePages({
+                http: "Raw HTTP",
+                types: "Type shapes",
+                utilities: "Utilities",
             }),
         ),
-        save(
-            join(content, "api-reference", "meta.json"),
-            json({ title: "API Reference", pages: referencePages() }),
-        ),
+        writeReferenceIndex("api-reference", "API Reference", referencePages()),
         save(
             join(site, "public", "openapi.json"),
             json(await generateOpenApi(snapshot)),
         ),
     ]);
     console.log(
-        `Generated ${Object.keys(services).length} services, ${methods.length} methods, ${variants.size} request variants and ${operations.size} HTTP operations. Replayed ${Object.keys(recorded).length} recorded successes and ${Object.keys(recordedErrors).length} errors.`,
+        `Generated ${Object.keys(services).length} services, ${methods.length} methods, ${variants.size} request variants and ${operations.size} HTTP operations. Recorded responses include ${Object.keys(recorded).length} successes. Recorded errors total ${Object.keys(recordedErrors).length}.`,
     );
 };
 

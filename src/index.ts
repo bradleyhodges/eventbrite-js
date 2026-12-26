@@ -1,4 +1,4 @@
-import { AttendeesApi, TeamsApi } from "./attendees";
+import { AttendeesApi } from "./attendees";
 import { BaseApi } from "./baseApi";
 import {
     CategoriesApi,
@@ -6,7 +6,7 @@ import {
     SubcategoriesApi,
     VenuesApi,
 } from "./catalog";
-import { BalanceApi, DiscountsApi, PricingApi, ReportsApi } from "./commerce";
+import { DiscountsApi, PricingApi, ReportsApi } from "./commerce";
 import {
     DisplaySettingsApi,
     StructuredContentApi,
@@ -39,7 +39,6 @@ export interface EventbriteClient {
     members: MembersApi;
     roles: RolesApi;
     attendees: AttendeesApi;
-    teams: TeamsApi;
     orders: OrdersApi;
     venues: VenuesApi;
     categories: CategoriesApi;
@@ -58,7 +57,6 @@ export interface EventbriteClient {
     displaySettings: DisplaySettingsApi;
     structuredContent: StructuredContentApi;
     textOverrides: TextOverridesApi;
-    balance: BalanceApi;
     pricing: PricingApi;
     reports: ReportsApi;
 }
@@ -97,7 +95,6 @@ export const createClient = (config: SdkConfig = {}): EventbriteClient => {
         members: new MembersApi(api),
         roles: new RolesApi(api),
         attendees: new AttendeesApi(api),
-        teams: new TeamsApi(api),
         orders: new OrdersApi(api),
         venues: new VenuesApi(api),
         categories: new CategoriesApi(api),
@@ -116,7 +113,6 @@ export const createClient = (config: SdkConfig = {}): EventbriteClient => {
         displaySettings: new DisplaySettingsApi(api),
         structuredContent: new StructuredContentApi(api),
         textOverrides: new TextOverridesApi(api),
-        balance: new BalanceApi(api),
         pricing: new PricingApi(api),
         reports: new ReportsApi(api),
     };

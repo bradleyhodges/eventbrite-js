@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ROUTES, type Route } from "../scripts/docs/examples";
 import { generateOpenApi } from "../scripts/docs/openapi";
-import { createClient } from "../src";
+import { createClient, type OrganizationReportOptions } from "../src";
 
 const API_ROOT = "https://www.eventbriteapi.com/v3";
 
@@ -100,26 +100,21 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
         Object.values(path),
     );
     const ids = operations.map((operation) => operation.operationId);
-    assert.equal(operations.length, 101);
-    assert.equal(new Set(ids).size, 101);
-    assert.equal(ROUTES.length, 103);
+    assert.equal(operations.length, 92);
+    assert.equal(new Set(ids).size, 92);
+    assert.equal(ROUTES.length, 94);
     const lines = operations.flatMap((operation) =>
         operation["x-blueprint"].map((action) => action.line),
     );
-    // The two organisation reports share the published actions with their legacy paths.
-    assert.equal(lines.length, 103);
-    assert.deepEqual(
-        lines.filter((line, index) => lines.indexOf(line) !== index),
-        [3382, 3446],
-    );
-    assert.equal(new Set(lines).size, 101);
+    assert.equal(lines.length, 94);
+    assert.equal(new Set(lines).size, 94);
     assert.deepEqual(
         new Set(lines),
         new Set(ROUTES.map((route) => route.source[1])),
     );
     for (const [verb, count] of Object.entries({
-        get: 61,
-        post: 33,
+        get: 54,
+        post: 31,
         delete: 7,
     }))
         assert.equal(
@@ -164,16 +159,19 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
                 ["query", "event_ids"],
             ],
         );
-        assert.ok(!parameters(`reports.${kind}`).includes("organization_id"));
+        assert.equal(spec.paths[`/reports/${kind}/`], undefined);
     }
     assert.equal(
         spec.components.schemas.OrganizationSalesTotals?.properties?.gross
             ?.type,
         "string",
     );
-    assert.equal(
-        spec.components.schemas.SalesTotals?.properties?.gross?.type,
-        "number",
+    for (const model of ["Team", "TeamInput", "Balance", "SalesTotals"])
+        assert.equal(spec.components.schemas[model], undefined);
+    assert.ok(
+        Object.keys(spec.paths).every(
+            (path) => !/\/(teams|balance)\//.test(path),
+        ),
     );
     assert.ok(parameters("attendees.list.event").includes("changed_since"));
     assert.ok(parameters("attendees.list.event").includes("last_item_seen"));
@@ -181,7 +179,6 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
     assert.ok(
         !parameters("attendees.list.organization").includes("last_item_seen"),
     );
-    assert.ok(!parameters("attendees.list.team").includes("status"));
     assert.ok(parameters("events.list.organization").includes("page_size"));
     assert.ok(!parameters("events.list.venue").includes("page_size"));
     assert.ok(parameters("discounts.list").includes("page_size"));
@@ -242,8 +239,6 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
     assert.ok(!parameters("orders.get").includes("expand.discount"));
     assert.ok(!parameters("roles.list").includes("page"));
     assert.ok(!parameters("seatMaps.list").includes("continuation"));
-    assert.ok(!parameters("teams.list").includes("term"));
-    assert.ok(parameters("teams.search").includes("term"));
     assert.ok(parameters("ticketClasses.list").includes("category"));
     assert.ok(!parameters("ticketClasses.list").includes("hold_id"));
     assert.ok(parameters("ticketClasses.forSale").includes("hold_id"));
@@ -347,6 +342,12 @@ test("organisation reports keep the account in the path and preserve empty and u
     );
 });
 
+test("the client only exposes supported services", () => {
+    const client = createClient({ token: "offline-services" });
+    assert.ok(!("teams" in client));
+    assert.ok(!("balance" in client));
+});
+
 test("invalid report scopes and denied access never fall back to another route", async () => {
     const requests: string[] = [];
     const client = createClient({
@@ -359,12 +360,19 @@ test("invalid report scopes and denied access never fall back to another route",
             );
         },
     });
-    for (const organization of ["", "../other", "one/two"]) {
-        const result = await client.reports.sales({
-            organization,
-            event_ids: ["2"],
-        });
-        assert.ok(result.error);
+    // Exercise untyped JavaScript calls as well as malformed path segments.
+    for (const method of ["sales", "attendees"] as const) {
+        for (const options of [
+            { event_ids: ["2"] },
+            ...[null, undefined, "", " ", "../other", "one/two"].map(
+                (organization) => ({ organization, event_ids: ["2"] }),
+            ),
+        ]) {
+            const result = await client.reports[method](
+                options as OrganizationReportOptions,
+            );
+            assert.equal(result.error?.code, "VALIDATION_ERROR");
+        }
     }
     for (const event_ids of [[], ["2", ""], " "]) {
         const result = await client.reports.attendees({

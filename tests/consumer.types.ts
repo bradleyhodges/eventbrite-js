@@ -29,10 +29,20 @@ export type InvalidCalls = [
     Assert<
         Rejects<AttendeeListOptions, { event: string; organization: string }>
     >,
+    Assert<Rejects<keyof EventbriteClient, "teams">>,
+    Assert<Rejects<keyof EventbriteClient, "balance">>,
+    Assert<Rejects<keyof Attendee, "team">>,
+    Assert<Rejects<keyof AttendeeListOptions, "team">>,
     Assert<
         Rejects<
-            AttendeeListOptions,
-            { event: string; team: string; status: "attending" }
+            Parameters<EventbriteClient["reports"]["sales"]>[0],
+            { event_ids: string[] }
+        >
+    >,
+    Assert<
+        Rejects<
+            Parameters<EventbriteClient["reports"]["attendees"]>[0],
+            { event_ids: string[] }
         >
     >,
     Assert<

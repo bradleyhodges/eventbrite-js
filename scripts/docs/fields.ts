@@ -123,8 +123,6 @@ export const inputs = (
 const parameterDescriptions: Record<string, string> = {
     input: "Fields to send in the request body.",
     status: "Filter results by status.",
-    term: "Team name to search for.",
-    password: "Password to check for the team.",
     name_filter: "Filter events by name.",
     currency_filter: "Filter events by currency.",
     series_filter: "Choose which recurring events to include.",

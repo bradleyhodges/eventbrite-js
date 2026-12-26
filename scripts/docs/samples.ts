@@ -74,31 +74,12 @@ export interface RecordedError {
     status_code: number;
 }
 
-const reportError: RecordedError = {
-    error: "NOT_AUTHORIZED",
-    error_description:
-        "This user is not able to use legacy user endpoints, please use the organization equivalent.",
-    status_code: 403,
-};
-
-const missingPath: RecordedError = {
-    error: "NOT_FOUND",
-    error_description: "The path you requested does not exist.",
-    status_code: 404,
-};
-
 /** Keep observed provider failures separate from illustrative successful responses. */
 export const recordedErrors: Record<string, RecordedError> = {
-    "reports.sales": reportError,
-    "reports.attendees": reportError,
-    "teams.list": missingPath,
-    "teams.search": missingPath,
-    "teams.create": missingPath,
     "events.unpublish": {
         error: "NOT_PUBLISHED",
         error_description:
             "This event cannot be unpublished because it is not currently published.",
         status_code: 400,
     },
-    "balance.get": missingPath,
 };

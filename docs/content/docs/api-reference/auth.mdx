@@ -43,5 +43,5 @@ curl --request GET 'https://www.eventbriteapi.com/v3/users/me/' \
 ## Access errors
 
 - **401** — Check the token and the `Bearer` prefix. Reconnect the account if its OAuth grant has expired or been revoked.
-- **403** — Check the selected organisation, permissions and endpoint. Legacy reports can return this status even when the token works for organisation reports.
-- **404** — Read `error_description`. Eventbrite can report a missing path as well as a missing resource. See [Teams](/docs/api-reference/teams) and [Balance](/docs/api-reference/balance) for examples.
+- **403** — Check the selected organisation, permissions and endpoint. For reports, use the organisation that owns the selected events.
+- **404** — Read `error_description`. Eventbrite can report a missing path as well as a missing resource.
