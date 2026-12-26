@@ -5,6 +5,8 @@ export interface TransportOptions {
     timeoutMs?: number;
     /** A trusted Fetch implementation for testing or custom networking. */
     fetch?: typeof globalThis.fetch;
+    /** Optional identifier appended to the SDK User-Agent (e.g. "my-app/1.0.0"). */
+    userAgentSuffix?: string;
 }
 
 export type HttpMethod =

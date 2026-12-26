@@ -5,6 +5,7 @@ import { EventbriteError } from "../src/errors";
 import { createRequest } from "../src/request";
 import { createTransport } from "../src/transport";
 import type { RawOptions } from "../src/types";
+import { EVENTBRITE_SDK_VERSION } from "../src/version";
 
 const TOKEN = "synthetic/token+value=";
 const API = "https://www.eventbriteapi.com/v3";
@@ -32,15 +33,19 @@ test("owner and connected accounts cannot select each other's credentials", asyn
             owner("GET", "/users/me/", { headers }),
             connected("GET", "/users/me/"),
         ]);
+        const userAgent = `eventbrite-js/${EVENTBRITE_SDK_VERSION} (+https://docs.eventbrite.oss.bhodges.me) node/${process.versions.node}`;
         assert.deepEqual(one, {
             accept: "application/json",
             authorization: "Bearer owner",
+            "user-agent": userAgent,
             "x-test": "one",
         });
         assert.deepEqual(two, {
             accept: "application/json",
             authorization: `Bearer ${TOKEN}`,
+            "user-agent": userAgent,
         });
+        assert.equal(headers.has("User-Agent"), false);
         assert.equal(headers.has("Authorization"), false);
 
         // An explicit disconnected account must never fall back to the owner

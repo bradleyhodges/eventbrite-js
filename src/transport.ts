@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { EventbriteError, responseError } from "./errors";
 import type { HttpMethod, ResponseType, TransportOptions } from "./types";
+import { EVENTBRITE_SDK_VERSION } from "./version";
 
 const TRANSIENT = new Set([408, 429, 500, 502, 503, 504]);
 const READ_METHODS = new Set<HttpMethod>(["GET", "HEAD", "OPTIONS"]);
@@ -64,11 +65,18 @@ export const createTransport = (
         // Never infer write safety from headers or replay a one-shot body
         const duration = request.timeoutMs ?? timeoutMs;
         if (request.timeoutMs !== undefined) validateTimeout(duration);
+
         const repeatable =
             !request.singleAttempt &&
             READ_METHODS.has(request.method) &&
             !(request.body instanceof ReadableStream);
         const budget = repeatable ? retries : 0;
+
+        // The request owns a fresh Headers instance. Preserve its bearer token across retries.
+        request.headers.set(
+            "User-Agent",
+            buildUserAgent(config.userAgentSuffix),
+        );
 
         for (let index = 0; ; index++) {
             if (request.signal?.aborted)
@@ -120,6 +128,51 @@ const validateTimeout = (duration: number): void => {
         duration > 2_147_483_647
     )
         throw new RangeError("Invalid Eventbrite timeout.");
+};
+
+/** Get the runtime token for the user agent */
+const getRuntimeToken = (): string => {
+    if (typeof globalThis !== "undefined") {
+        if ("Bun" in globalThis)
+            return `bun/${(globalThis as unknown as { Bun: { version: string } }).Bun.version}`;
+
+        if ("Deno" in globalThis)
+            return `deno/${(globalThis as unknown as { Deno: { version: { deno: string } } }).Deno.version.deno}`;
+    }
+
+    if (typeof process !== "undefined" && process.versions?.node)
+        return `node/${process.versions.node}`;
+
+    if (typeof navigator !== "undefined" && navigator.userAgent)
+        return "browser";
+
+    return "unknown";
+};
+
+/** Build the RFC 9110 comment block with docs URL and optional OS/arch metadata */
+const getCommentBlock = (): string => {
+    const parts = [`+https://docs.eventbrite.oss.bhodges.me`];
+
+    if (typeof process !== "undefined" && process.platform && process.arch) {
+        parts.push(process.platform, process.arch);
+    }
+
+    return `(${parts.join("; ")})`;
+};
+
+/** The base user agent for the Eventbrite SDK */
+const EVENTBRITE_USER_AGENT = [
+    `eventbrite-js/${EVENTBRITE_SDK_VERSION}`,
+    getCommentBlock(),
+    getRuntimeToken(),
+].join(" ");
+
+/** Build the final user agent string, optionally appending a consumer suffix */
+const buildUserAgent = (userAgentSuffix?: string): string => {
+    const suffix = userAgentSuffix?.trim();
+    return suffix
+        ? `${EVENTBRITE_USER_AGENT} ${suffix}`
+        : EVENTBRITE_USER_AGENT;
 };
 
 /**
