@@ -205,27 +205,40 @@ export class StructuredContentApi extends ResourceApi {
     }
 }
 
-type TextScope = { locale?: string; event_id?: string; venue_id?: string };
+type TextScope = { event_id?: string; venue_id?: string };
 export type TextOverridesInput = TextScope & {
+    locale?: string;
     strings: { text_code: string; message?: string; message_code?: string }[];
 };
 
 export interface TextOverride {
     text_code: string;
     message?: string;
-    message_code?: string;
+    message_code?: string | null;
     default_message: string;
     message_type: string;
 }
 
+/** Resolved strings with the locale and resource identifiers returned by Eventbrite. */
+export interface TextOverrides {
+    strings: TextOverride[];
+    locale: string;
+    event_id: string | null;
+    venue_id: string | null;
+}
+
 export class TextOverridesApi extends ResourceApi {
-    /** Resolve custom wording for text codes with optional locale, event and venue filters. */
+    /** Resolve text codes in a locale, optionally scoped to an event or venue. */
     get(
         options: Controls &
-            TextScope & { organization: string; text_codes: Strings },
-    ): Promise<EventbriteResult<TextOverride>> {
+            TextScope & {
+                organization: string;
+                text_codes: Strings;
+                locale: string;
+            },
+    ): Promise<EventbriteResult<TextOverrides>> {
         return toResult(() =>
-            this.api.get<TextOverride>(
+            this.api.get<TextOverrides>(
                 path`/organizations/${options.organization}/text_overrides/`,
                 options,
                 filters(
@@ -240,9 +253,9 @@ export class TextOverridesApi extends ResourceApi {
     /** Apply replacement messages to the selected organisation, event or venue. */
     create(
         options: Controls & { organization: string; input: TextOverridesInput },
-    ): Promise<EventbriteResult<TextOverride>> {
+    ): Promise<EventbriteResult<TextOverrides>> {
         return toResult(() =>
-            this.api.post<TextOverride>(
+            this.api.post<TextOverrides>(
                 path`/organizations/${options.organization}/text_overrides/`,
                 options.input,
                 options,

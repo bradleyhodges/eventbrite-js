@@ -40,10 +40,11 @@ const success = "if (error) throw error;";
 export const withResponseExample = (contract: Contract): Contract => {
     const { route, operationId } = contract;
     const response = recorded[operationId];
-    if (response) return { ...contract, route: { ...route, response } };
-    if (operationId !== "attendees.list.organization") return contract;
+    if (response !== undefined)
+        return { ...contract, route: { ...route, response } };
+    if (operationId !== "attendees.list.team") return contract;
 
-    // The test event has a single attendee. Use the organisation example to explain
+    // The test event has a single attendee. Use the team example to explain
     // multiple pages, storing only the first registration displayed in the excerpt.
     const pagination = {
         page_number: 1,
@@ -71,7 +72,7 @@ const responseBlock = (
     firstValue = false,
 ): ResponseBlock => {
     const id = contract.operationId;
-    const walkthrough = id === "attendees.list.organization";
+    const walkthrough = id === "attendees.list.team";
     const title = firstValue ? "First value" : "Example response";
     const length = walkthrough ? 50 : excerptSizes[id];
     if (
@@ -86,7 +87,7 @@ const responseBlock = (
         };
     }
     return {
-        title: recorded[id]
+        title: Object.hasOwn(recorded, id)
             ? title
             : firstValue
               ? "Illustrative first value"
@@ -419,7 +420,9 @@ export const httpEntry = async (
         contract.route.response === null
             ? block(
                   "http",
-                  "Illustrative response",
+                  Object.hasOwn(recorded, contract.operationId)
+                      ? "Example response"
+                      : "Illustrative response",
                   `HTTP/1.1 ${status(contract)} ${status(contract) === 204 ? "No Content" : "OK"}`,
               )
             : responseBlock(

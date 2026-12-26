@@ -23,6 +23,7 @@ import { fields } from "./fields";
 import { modelDescriptions } from "./models";
 import { generateOpenApi } from "./openapi";
 import { content, Page, save, site } from "./page";
+import { excerptSizes, recorded, recordedErrors } from "./samples";
 import type { Schema } from "./schemas";
 
 const json = (value: unknown): string => `${JSON.stringify(value, null, 4)}\n`;
@@ -304,6 +305,14 @@ const generate = async (): Promise<void> => {
         "SDK coverage changed",
     );
     assert.equal(variants.size, contracts.length);
+    // A renamed route must not silently fall back to an illustrative response
+    for (const id of [...Object.keys(recorded), ...Object.keys(recordedErrors)])
+        assert(
+            variants.has(id),
+            `No request example for recorded operation ${id}`,
+        );
+    for (const id of Object.keys(excerptSizes))
+        assert(Object.hasOwn(recorded, id), `Missing captured page for ${id}`);
     assert.equal(new Set(operations.values()).size, operations.size);
     await Promise.all([
         catalogue.write(),
@@ -332,7 +341,7 @@ const generate = async (): Promise<void> => {
         ),
     ]);
     console.log(
-        `Generated ${Object.keys(services).length} services, ${methods.length} methods, ${variants.size} request variants and ${operations.size} HTTP operations.`,
+        `Generated ${Object.keys(services).length} services, ${methods.length} methods, ${variants.size} request variants and ${operations.size} HTTP operations. Replayed ${Object.keys(recorded).length} recorded successes and ${Object.keys(recordedErrors).length} errors.`,
     );
 };
 

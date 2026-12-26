@@ -17,6 +17,10 @@ export interface VenueInput {
 export interface Venue extends Resource {
     name: string;
     address: Address;
+    organizer_id?: string;
+    user_id?: string;
+    google_place_id?: string | null;
+    places?: unknown[];
     age_restriction?: string | null;
     capacity?: number | null;
     latitude?: string | null;

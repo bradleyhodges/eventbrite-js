@@ -172,6 +172,29 @@ test("a bounded collection reports a resumable final position and the known tota
     assert.equal(calls[1]?.search, "?continuation=resume");
 });
 
+test("nullable webhook pagination uses the page count and stops after the empty page", async () => {
+    const { client, calls } = fixture({
+        webhooks: [],
+        pagination: {
+            object_count: 0,
+            continuation: null,
+            has_more_items: null,
+            page_count: 1,
+            page_number: 1,
+            page_size: 50,
+        },
+    });
+    const result = await client.webhooks.iterate({
+        organization: "100000001234",
+    });
+    assert.equal(result.error, null);
+    assert.equal(result.count, 0);
+    assert.deepEqual(result.data, []);
+    assert.equal(result.meta.hasMore, false);
+    assert.equal(result.meta.pagesFetched, 1);
+    assert.equal(calls.length, 1);
+});
+
 test("zero, unavailable totals and flat metadata remain distinct", async () => {
     for (const total of [undefined, 0, 123]) {
         const response = { ...page({ object_count: total }), locale: "en_AU" };

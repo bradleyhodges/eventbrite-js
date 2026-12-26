@@ -106,7 +106,7 @@ export interface Pagination {
     page_size?: number;
     page_count?: number;
     continuation?: string | null;
-    has_more_items?: boolean;
+    has_more_items?: boolean | null;
 }
 
 export interface Resource {

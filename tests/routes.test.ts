@@ -186,6 +186,22 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
         spec.paths["/events/{event_id}/canned_questions/{question_id}/"]?.get
             ?.responses["200"]?.content?.["application/json"]?.schema;
     assert.equal(question?.$ref, "#/components/schemas/DefaultQuestion");
+    const price = spec.paths["/pricing/calculate_price_for_item/"]?.post;
+    assert.equal(
+        price?.responses["200"]?.content?.["application/json"]?.schema.$ref,
+        "#/components/schemas/ItemPricing",
+    );
+    const overrides =
+        spec.paths["/organizations/{organization_id}/text_overrides/"];
+    assert.equal(
+        overrides?.get?.parameters.find((p) => p.name === "locale")?.required,
+        true,
+    );
+    assert.equal(
+        overrides?.post?.responses["200"]?.content?.["application/json"]?.schema
+            .$ref,
+        "#/components/schemas/TextOverrides",
+    );
     const expansion = spec.paths["/events/{event_id}/"]?.get?.parameters.find(
         (item) => item.name === "expand",
     );

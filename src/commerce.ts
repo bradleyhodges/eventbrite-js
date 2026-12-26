@@ -37,11 +37,16 @@ export interface DiscountInput {
 
 export interface Discount extends Resource {
     type: DiscountType;
+    discount_type?: DiscountType;
+    buy_quantity?: number | null;
+    pay_quantity?: number | null;
+    status?: string | null;
+    ticket_ids?: string[] | null;
     code?: string;
     amount_off?: string | null;
     percent_off?: string | null;
     event_id?: string | null;
-    ticket_class_ids?: string[];
+    ticket_class_ids?: string[] | null;
     quantity_available?: number;
     quantity_sold?: number;
     start_date?: string | null;
@@ -160,12 +165,12 @@ export class DiscountsApi extends CollectionService<
         );
     }
 
-    /** Remove an unused discount and return the removed record. */
+    /** Remove an unused discount and return its identifier and deletion flag. */
     delete(
         options: Controls & { discount: string },
-    ): Promise<EventbriteResult<Discount>> {
+    ): Promise<EventbriteResult<{ discount_id: string; deleted: boolean }>> {
         return toResult(() =>
-            this.api.remove<Discount>(
+            this.api.remove<{ discount_id: string; deleted: boolean }>(
                 path`/discounts/${options.discount}/`,
                 options,
             ),
@@ -266,7 +271,7 @@ export class PricingApi extends CollectionService<FeeRate, PricingListOptions> {
      *
      * @param options - Base price in minor units, country, scope and request controls.
      *
-     * @returns The buyer total, fees, taxes and organiser share under `item_pricing`.
+     * @returns The buyer total, fees, taxes and organiser share.
      *
      * @example
      * const { data, error } = await client.pricing.calculate({
@@ -279,9 +284,9 @@ export class PricingApi extends CollectionService<FeeRate, PricingListOptions> {
      */
     calculate(
         options: Controls & { input: PriceInput },
-    ): Promise<EventbriteResult<{ item_pricing: ItemPricing }>> {
+    ): Promise<EventbriteResult<ItemPricing>> {
         return toResult(() =>
-            this.api.post<{ item_pricing: ItemPricing }>(
+            this.api.post<ItemPricing>(
                 "/pricing/calculate_price_for_item/",
                 options.input,
                 options,

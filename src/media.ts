@@ -20,6 +20,8 @@ export interface Image extends Resource {
     url: string;
     original?: { url: string; width: number; height: number };
     aspect_ratio?: string;
+    focal_point?: Record<string, unknown> | null;
+    image_sizes?: { small?: string; medium?: string; large?: string };
     edge_color?: string | null;
     edge_color_set?: boolean;
     crop_mask?: CropMask | null;

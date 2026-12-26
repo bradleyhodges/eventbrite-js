@@ -238,15 +238,23 @@ const guidance: Record<string, string> = {
         "Pass a series ID alone to read individual occurrences.",
     "attendees.list.event": "Loads one page of attendees for an event.",
     "attendees.list.organization":
-        "Pass an organisation ID without an event or team to read registrations across events. This example illustrates the first page of 123 registrations.",
+        "Pass an organisation ID without an event or team to read registrations across events.",
     "attendees.list.team":
-        "Supply both the event and its team. Keep event-only filters on the event route.",
+        "Supply both the event and its team. This illustration shows the first page of 123 registrations. The team list returned HTTP 404 on the test event.",
     "orders.list.organization":
         "Use an organisation ID to read purchases across its events.",
     "orders.list.event":
         "Use the event ID without a user or organisation to read purchases for one event.",
     "orders.list.user":
         "Use the buyer's user ID without an event or organisation.",
+    "ticketGroups.delete":
+        "Remove ticket assignments before deleting the group. The test account returned `NOT_ALLOWED` while a class was assigned.",
+    "textOverrides.get":
+        "Supply the locale and one or more text codes. The response contains the matching strings and their scope.",
+    "venues.update":
+        "Include the venue address when changing capacity. Eventbrite rejected an update that only supplied capacity.",
+    "events.unpublish":
+        "Return a published event to draft status. The recorded failure shows an event that was already a draft.",
     "teams.list":
         "Read teams for this event. Adding a `term` to the SDK options selects the separate team search route.",
     "discounts.list":
@@ -256,7 +264,7 @@ const guidance: Record<string, string> = {
     "defaultQuestions.get":
         "Look up a built-in field by ID. On the test event, `first_name` returned settings with a null label and type. Looking up `email` returned HTTP 404 even though it appeared in the list.",
     "seatMaps.list":
-        "Read every layout in one response. There are no page controls.",
+        "Supply `venue_id` or `venue_name_filter`. The response contains all matching layouts without pagination.",
     "pricing.list":
         "Select a country and currency. The SDK also exposes this operation as `pricing.feeRates()`.",
     "ticketClasses.list":

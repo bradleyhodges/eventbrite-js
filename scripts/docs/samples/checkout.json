@@ -1,0 +1,261 @@
+{
+    "pricing.calculate": {
+        "organizer_share": {
+            "currency": "AUD",
+            "value": 2500,
+            "major_value": "25.00",
+            "display": "25.00 AUD"
+        },
+        "total_fees": {
+            "currency": "AUD",
+            "value": 253,
+            "major_value": "2.53",
+            "display": "2.53 AUD"
+        },
+        "total_taxes": {
+            "currency": "AUD",
+            "value": 25,
+            "major_value": "0.25",
+            "display": "0.25 AUD"
+        },
+        "total_price": {
+            "currency": "AUD",
+            "value": 2778,
+            "major_value": "27.78",
+            "display": "27.78 AUD"
+        }
+    },
+    "ticketBuyerSettings.update": {
+        "confirmation_message": {
+            "text": null,
+            "html": null
+        },
+        "instructions": {
+            "text": null,
+            "html": null
+        },
+        "sales_ended_message": {
+            "text": null,
+            "html": null
+        },
+        "survey_info": {
+            "text": null,
+            "html": null
+        },
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123458/ticket_buyer_settings/",
+        "event_id": "2000000123458",
+        "refund_request_enabled": true,
+        "redirect_url": null,
+        "allow_attendee_update": true,
+        "collect_questions_after_payment": true,
+        "survey_name": "Workshop survey",
+        "survey_time_limit": 20,
+        "survey_respondent": "attendee",
+        "survey_ticket_classes": []
+    },
+    "questions.create": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123458/questions/300000001234/",
+        "id": "300000001234",
+        "question": {
+            "text": "Which session?",
+            "html": "Which session?"
+        },
+        "type": "text",
+        "required": false,
+        "choices": [],
+        "include": true,
+        "ticket_classes": [],
+        "status": "Encrypted and Active",
+        "respondent": "attendee",
+        "display_answer_on_order": false,
+        "collect_before_payment": null,
+        "sorting": 1
+    },
+    "questions.get": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123458/questions/300000001234/",
+        "id": "300000001234",
+        "question": {
+            "text": "Which session?",
+            "html": "Which session?"
+        },
+        "type": "text",
+        "required": false,
+        "choices": [],
+        "ticket_classes": [],
+        "respondent": "attendee",
+        "display_answer_on_order": false,
+        "collect_before_payment": null,
+        "sorting": 1
+    },
+    "questions.list": {
+        "questions": [
+            {
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123458/questions/300000001234/",
+                "id": "300000001234",
+                "question": {
+                    "text": "Which session?",
+                    "html": "Which session?"
+                },
+                "type": "text",
+                "required": false,
+                "choices": [],
+                "ticket_classes": [],
+                "respondent": "attendee",
+                "display_answer_on_order": false,
+                "collect_before_payment": null,
+                "sorting": 1
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "page_number": 1,
+            "page_size": 50,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    },
+    "questions.delete": {
+        "deleted": true
+    },
+    "discounts.create": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/discounts/300000001235/",
+        "amount_off": null,
+        "buy_quantity": null,
+        "code": "WORKSHOP10",
+        "discount_type": "coded",
+        "end_date": null,
+        "end_date_relative": null,
+        "hold_ids": null,
+        "id": "300000001235",
+        "pay_quantity": null,
+        "percent_off": "10.00",
+        "quantity_available": 1,
+        "quantity_sold": 0,
+        "start_date": null,
+        "start_date_relative": null,
+        "status": null,
+        "ticket_class_ids": null,
+        "ticket_ids": null,
+        "type": "coded",
+        "event": null,
+        "ticket_group": null,
+        "event_id": "2000000123458",
+        "ticket_group_id": null
+    },
+    "discounts.get": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/discounts/300000001235/",
+        "amount_off": null,
+        "buy_quantity": null,
+        "code": "WORKSHOP10",
+        "discount_type": "coded",
+        "end_date": null,
+        "end_date_relative": null,
+        "hold_ids": null,
+        "id": "300000001235",
+        "pay_quantity": null,
+        "percent_off": "10.00",
+        "quantity_available": 1,
+        "quantity_sold": 0,
+        "start_date": null,
+        "start_date_relative": null,
+        "status": null,
+        "ticket_class_ids": null,
+        "ticket_ids": null,
+        "type": "coded",
+        "event": null,
+        "ticket_group": null,
+        "event_id": "2000000123458",
+        "ticket_group_id": null
+    },
+    "discounts.update": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/discounts/300000001235/",
+        "amount_off": null,
+        "buy_quantity": null,
+        "code": "WORKSHOP10",
+        "discount_type": "coded",
+        "end_date": null,
+        "end_date_relative": null,
+        "hold_ids": null,
+        "id": "300000001235",
+        "pay_quantity": null,
+        "percent_off": "15.00",
+        "quantity_available": 1,
+        "quantity_sold": 0,
+        "start_date": null,
+        "start_date_relative": null,
+        "status": null,
+        "ticket_class_ids": null,
+        "ticket_ids": null,
+        "type": "coded",
+        "event": null,
+        "ticket_group": null,
+        "event_id": "2000000123458",
+        "ticket_group_id": null
+    },
+    "discounts.list": {
+        "discounts": [
+            {
+                "resource_uri": "https://www.eventbriteapi.com/v3/discounts/300000001235/",
+                "amount_off": null,
+                "buy_quantity": null,
+                "code": "WORKSHOP10",
+                "discount_type": "coded",
+                "end_date": null,
+                "end_date_relative": null,
+                "hold_ids": null,
+                "id": "300000001235",
+                "pay_quantity": null,
+                "percent_off": "15.00",
+                "quantity_available": 1,
+                "quantity_sold": 0,
+                "start_date": null,
+                "start_date_relative": null,
+                "status": "active",
+                "ticket_class_ids": null,
+                "ticket_ids": null,
+                "type": "coded",
+                "event": null,
+                "ticket_group": null,
+                "event_id": "2000000123458",
+                "ticket_group_id": null
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "continuation": null,
+            "has_more_items": false,
+            "page_count": 1,
+            "page_number": 1,
+            "page_size": 50
+        }
+    },
+    "discounts.delete": {
+        "discount_id": "300000001235",
+        "deleted": true
+    },
+    "defaultQuestions.create": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123458/canned_questions/company/",
+        "id": "company",
+        "question": null,
+        "type": null,
+        "required": false,
+        "ticket_classes": [],
+        "respondent": "attendee",
+        "collect_before_payment": null,
+        "enable_sms_marketing_consent": null
+    },
+    "defaultQuestions.update": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123458/canned_questions/company/",
+        "id": "company",
+        "question": null,
+        "type": null,
+        "required": true,
+        "ticket_classes": [],
+        "respondent": "attendee",
+        "collect_before_payment": null,
+        "enable_sms_marketing_consent": null
+    },
+    "defaultQuestions.delete": {
+        "deleted": true
+    }
+}

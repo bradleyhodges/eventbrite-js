@@ -1,0 +1,398 @@
+{
+    "attendees.list.organization": {
+        "attendees": [
+            {
+                "costs": {
+                    "base_price": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "eventbrite_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "gross": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "payment_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "tax": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    }
+                },
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/attendees/600000001234/",
+                "id": "600000001234",
+                "changed": "2026-12-20T06:30:00Z",
+                "created": "2026-12-20T06:30:00Z",
+                "quantity": 1,
+                "variant_id": null,
+                "profile": {
+                    "name": "Morgan Lee",
+                    "first_name": "Morgan",
+                    "last_name": "Lee",
+                    "email": "morgan.lee@example.org",
+                    "addresses": {}
+                },
+                "barcodes": [
+                    {
+                        "barcode": "EXAMPLE-NOT-VALID",
+                        "status": "unused",
+                        "checkin_type": 0,
+                        "is_printed": false,
+                        "created": "2026-12-20T06:30:00Z",
+                        "changed": "2026-12-20T06:30:00Z"
+                    }
+                ],
+                "answers": [],
+                "checked_in": false,
+                "cancelled": false,
+                "refunded": false,
+                "affiliate": null,
+                "guestlist_id": null,
+                "invited_by": null,
+                "status": "Attending",
+                "ticket_class_name": "Workshop admission – Front section",
+                "delivery_method": "electronic",
+                "release_time_utc": null,
+                "event_id": "2000000123456",
+                "order_id": "500000001234",
+                "ticket_class_id": "800000001234"
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "page_number": 1,
+            "page_size": 50,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    },
+    "orders.list.organization": {
+        "orders": [
+            {
+                "costs": {
+                    "base_price": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "eventbrite_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "gross": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "payment_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "tax": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    }
+                },
+                "resource_uri": "https://www.eventbriteapi.com/v3/orders/500000001234/",
+                "id": "500000001234",
+                "changed": "2026-12-20T06:30:00Z",
+                "created": "2026-12-20T06:30:00Z",
+                "name": "Morgan Lee",
+                "first_name": "Morgan",
+                "last_name": "Lee",
+                "email": "morgan.lee@example.org",
+                "status": "placed",
+                "time_remaining": null,
+                "event_id": "2000000123456"
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "continuation": null,
+            "has_more_items": false,
+            "page_count": 1,
+            "page_number": 1,
+            "page_size": 50
+        }
+    },
+    "orders.list.user": {
+        "orders": [],
+        "pagination": {
+            "object_count": 0,
+            "page_number": 1,
+            "page_size": 50,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    },
+    "venues.list": {
+        "venues": [
+            {
+                "address": {
+                    "address_1": "12 Example Street",
+                    "address_2": "",
+                    "city": "Perth",
+                    "region": "WA",
+                    "postal_code": "6000",
+                    "country": "AU",
+                    "latitude": "-31.9523",
+                    "longitude": "115.8613",
+                    "localized_address_display": "12 Example Street, Perth, WA 6000, Australia",
+                    "localized_area_display": "Perth, WA",
+                    "localized_multi_line_address_display": [
+                        "12 Example Street",
+                        "Perth, WA 6000, Australia"
+                    ]
+                },
+                "resource_uri": "https://www.eventbriteapi.com/v3/venues/700000001234/",
+                "id": "700000001234",
+                "age_restriction": null,
+                "capacity": null,
+                "name": "Riverside Community Hall",
+                "latitude": "-31.9523",
+                "longitude": "115.8613"
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "continuation": null,
+            "has_more_items": false,
+            "page_count": 1,
+            "page_number": 1,
+            "page_size": 50
+        }
+    },
+    "webhooks.list": {
+        "webhooks": [],
+        "pagination": {
+            "object_count": 0,
+            "continuation": null,
+            "has_more_items": null,
+            "page_count": 1,
+            "page_number": 1,
+            "page_size": 50
+        }
+    },
+    "members.list": {
+        "members": [
+            {
+                "_type": "organization_member",
+                "user_id": "400000001234",
+                "role_summary": "owner",
+                "immutable": true
+            }
+        ],
+        "pagination": {
+            "continuation": "example-cursor",
+            "has_more_items": false,
+            "page_size": 50,
+            "page_number": 1,
+            "object_count": 1,
+            "page_count": 1
+        }
+    },
+    "roles.list": {
+        "roles": [
+            {
+                "_type": "organization_role",
+                "id": "110000001208",
+                "organization_id": "100000001234",
+                "name": "Owner",
+                "permissions": [
+                    "user",
+                    "organization",
+                    "organization.name:update",
+                    "organization.roles.grants:transfer"
+                ],
+                "immutable": true,
+                "permission_type": "user",
+                "is_event_scoped": false,
+                "grantable": true,
+                "deletable": false,
+                "is_temp_staff_role": false,
+                "description": "Manage the organisation and transfer ownership."
+            },
+            {
+                "_type": "organization_role",
+                "id": "110000001209",
+                "organization_id": "100000001234",
+                "name": "Check-in",
+                "permissions": [
+                    "feature.view_list_of_attendees",
+                    "feature.attendees_check_in"
+                ],
+                "immutable": true,
+                "permission_type": "event",
+                "is_event_scoped": true,
+                "grantable": true,
+                "deletable": false,
+                "is_temp_staff_role": true,
+                "description": "View attendees and check them in."
+            },
+            {
+                "_type": "organization_role",
+                "id": "110000001210",
+                "organization_id": "100000001234",
+                "name": "Door staff",
+                "permissions": [
+                    "feature.view_list_of_attendees",
+                    "feature.attendees_check_in",
+                    "feature.view_event_guestlists_v2"
+                ],
+                "immutable": true,
+                "permission_type": "event",
+                "is_event_scoped": true,
+                "grantable": true,
+                "deletable": false,
+                "is_temp_staff_role": true,
+                "description": "Check in attendees and view guest lists."
+            },
+            {
+                "_type": "organization_role",
+                "id": "110000001211",
+                "organization_id": "100000001234",
+                "name": "Administrator",
+                "permissions": [
+                    "user",
+                    "organization",
+                    "organization.name:update"
+                ],
+                "immutable": true,
+                "permission_type": "user",
+                "is_event_scoped": false,
+                "grantable": true,
+                "deletable": false,
+                "is_temp_staff_role": false,
+                "description": "Manage organisation details."
+            }
+        ],
+        "pagination": {
+            "continuation": "example-cursor",
+            "has_more_items": false,
+            "page_size": 50,
+            "page_number": 1,
+            "object_count": 4,
+            "page_count": 1
+        }
+    },
+    "media.prepareUpload": {
+        "upload_data": {
+            "bucket": "",
+            "key": "EXAMPLE",
+            "policy": "",
+            "signature": "",
+            "AWSAccessKeyId": "",
+            "acl": "",
+            "upload_grant": "EXAMPLE"
+        },
+        "upload_url": "https://www.eventbrite.com/upload/",
+        "upload_method": "POST",
+        "file_parameter_name": "file",
+        "upload_token": "EXAMPLE"
+    },
+    "venues.create": {
+        "address": {
+            "address_1": "",
+            "address_2": "",
+            "city": "Perth",
+            "region": "WA",
+            "postal_code": "6000",
+            "country": "AU",
+            "latitude": "-31.9523",
+            "longitude": "115.8613",
+            "localized_address_display": "Perth, WA 6000",
+            "localized_area_display": "Perth, WA",
+            "localized_multi_line_address_display": ["Perth, WA 6000"]
+        },
+        "resource_uri": "https://www.eventbriteapi.com/v3/venues/700000001235/",
+        "id": "700000001235",
+        "age_restriction": null,
+        "capacity": null,
+        "name": "Workshop Test Venue",
+        "latitude": "-31.9523",
+        "longitude": "115.8613"
+    },
+    "venues.update": {
+        "address": {
+            "address_1": null,
+            "address_2": null,
+            "city": "Perth",
+            "region": "WA",
+            "postal_code": "6000",
+            "country": "AU",
+            "latitude": "-31.9523",
+            "longitude": "115.8613",
+            "localized_address_display": "Perth, WA 6000",
+            "localized_area_display": "Perth, WA",
+            "localized_multi_line_address_display": ["Perth, WA 6000"]
+        },
+        "resource_uri": "https://www.eventbriteapi.com/v3/venues/700000001235/",
+        "id": "700000001235",
+        "age_restriction": null,
+        "capacity": 30,
+        "name": "Workshop Test Venue",
+        "latitude": "-31.9523",
+        "longitude": "115.8613"
+    },
+    "media.get": {
+        "id": "710000001234",
+        "crop_mask": null,
+        "focal_point": null,
+        "aspect_ratio": "2",
+        "original": {
+            "url": "https://example.org/media/sdk-test.png",
+            "width": 2160,
+            "height": 1080
+        },
+        "url": "https://example.org/media/sdk-test-640.png",
+        "edge_color": null,
+        "edge_color_set": false,
+        "image_sizes": {
+            "small": "https://example.org/media/sdk-test-small.png",
+            "medium": "https://example.org/media/sdk-test-medium.png",
+            "large": "https://example.org/media/sdk-test-large.png"
+        }
+    },
+    "media.completeUpload": {
+        "id": "710000001234",
+        "crop_mask": null,
+        "focal_point": null,
+        "aspect_ratio": "2",
+        "original": {
+            "url": "https://example.org/media/sdk-test.png",
+            "width": 2160,
+            "height": 1080
+        },
+        "url": "https://example.org/media/sdk-test.png",
+        "edge_color": null,
+        "edge_color_set": true,
+        "image_sizes": {
+            "small": "https://example.org/media/sdk-test-small.png",
+            "medium": "https://example.org/media/sdk-test-medium.png",
+            "large": "https://example.org/media/sdk-test-large.png"
+        }
+    }
+}

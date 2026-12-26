@@ -158,13 +158,94 @@ describe("paired references", () => {
             meta: { limit: null, locale: "en_US" },
         });
         expect((await responses("discounts"))[0]).toMatchObject({
+            count: 1,
+            data: [
+                {
+                    discount_type: "coded",
+                    percent_off: "15.00",
+                    status: "active",
+                },
+            ],
+        });
+        expect((await responses("webhooks"))[0]).toMatchObject({
             count: 0,
             data: [],
+            error: null,
+            meta: { hasMore: false, pageCount: 1 },
         });
-        const discounts = source.getPage(["sdk-reference", "discounts"]);
-        if (!discounts) throw new Error("Missing discounts page");
-        expect(await getLLMText(discounts)).toContain(
+        const hooks = source.getPage(["sdk-reference", "webhooks"]);
+        if (!hooks) throw new Error("Missing webhooks page");
+        expect(await getLLMText(hooks)).toContain(
             "The stream completes without yielding a record.",
+        );
+    });
+
+    it("preserves the native bodies for writes and explicit no-content responses", async () => {
+        const discounts = await responses("discounts", "api-reference");
+        expect(discounts.at(-1)).toEqual({
+            discount_id: "300000001235",
+            deleted: true,
+        });
+        expect((await responses("discounts")).at(-1)).toEqual({
+            data: discounts.at(-1),
+            error: null,
+            count: null,
+            meta: null,
+        });
+        const groups = await responses("ticket-groups");
+        expect(groups).toContainEqual({
+            data: null,
+            error: null,
+            count: null,
+            meta: null,
+        });
+        const http = source.getPage(["api-reference", "ticket-groups"]);
+        if (!http) throw new Error("Missing ticket groups page");
+        expect(await getLLMText(http)).toContain("HTTP/1.1 204 No Content");
+        expect((await responses("pricing")).at(-1)).toMatchObject({
+            data: {
+                total_price: { currency: "AUD", value: 2778 },
+                organizer_share: { value: 2500 },
+            },
+        });
+        expect((await responses("text-overrides")).at(-1)).toMatchObject({
+            data: {
+                locale: "en_AU",
+                strings: [{ message: "Event cancelled", message_code: null }],
+            },
+        });
+    });
+
+    it("replays media, event lifecycle and seat map responses from the test runs", async () => {
+        const events = await responses("events", "api-reference");
+        expect(events).toEqual(
+            expect.arrayContaining([
+                { published: true },
+                { unpublished: true },
+                { canceled: true },
+                { deleted: true },
+            ]),
+        );
+        const maps = await responses("seat-maps");
+        expect(maps[0]).toMatchObject({
+            data: [{ capacity: 112, event: { status: "live" } }],
+        });
+        expect(maps.at(-1)).toMatchObject({
+            data: { capacity: 112, event: null, venue: null },
+        });
+        const media = await responses("media");
+        expect(media).toContainEqual(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    original: expect.objectContaining({
+                        width: 2160,
+                        height: 1080,
+                    }),
+                    image_sizes: expect.objectContaining({
+                        small: expect.stringContaining("example.org"),
+                    }),
+                }),
+            }),
         );
     });
 

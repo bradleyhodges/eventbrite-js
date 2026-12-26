@@ -95,7 +95,8 @@ export const parsePage = <T>(
             : null);
     const limit = integer(source.page_size, 1);
     const token = source.continuation ?? null;
-    const more = source.has_more_items;
+    // Webhook lists can return null. Infer the next page from a cursor or the page count
+    const more = source.has_more_items ?? undefined;
     if (
         (token !== null && (typeof token !== "string" || !token.trim())) ||
         (more !== undefined && typeof more !== "boolean") ||

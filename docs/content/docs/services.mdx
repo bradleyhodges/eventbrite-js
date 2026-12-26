@@ -358,6 +358,7 @@ Find a seating layout and copy it to an event. See the [Seat maps reference](/do
 ```ts title="Common seat map operations"
 const seatMaps = await eventbrite.seatMaps.list({
   organization: "MY_ORGANIZATION_ID",
+  venue_id: "MY_VENUE_ID",
 });
 
 if (seatMaps.error) throw seatMaps.error;
@@ -420,6 +421,7 @@ Look up or customise wording by text code. See the [Text overrides reference](/d
 ```ts title="Common text override operations"
 const record = await eventbrite.textOverrides.get({
   organization: "MY_ORGANIZATION_ID",
+  locale: "en_AU",
   text_codes: ["event_cancelled"]
 });
 

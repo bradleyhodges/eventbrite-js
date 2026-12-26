@@ -41,6 +41,7 @@ export const modelDescriptions: Record<string, string> = {
     NullableText:
         "Optional text and HTML content. Both values can be null when no message is configured.",
     Text: "Plain text and HTML representations of the same content.",
+    TextOverrides: "Localised strings and the event or venue they apply to.",
     TextOverride: "A replacement for a default Eventbrite message.",
     TicketBuyerSettings:
         "Confirmation, survey, and refund options shown to buyers.",

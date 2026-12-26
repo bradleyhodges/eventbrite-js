@@ -1,11 +1,9 @@
 import type { ContentInput, EventbriteClient } from "../../src";
 import {
     attendee as ATTENDEE,
-    capacity as CAPACITY,
-    displaySettings,
     event as eventRecord,
     order as ORDER,
-    buyerSettings as SETTINGS,
+    samples,
     ticketClass as TICKET,
     inventoryTier as TIER,
     venue as VENUE,
@@ -60,26 +58,17 @@ const ORGANIZATION = {
 const DRAFT = {
     name: { html: eventRecord.name.html },
     currency: "AUD",
+    listed: false,
+    shareable: false,
+    online_event: true,
     start: { timezone: "Australia/Perth", utc: "2030-03-01T00:00:00Z" },
     end: { timezone: "Australia/Perth", utc: "2030-03-01T02:00:00Z" },
 };
-const EVENT = {
-    ...eventRecord,
-    status: "draft",
-    published: null,
-    name: { text: DRAFT.name.html, html: DRAFT.name.html },
-};
-/** Keep linked identifiers consistent when showing a copy or a separate event series. */
-const relatedEvent = (id: string) => ({
-    ...EVENT,
-    id,
-    resource_uri: `https://www.eventbriteapi.com/v3/events/${id}/`,
-    url: `https://www.eventbrite.com.au/e/${id}`,
-});
-
+const EVENT = samples["events.create"];
+const SERIES = samples["events.getSeries"];
 const SCHEDULE = {
-    recurrence_rule: "DTSTART:20300301T000000Z\nRRULE:FREQ=DAILY;COUNT=3",
-    occurrence_duration: 3600,
+    recurrence_rule: "DTSTART:20270301T000000Z\r\nRRULE:FREQ=DAILY;COUNT=2",
+    occurrence_duration: 7200,
 };
 const TEAM = {
     id: "4",
@@ -94,62 +83,61 @@ const CATEGORY = {
 };
 const SUBCATEGORY = { id: "2004", name: "High Tech" };
 const FORMAT = { id: "100", name: "Other" };
-const PHOTO = { id: "1", url: "https://example.org/photo.jpg" };
+const PHOTO = samples["media.completeUpload"];
+const UPLOAD_TOKEN = samples["media.prepareUpload"].upload_token;
+const TEST_VENUE = {
+    name: "Workshop Test Venue",
+    address: {
+        city: "Perth",
+        region: "WA",
+        postal_code: "6000",
+        country: "AU",
+    },
+};
+const CREATED_VENUE = samples["venues.create"];
 const DISCOUNT = {
-    type: "public",
+    type: "coded",
+    code: "WORKSHOP10",
     percent_off: "10.00",
-    event_id: eventRecord.id,
+    quantity_available: 1,
+    event_id: EVENT.id,
 } as const;
 const PRICE = {
     base_price: "AUD,2500",
     country: "AU",
     scope: { type: "event", identifier: eventRecord.id },
 } as const;
-const MONEY = { currency: "AUD", display: "$25.00", value: 2500 };
-const ZERO = { currency: "AUD", display: "$0.00", value: 0 };
 const PERIOD = { date: "2026-12-20", date_localized: "20 December 2026" };
 const CONTENT: ContentInput = {
     modules: [{ type: "text", data: { body: { text: "Doors at 7" } } }],
     publish: false,
 };
-const PAGE = {
-    modules: CONTENT.modules.map((module) => ({ ...module, id: "1" })),
-    purpose: "listing",
-    page_version_number: "3",
-};
 const TEXT = {
     text_code: "event_cancelled",
     message: "Event cancelled",
 } as const;
-const OVERRIDE = {
-    ...TEXT,
-    default_message: "Cancelled",
-    message_type: "text",
-};
+const TEXT_SCOPE = { locale: "en_AU", event_id: EVENT.id };
 const QUESTION = {
     question: { html: "Which session?" },
+    respondent: "attendee",
     type: "text",
 } as const;
-const CUSTOM = {
-    id: "3",
-    type: "text",
-    required: false,
-    question: { ...QUESTION.question, text: QUESTION.question.html },
-};
+const CUSTOM = samples["questions.create"];
 const DEFAULT = {
     id: "email",
     type: "email",
     required: true,
     question: { text: "Email", html: "Email" },
 };
-const SEAT_MAP = {
-    id: "7",
-    event_id: eventRecord.id,
-    venue_id: VENUE.id,
-    name: "Stalls",
-    capacity: 20,
-};
-const GROUP = { id: "1", name: "VIP", status: "live" };
+const SEAT_MAP = samples["seatMaps.list"].seatmaps[0];
+if (!SEAT_MAP) throw new Error("Missing seat map example");
+const GROUP = samples["ticketGroups.create"];
+const NEW_TICKET = samples["ticketClasses.create"];
+const NEW_TIER = samples["inventoryTiers.create"].inventory_tier;
+const SECOND_TIER = samples["inventoryTiers.updateMany"].inventory_tiers[0];
+if (!SECOND_TIER) throw new Error("Missing bulk tier example");
+const PROMOTION = samples["discounts.create"];
+const CHANGED_SINCE = "2026-12-20T06:30:00Z";
 const WEBHOOK = {
     endpoint_url: "https://example.org/hooks",
     actions: ["event.created", "order.placed"],
@@ -162,9 +150,6 @@ const PAGINATION = {
     object_count: 1,
     has_more_items: false,
 };
-const CANNED_PATH =
-    "The SDK retains the previously observed plural route. The reference uses singular /event/ without a final slash. Verify before changing it.";
-
 /**
  * Give ordinary lists a native collection key and one complete synthetic page.
  *
@@ -187,13 +172,13 @@ export const ROUTES: Route[] = [
         source: ["user", 4356],
         target: "GET /users/me/",
         invoke: (client) => client.users.me(),
-        response: USER,
+        response: samples["users.me"],
     },
     {
         source: ["user", 4342],
         target: `GET /users/${USER.id}/`,
         invoke: (client) => client.users.get({ user: USER.id }),
-        response: USER,
+        response: samples["users.get"],
     },
     {
         source: ["organization", 3025],
@@ -215,7 +200,6 @@ export const ROUTES: Route[] = [
         invoke: (client) =>
             client.members.list({ organization: eventRecord.organization_id }),
         ...page("members", { user_id: USER.id, user: USER }),
-        note: "The Blueprint omits the response schema. The members collection needs a live check.",
     },
     {
         source: ["organization-roles", 2990],
@@ -243,29 +227,20 @@ export const ROUTES: Route[] = [
                 event: eventRecord.id,
                 expand: ["logo", "venue", "organizer"],
             }),
-        response: {
-            ...EVENT,
-            logo: PHOTO,
-            venue: null,
-            organizer: { id: "7", name: "Taylor" },
-        },
+        response: samples["events.get"],
     },
     {
         source: ["event-description", 1430],
         target: `GET /events/${eventRecord.id}/description/`,
         invoke: (client) =>
             client.events.description({ event: eventRecord.id }),
-        response: { description: "<p>Doors at 7</p>" },
+        response: samples["events.description"],
     },
     {
         source: ["event-series", 1593],
-        target: "GET /series/3/",
-        invoke: (client) => client.events.getSeries({ series: "3" }),
-        response: {
-            ...relatedEvent("3"),
-            is_series: true,
-            is_series_parent: true,
-        },
+        target: `GET /series/${SERIES.id}/`,
+        invoke: (client) => client.events.getSeries({ series: SERIES.id }),
+        response: samples["events.getSeries"],
     },
     {
         source: ["event", 1966],
@@ -288,8 +263,8 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["event", 2037],
-        target: "GET /series/3/events/",
-        invoke: (client) => client.events.list({ series: "3" }),
+        target: `GET /series/${SERIES.id}/events/`,
+        invoke: (client) => client.events.list({ series: SERIES.id }),
         variant: "series",
         ...page("events", EVENT),
     },
@@ -303,69 +278,66 @@ export const ROUTES: Route[] = [
             }),
         envelope: "event",
         body: { event: DRAFT },
-        response: EVENT,
+        response: samples["events.create"],
     },
     {
         source: ["event", 1878],
-        target: `POST /events/${eventRecord.id}/`,
+        target: `POST /events/${EVENT.id}/`,
         invoke: (client) =>
             client.events.update({
-                event: eventRecord.id,
-                input: { listed: false },
+                event: EVENT.id,
+                input: { show_remaining: true },
             }),
         envelope: "event",
-        body: { event: { listed: false } },
-        response: { ...eventRecord, listed: false },
+        body: { event: { show_remaining: true } },
+        response: samples["events.update"],
     },
     {
         source: ["event", 2136],
-        target: `POST /events/${eventRecord.id}/copy/`,
+        target: `POST /events/${EVENT.id}/copy/`,
         invoke: (client) =>
             client.events.copy({
-                event: eventRecord.id,
-                input: { name: "Copy" },
+                event: EVENT.id,
+                input: { name: "Robotics workshop copy" },
             }),
-        body: { name: "Copy" },
-        response: {
-            ...relatedEvent("2000000123457"),
-            name: { html: "Copy", text: "Copy" },
-        },
+        body: { name: "Robotics workshop copy" },
+        response: samples["events.copy"],
     },
     {
         source: ["event-schedule", 1475],
-        target: `POST /events/${eventRecord.id}/schedules/`,
+        target: `POST /events/${SERIES.id}/schedules/`,
         invoke: (client) =>
             client.events.createSchedule({
-                event: eventRecord.id,
+                event: SERIES.id,
                 input: SCHEDULE,
             }),
         envelope: "schedule",
         body: { schedule: SCHEDULE },
-        response: { ...SCHEDULE, id: "1", created_event_ids: ["8", "9", "10"] },
+        response: samples["events.createSchedule"],
     },
     {
         source: ["event", 2072],
-        target: `POST /events/${eventRecord.id}/publish/`,
-        invoke: (client) => client.events.publish({ event: eventRecord.id }),
-        response: { published: true },
+        target: `POST /events/${EVENT.id}/publish/`,
+        invoke: (client) => client.events.publish({ event: EVENT.id }),
+        response: samples["events.publish"],
     },
     {
         source: ["event", 2109],
-        target: `POST /events/${eventRecord.id}/unpublish/`,
-        invoke: (client) => client.events.unpublish({ event: eventRecord.id }),
-        response: { unpublished: true },
+        target: `POST /events/${EVENT.id}/unpublish/`,
+        invoke: (client) => client.events.unpublish({ event: EVENT.id }),
+        response: samples["events.unpublish"],
     },
     {
         source: ["event", 2164],
-        target: `POST /events/${eventRecord.id}/cancel/`,
-        invoke: (client) => client.events.cancel({ event: eventRecord.id }),
-        response: { canceled: true },
+        target: `POST /events/${EVENT.id}/cancel/`,
+        invoke: (client) => client.events.cancel({ event: EVENT.id }),
+        response: samples["events.cancel"],
     },
     {
         source: ["event", 2191],
-        target: `DELETE /events/${eventRecord.id}/`,
-        invoke: (client) => client.events.delete({ event: eventRecord.id }),
-        response: DELETED,
+        target: `DELETE /events/${EVENT.id}/`,
+        invoke: (client) => client.events.delete({ event: EVENT.id }),
+        response: samples["events.delete"],
     },
     {
         source: ["attendee", 897],
@@ -375,7 +347,7 @@ export const ROUTES: Route[] = [
                 event: eventRecord.id,
                 attendee: ATTENDEE.id,
             }),
-        response: ATTENDEE,
+        response: samples["attendees.get"],
     },
     {
         source: ["attendee", 912],
@@ -391,9 +363,10 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["attendee", 935],
-        target: `GET /organizations/${eventRecord.organization_id}/attendees/`,
+        target: `GET /organizations/${eventRecord.organization_id}/attendees/?changed_since=2026-12-20T06%3A30%3A00Z`,
         invoke: (client) =>
             client.attendees.list({
+                changed_since: CHANGED_SINCE,
                 organization: eventRecord.organization_id,
             }),
         variant: "organization",
@@ -422,13 +395,13 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["event-teams", 1668],
-        target: `POST /events/${eventRecord.id}/teams/create/`,
+        target: `POST /events/${EVENT.id}/teams/create/`,
         invoke: (client) =>
             client.teams.create({
-                event: eventRecord.id,
+                event: EVENT.id,
                 input: { name: TEAM.name },
             }),
-        body: { public_event_id: eventRecord.id, name: TEAM.name },
+        body: { public_event_id: EVENT.id, name: TEAM.name },
         response: TEAM,
     },
     {
@@ -458,7 +431,7 @@ export const ROUTES: Route[] = [
                 order: ORDER.id,
                 expand: ["attendees"],
             }),
-        response: { ...ORDER, attendees: [ATTENDEE] },
+        response: samples["orders.get"],
     },
     {
         source: ["order", 2832],
@@ -469,16 +442,20 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["order", 2807],
-        target: `GET /organizations/${eventRecord.organization_id}/orders/`,
+        target: `GET /organizations/${eventRecord.organization_id}/orders/?changed_since=2026-12-20T06%3A30%3A00Z`,
         invoke: (client) =>
-            client.orders.list({ organization: eventRecord.organization_id }),
+            client.orders.list({
+                changed_since: CHANGED_SINCE,
+                organization: eventRecord.organization_id,
+            }),
         variant: "organization",
         ...page("orders", ORDER),
     },
     {
         source: ["order", 2865],
-        target: `GET /users/${USER.id}/orders/`,
-        invoke: (client) => client.orders.list({ user: USER.id }),
+        target: `GET /users/me/orders/?changed_since=2026-12-20T06%3A30%3A00Z`,
+        invoke: (client) =>
+            client.orders.list({ user: "me", changed_since: CHANGED_SINCE }),
         variant: "user",
         ...page("orders", ORDER),
     },
@@ -499,17 +476,13 @@ export const ROUTES: Route[] = [
         target: `GET /orders/${ORDER.id}/get_retention_policy_information/`,
         invoke: (client) =>
             client.orders.getRetentionPolicy({ order: ORDER.id }),
-        response: {
-            refund_retention_policy: "no_retain_fee",
-            retain_reasons: [],
-            no_retain_reasons: ["duplicate_order"],
-        },
+        response: samples["orders.getRetentionPolicy"],
     },
     {
         source: ["venue", 4389],
         target: `GET /venues/${VENUE.id}/`,
         invoke: (client) => client.venues.get({ venue: VENUE.id }),
-        response: VENUE,
+        response: samples["venues.get"],
     },
     {
         source: ["venue", 4441],
@@ -524,20 +497,23 @@ export const ROUTES: Route[] = [
         invoke: (client) =>
             client.venues.create({
                 organization: eventRecord.organization_id,
-                input: { name: VENUE.name },
+                input: TEST_VENUE,
             }),
         envelope: "venue",
-        body: { venue: { name: VENUE.name } },
-        response: VENUE,
+        body: { venue: TEST_VENUE },
+        response: samples["venues.create"],
     },
     {
         source: ["venue", 4422],
-        target: `POST /venues/${VENUE.id}/`,
+        target: `POST /venues/${CREATED_VENUE.id}/`,
         invoke: (client) =>
-            client.venues.update({ venue: VENUE.id, input: { capacity: 30 } }),
+            client.venues.update({
+                venue: CREATED_VENUE.id,
+                input: { ...TEST_VENUE, capacity: 30 },
+            }),
         envelope: "venue",
-        body: { venue: { capacity: 30 } },
-        response: { ...VENUE, capacity: 30 },
+        body: { venue: { ...TEST_VENUE, capacity: 30 } },
+        response: samples["venues.update"],
     },
     {
         source: ["categories", 1058],
@@ -549,7 +525,7 @@ export const ROUTES: Route[] = [
         source: ["categories", 1029],
         target: "GET /categories/102/",
         invoke: (client) => client.categories.get({ category: "102" }),
-        response: CATEGORY,
+        response: samples["categories.get"],
     },
     {
         source: ["categories", 1072],
@@ -561,7 +537,7 @@ export const ROUTES: Route[] = [
         source: ["categories", 1043],
         target: "GET /subcategories/2004/",
         invoke: (client) => client.subcategories.get({ subcategory: "2004" }),
-        response: SUBCATEGORY,
+        response: samples["subcategories.get"],
     },
     {
         source: ["formats", 2240],
@@ -573,51 +549,45 @@ export const ROUTES: Route[] = [
         source: ["formats", 2227],
         target: "GET /formats/100/",
         invoke: (client) => client.formats.get({ format: "100" }),
-        response: FORMAT,
+        response: samples["formats.get"],
     },
     {
         source: ["media", 2562],
-        target: "GET /media/1/?width=10",
-        invoke: (client) => client.media.get({ media: "1", width: 10 }),
-        response: PHOTO,
+        target: `GET /media/${PHOTO.id}/?width=640`,
+        invoke: (client) => client.media.get({ media: PHOTO.id, width: 640 }),
+        response: samples["media.get"],
     },
     {
         source: ["media", 2602],
         target: "GET /media/upload/?type=image-event-logo",
         invoke: (client) =>
             client.media.prepareUpload({ type: "image-event-logo" }),
-        response: {
-            upload_method: "POST",
-            upload_url: "https://www.eventbrite.com/upload/",
-            file_parameter_name: "file",
-            upload_data: { key: "sample" },
-            upload_token: "grant",
-        },
+        response: samples["media.prepareUpload"],
     },
     {
         source: ["media", 2579],
         target: "POST /media/upload/",
         invoke: (client) =>
-            client.media.completeUpload({ upload_token: "grant" }),
-        body: { upload_token: "grant" },
+            client.media.completeUpload({ upload_token: UPLOAD_TOKEN }),
+        body: { upload_token: UPLOAD_TOKEN },
         response: PHOTO,
     },
     {
         source: ["discount", 1153],
-        target: "GET /discounts/3/",
-        invoke: (client) => client.discounts.get({ discount: "3" }),
-        response: { ...DISCOUNT, id: "3" },
+        target: `GET /discounts/${PROMOTION.id}/`,
+        invoke: (client) => client.discounts.get({ discount: PROMOTION.id }),
+        response: samples["discounts.get"],
     },
     {
         source: ["discount", 1209],
-        target: `GET /organizations/${eventRecord.organization_id}/discounts/?scope=event&event_id=${eventRecord.id}`,
+        target: `GET /organizations/${eventRecord.organization_id}/discounts/?scope=event&event_id=${EVENT.id}`,
         invoke: (client) =>
             client.discounts.list({
                 organization: eventRecord.organization_id,
                 scope: "event",
-                event_id: eventRecord.id,
+                event_id: EVENT.id,
             }),
-        ...page("discounts", { ...DISCOUNT, id: "3" }),
+        ...page("discounts", PROMOTION),
     },
     {
         source: ["discount", 1167],
@@ -629,22 +599,25 @@ export const ROUTES: Route[] = [
             }),
         envelope: "discount",
         body: { discount: DISCOUNT },
-        response: { ...DISCOUNT, id: "3" },
+        response: samples["discounts.create"],
     },
     {
         source: ["discount", 1187],
-        target: "POST /discounts/3/",
+        target: `POST /discounts/${PROMOTION.id}/`,
         invoke: (client) =>
-            client.discounts.update({ discount: "3", input: { code: "A" } }),
+            client.discounts.update({
+                discount: PROMOTION.id,
+                input: { percent_off: "15.00" },
+            }),
         envelope: "discount",
-        body: { discount: { code: "A" } },
-        response: { ...DISCOUNT, id: "3", code: "A" },
+        body: { discount: { percent_off: "15.00" } },
+        response: samples["discounts.update"],
     },
     {
         source: ["discount", 1258],
-        target: "DELETE /discounts/3/",
-        invoke: (client) => client.discounts.delete({ discount: "3" }),
-        response: { ...DISCOUNT, id: "3" },
+        target: `DELETE /discounts/${PROMOTION.id}/`,
+        invoke: (client) => client.discounts.delete({ discount: PROMOTION.id }),
+        response: samples["discounts.delete"],
     },
     {
         source: ["balance", 966],
@@ -688,14 +661,7 @@ export const ROUTES: Route[] = [
         target: "POST /pricing/calculate_price_for_item/",
         invoke: (client) => client.pricing.calculate({ input: PRICE }),
         body: PRICE,
-        response: {
-            item_pricing: {
-                organizer_share: MONEY,
-                total_price: MONEY,
-                total_taxes: ZERO,
-                total_fees: ZERO,
-            },
-        },
+        response: samples["pricing.calculate"],
     },
     {
         source: ["reports", 3382],
@@ -736,55 +702,56 @@ export const ROUTES: Route[] = [
         target: `GET /events/${eventRecord.id}/display_settings/`,
         invoke: (client) =>
             client.displaySettings.get({ event: eventRecord.id }),
-        response: { show_map: true },
+        response: samples["displaySettings.get"],
     },
     {
         source: ["display-settings", 1302],
-        target: `POST /events/${eventRecord.id}/display_settings/`,
+        target: `POST /events/${EVENT.id}/display_settings/`,
         invoke: (client) =>
             client.displaySettings.update({
-                event: eventRecord.id,
+                event: EVENT.id,
                 input: { show_map: false },
             }),
         envelope: "display_settings",
         body: { display_settings: { show_map: false } },
-        response: { ...displaySettings, show_map: false },
+        response: samples["displaySettings.update"],
     },
     {
         source: ["structured-content", 3612],
         target: `GET /events/${eventRecord.id}/structured_content/`,
         invoke: (client) =>
             client.structuredContent.published({ event: eventRecord.id }),
-        response: PAGE,
+        response: samples["structuredContent.published"],
     },
     {
         source: ["structured-content", 3639],
         target: `GET /events/${eventRecord.id}/structured_content/edit/`,
         invoke: (client) =>
             client.structuredContent.working({ event: eventRecord.id }),
-        response: PAGE,
+        response: samples["structuredContent.working"],
     },
     {
         source: ["structured-content", 3667],
-        target: `POST /events/${eventRecord.id}/structured_content/3/`,
+        target: `POST /events/${EVENT.id}/structured_content/1/`,
         invoke: (client) =>
             client.structuredContent.set({
-                event: eventRecord.id,
-                version: 3,
+                event: EVENT.id,
+                version: 1,
                 input: CONTENT,
             }),
         body: CONTENT,
-        response: PAGE,
+        response: samples["structuredContent.set"],
     },
     {
         source: ["texts-overrides", 3752],
-        target: `GET /organizations/${eventRecord.organization_id}/text_overrides/?text_codes=event_cancelled`,
+        target: `GET /organizations/${eventRecord.organization_id}/text_overrides/?text_codes=event_cancelled&locale=en_AU&event_id=${EVENT.id}`,
         invoke: (client) =>
             client.textOverrides.get({
                 organization: eventRecord.organization_id,
                 text_codes: ["event_cancelled"],
+                ...TEXT_SCOPE,
             }),
-        response: OVERRIDE,
+        response: samples["textOverrides.get"],
     },
     {
         source: ["texts-overrides", 3786],
@@ -792,39 +759,39 @@ export const ROUTES: Route[] = [
         invoke: (client) =>
             client.textOverrides.create({
                 organization: eventRecord.organization_id,
-                input: { strings: [TEXT] },
+                input: { ...TEXT_SCOPE, strings: [TEXT] },
             }),
-        body: { strings: [TEXT] },
-        response: OVERRIDE,
+        body: { ...TEXT_SCOPE, strings: [TEXT] },
+        response: samples["textOverrides.create"],
     },
     {
         source: ["questions", 3283],
-        target: `GET /events/${eventRecord.id}/questions/`,
-        invoke: (client) => client.questions.list({ event: eventRecord.id }),
+        target: `GET /events/${EVENT.id}/questions/`,
+        invoke: (client) => client.questions.list({ event: EVENT.id }),
         ...page("questions", CUSTOM),
     },
     {
         source: ["questions", 3328],
-        target: `GET /events/${eventRecord.id}/questions/3/`,
+        target: `GET /events/${EVENT.id}/questions/${CUSTOM.id}/`,
         invoke: (client) =>
-            client.questions.get({ event: eventRecord.id, question: "3" }),
-        response: CUSTOM,
+            client.questions.get({ event: EVENT.id, question: CUSTOM.id }),
+        response: samples["questions.get"],
     },
     {
         source: ["questions", 3303],
-        target: `POST /events/${eventRecord.id}/questions/`,
+        target: `POST /events/${EVENT.id}/questions/`,
         invoke: (client) =>
-            client.questions.create({ event: eventRecord.id, input: QUESTION }),
+            client.questions.create({ event: EVENT.id, input: QUESTION }),
         envelope: "question",
         body: { question: QUESTION },
-        response: CUSTOM,
+        response: samples["questions.create"],
     },
     {
         source: ["questions", 3346],
-        target: `DELETE /events/${eventRecord.id}/questions/3/`,
+        target: `DELETE /events/${EVENT.id}/questions/${CUSTOM.id}/`,
         invoke: (client) =>
-            client.questions.delete({ event: eventRecord.id, question: "3" }),
-        response: DELETED,
+            client.questions.delete({ event: EVENT.id, question: CUSTOM.id }),
+        response: samples["questions.delete"],
     },
     {
         source: ["questions", 3181],
@@ -844,67 +811,60 @@ export const ROUTES: Route[] = [
                 event: eventRecord.id,
                 question: "first_name",
             }),
-        response: {
-            id: "first_name",
-            type: null,
-            question: null,
-            required: true,
-        },
+        response: samples["defaultQuestions.get"],
     },
     {
         source: ["questions", 3216],
-        target: `POST /events/${eventRecord.id}/canned_questions/`,
+        target: `POST /events/${EVENT.id}/canned_questions/`,
         invoke: (client) =>
             client.defaultQuestions.create({
-                event: eventRecord.id,
-                input: { canned_type: "email" },
+                event: EVENT.id,
+                input: { canned_type: "company", required: false },
             }),
         envelope: "question",
-        body: { question: { canned_type: "email" } },
-        response: DEFAULT,
+        body: { question: { canned_type: "company", required: false } },
+        response: samples["defaultQuestions.create"],
     },
     {
         source: ["questions", 3239],
-        target: `POST /events/${eventRecord.id}/canned_questions/email/`,
+        target: `POST /events/${EVENT.id}/canned_questions/company/`,
         invoke: (client) =>
             client.defaultQuestions.update({
-                event: eventRecord.id,
-                question: "email",
+                event: EVENT.id,
+                question: "company",
                 input: { required: true },
             }),
         envelope: "question",
         body: { question: { required: true } },
-        response: { question: DEFAULT },
-        note: CANNED_PATH,
+        response: samples["defaultQuestions.update"],
     },
     {
         source: ["questions", 3264],
-        target: `DELETE /events/${eventRecord.id}/canned_questions/email/`,
+        target: `DELETE /events/${EVENT.id}/canned_questions/company/`,
         invoke: (client) =>
             client.defaultQuestions.delete({
-                event: eventRecord.id,
-                question: "email",
+                event: EVENT.id,
+                question: "company",
             }),
-        response: DELETED,
-        note: CANNED_PATH,
+        response: samples["defaultQuestions.delete"],
     },
     {
         source: ["event-capacity", 1326],
         target: `GET /events/${eventRecord.id}/capacity_tier/`,
         invoke: (client) => client.capacity.get({ event: eventRecord.id }),
-        response: CAPACITY,
+        response: samples["capacity.get"],
     },
     {
         source: ["event-capacity", 1350],
-        target: `POST /events/${eventRecord.id}/capacity_tier/`,
+        target: `POST /events/${EVENT.id}/capacity_tier/`,
         invoke: (client) =>
             client.capacity.update({
-                event: eventRecord.id,
-                input: { capacity_total: null },
+                event: EVENT.id,
+                input: { capacity_total: 50 },
             }),
         envelope: "capacity_tier",
-        body: { capacity_tier: { capacity_total: null } },
-        response: CAPACITY,
+        body: { capacity_tier: { capacity_total: 50 } },
+        response: samples["capacity.update"],
     },
     {
         source: ["seat-map", 3530],
@@ -915,18 +875,18 @@ export const ROUTES: Route[] = [
                 venue_id: VENUE.id,
             }),
         collection: "seatmaps",
-        response: { seatmaps: [SEAT_MAP] },
+        response: samples["seatMaps.list"],
     },
     {
         source: ["seat-map", 3548],
-        target: `POST /events/${eventRecord.id}/seatmaps/`,
+        target: `POST /events/${EVENT.id}/seatmaps/`,
         invoke: (client) =>
             client.seatMaps.create({
-                event: eventRecord.id,
-                input: { source_seatmap_id: "E7-m1" },
+                event: EVENT.id,
+                input: { source_seatmap_id: SEAT_MAP.id },
             }),
-        body: { source_seatmap_id: "E7-m1" },
-        response: SEAT_MAP,
+        body: { source_seatmap_id: SEAT_MAP.id },
+        response: samples["seatMaps.create"],
     },
     {
         source: ["inventory-tiers", 2496],
@@ -943,96 +903,109 @@ export const ROUTES: Route[] = [
                 event: eventRecord.id,
                 inventoryTier: TIER.id,
             }),
-        response: { inventory_tier: TIER },
+        response: samples["inventoryTiers.get"],
     },
     {
         source: ["inventory-tiers", 2309],
-        target: `POST /events/${eventRecord.id}/inventory_tiers/`,
+        target: `POST /events/${EVENT.id}/inventory_tiers/`,
         invoke: (client) =>
             client.inventoryTiers.create({
-                event: eventRecord.id,
-                input: { name: TIER.name },
+                event: EVENT.id,
+                input: {
+                    name: NEW_TIER.name,
+                    quantity_total: 20,
+                    count_against_event_capacity: false,
+                },
             }),
         envelope: "inventory_tier",
-        body: { inventory_tier: { name: TIER.name } },
-        response: {
-            inventory_tier: { ...TIER, quantity_sold: 0, ticket_class_ids: [] },
+        body: {
+            inventory_tier: {
+                name: NEW_TIER.name,
+                quantity_total: 20,
+                count_against_event_capacity: false,
+            },
         },
+        response: samples["inventoryTiers.create"],
     },
     {
         source: ["inventory-tiers", 2339],
-        target: `POST /events/${eventRecord.id}/inventory_tiers/`,
+        target: `POST /events/${EVENT.id}/inventory_tiers/`,
         invoke: (client) =>
             client.inventoryTiers.createMany({
-                event: eventRecord.id,
-                input: [{ name: "Rear section" }],
+                event: EVENT.id,
+                input: [
+                    {
+                        name: SECOND_TIER.name,
+                        quantity_total: 30,
+                        count_against_event_capacity: false,
+                    },
+                ],
             }),
         envelope: "inventory_tiers",
-        body: { inventory_tiers: [{ name: "Rear section" }] },
-        response: {
+        body: {
             inventory_tiers: [
                 {
-                    ...TIER,
-                    name: "Rear section",
-                    quantity_sold: 0,
-                    ticket_class_ids: [],
+                    name: SECOND_TIER.name,
+                    quantity_total: 30,
+                    count_against_event_capacity: false,
                 },
             ],
         },
+        response: samples["inventoryTiers.createMany"],
     },
     {
         source: ["inventory-tiers", 2374],
-        target: `POST /events/${eventRecord.id}/inventory_tiers/${TIER.id}/`,
+        target: `POST /events/${EVENT.id}/inventory_tiers/${NEW_TIER.id}/`,
         invoke: (client) =>
             client.inventoryTiers.update({
-                event: eventRecord.id,
-                inventoryTier: TIER.id,
+                event: EVENT.id,
+                inventoryTier: NEW_TIER.id,
                 input: { sort_order: 1 },
             }),
         envelope: "inventory_tier",
         body: { inventory_tier: { sort_order: 1 } },
-        response: { inventory_tier: { ...TIER, sort_order: 1 } },
+        response: samples["inventoryTiers.update"],
     },
     {
         source: ["inventory-tiers", 2405],
-        target: `POST /events/${eventRecord.id}/inventory_tiers/`,
+        target: `POST /events/${EVENT.id}/inventory_tiers/`,
         invoke: (client) =>
             client.inventoryTiers.updateMany({
-                event: eventRecord.id,
-                input: [{ id: TIER.id, sort_order: 2 }],
+                event: EVENT.id,
+                input: [{ id: SECOND_TIER.id, sort_order: 2 }],
             }),
         envelope: "inventory_tiers",
-        body: { inventory_tiers: [{ id: TIER.id, sort_order: 2 }] },
-        response: { inventory_tiers: [{ ...TIER, sort_order: 2 }] },
+        body: { inventory_tiers: [{ id: SECOND_TIER.id, sort_order: 2 }] },
+        response: samples["inventoryTiers.updateMany"],
     },
     {
         source: ["inventory-tiers", 2522],
-        target: `DELETE /events/${eventRecord.id}/inventory_tiers/${TIER.id}/`,
+        target: `DELETE /events/${EVENT.id}/inventory_tiers/${NEW_TIER.id}/`,
         invoke: (client) =>
             client.inventoryTiers.delete({
-                event: eventRecord.id,
-                inventoryTier: TIER.id,
+                event: EVENT.id,
+                inventoryTier: NEW_TIER.id,
             }),
-        response: DELETED,
+        response: samples["inventoryTiers.delete"],
     },
     {
         source: ["ticket-buyer-settings", 3836],
         target: `GET /events/${eventRecord.id}/ticket_buyer_settings/`,
         invoke: (client) =>
             client.ticketBuyerSettings.get({ event: eventRecord.id }),
-        response: SETTINGS,
+        response: samples["ticketBuyerSettings.get"],
     },
     {
         source: ["ticket-buyer-settings", 3895],
-        target: `POST /events/${eventRecord.id}/ticket_buyer_settings/`,
+        target: `POST /events/${EVENT.id}/ticket_buyer_settings/`,
         invoke: (client) =>
             client.ticketBuyerSettings.update({
-                event: eventRecord.id,
-                input: { survey_name: "Entry" },
+                event: EVENT.id,
+                input: { survey_name: "Workshop survey" },
             }),
         envelope: "ticket_buyer_settings",
-        body: { ticket_buyer_settings: { survey_name: "Entry" } },
-        response: { ...SETTINGS, survey_name: "Entry" },
+        body: { ticket_buyer_settings: { survey_name: "Workshop survey" } },
+        response: samples["ticketBuyerSettings.update"],
     },
     {
         source: ["ticket-class", 4143],
@@ -1049,7 +1022,7 @@ export const ROUTES: Route[] = [
                 event: eventRecord.id,
                 ticketClass: TICKET.id,
             }),
-        response: TICKET,
+        response: samples["ticketClasses.get"],
     },
     {
         source: ["ticket-class", 4170],
@@ -1060,34 +1033,44 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["ticket-class", 4051],
-        target: `POST /events/${eventRecord.id}/ticket_classes/`,
+        target: `POST /events/${EVENT.id}/ticket_classes/`,
         invoke: (client) =>
             client.ticketClasses.create({
-                event: eventRecord.id,
-                input: { name: TICKET.name, free: true },
+                event: EVENT.id,
+                input: {
+                    name: NEW_TICKET.name,
+                    free: true,
+                    quantity_total: 50,
+                },
             }),
         envelope: "ticket_class",
-        body: { ticket_class: { name: TICKET.name, free: true } },
-        response: { ...TICKET, quantity_sold: 0 },
+        body: {
+            ticket_class: {
+                name: NEW_TICKET.name,
+                free: true,
+                quantity_total: 50,
+            },
+        },
+        response: samples["ticketClasses.create"],
     },
     {
         source: ["ticket-class", 4098],
-        target: `POST /events/${eventRecord.id}/ticket_classes/${TICKET.id}/`,
+        target: `POST /events/${EVENT.id}/ticket_classes/${NEW_TICKET.id}/`,
         invoke: (client) =>
             client.ticketClasses.update({
-                event: eventRecord.id,
-                ticketClass: TICKET.id,
+                event: EVENT.id,
+                ticketClass: NEW_TICKET.id,
                 input: { hidden: true },
             }),
         envelope: "ticket_class",
         body: { ticket_class: { hidden: true } },
-        response: { ...TICKET, hidden: true, hidden_currently: true },
+        response: samples["ticketClasses.update"],
     },
     {
         source: ["ticket-group", 4224],
-        target: "GET /ticket_groups/1/",
-        invoke: (client) => client.ticketGroups.get({ ticketGroup: "1" }),
-        response: GROUP,
+        target: `GET /ticket_groups/${GROUP.id}/`,
+        invoke: (client) => client.ticketGroups.get({ ticketGroup: GROUP.id }),
+        response: samples["ticketGroups.get"],
     },
     {
         source: ["ticket-group", 4298],
@@ -1104,42 +1087,43 @@ export const ROUTES: Route[] = [
         invoke: (client) =>
             client.ticketGroups.create({
                 organization: eventRecord.organization_id,
-                input: { name: "VIP" },
+                input: { name: GROUP.name },
             }),
         envelope: "ticket_group",
-        body: { ticket_group: { name: "VIP" } },
-        response: GROUP,
+        body: { ticket_group: { name: GROUP.name } },
+        response: samples["ticketGroups.create"],
     },
     {
         source: ["ticket-group", 4261],
-        target: "POST /ticket_groups/3/",
+        target: `POST /ticket_groups/${GROUP.id}/`,
         invoke: (client) =>
             client.ticketGroups.update({
-                ticketGroup: "3",
+                ticketGroup: GROUP.id,
                 input: { status: "live" },
             }),
         envelope: "ticket_group",
         body: { ticket_group: { status: "live" } },
-        response: { ...GROUP, id: "3" },
+        response: samples["ticketGroups.update"],
     },
     {
         source: ["ticket-group", 4278],
-        target: `POST /organizations/${eventRecord.organization_id}/events/${eventRecord.id}/ticket_classes/${TICKET.id}/ticket_groups/`,
+        target: `POST /organizations/${eventRecord.organization_id}/events/${EVENT.id}/ticket_classes/${NEW_TICKET.id}/ticket_groups/`,
         invoke: (client) =>
             client.ticketGroups.setForTicketClass({
                 organization: eventRecord.organization_id,
-                event: eventRecord.id,
-                ticketClass: TICKET.id,
-                input: { ticket_group_ids: ["4"] },
+                event: EVENT.id,
+                ticketClass: NEW_TICKET.id,
+                input: { ticket_group_ids: [GROUP.id] },
             }),
-        body: { ticket_group_ids: ["4"] },
-        response: null,
+        body: { ticket_group_ids: [GROUP.id] },
+        response: samples["ticketGroups.setForTicketClass"],
     },
     {
         source: ["ticket-group", 4316],
-        target: "DELETE /ticket_groups/3/",
-        invoke: (client) => client.ticketGroups.delete({ ticketGroup: "3" }),
-        response: DELETED,
+        target: `DELETE /ticket_groups/${GROUP.id}/`,
+        invoke: (client) =>
+            client.ticketGroups.delete({ ticketGroup: GROUP.id }),
+        response: samples["ticketGroups.delete"],
     },
     {
         source: ["webhooks", 4505],

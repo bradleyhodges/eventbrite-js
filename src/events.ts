@@ -113,7 +113,20 @@ export interface Organizer extends Resource {
 export interface Event extends Resource {
     name: Text;
     summary?: string | null;
-    description?: Text | null;
+    description?: NullableText | null;
+    impacted_features?: unknown[];
+    // The event embedded in a seat map includes additional listing and delivery settings
+    is_ticket_delivery_delayed?: boolean;
+    is_ticket_delivery_pending?: boolean;
+    current_status?: number;
+    is_protected_event?: boolean;
+    language?: string;
+    user_id?: string;
+    tld?: string;
+    style_id?: string;
+    slugified_name?: string;
+    should_not_index_in_search_engines?: boolean;
+    survey_type?: string;
     start: LocalTime;
     end: LocalTime;
     url: string;

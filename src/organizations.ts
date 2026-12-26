@@ -22,9 +22,14 @@ export interface Role extends Resource {
     grantable?: boolean;
     deletable?: boolean;
     permission_type?: "user" | "event";
+    is_event_scoped?: boolean;
+    is_temp_staff_role?: boolean;
 }
 
 export interface Member {
+    _type?: string;
+    role_summary?: string;
+    immutable?: boolean;
     user_id?: string;
     user?: User;
     roles?: Role[];

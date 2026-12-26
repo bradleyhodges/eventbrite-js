@@ -264,20 +264,22 @@ export interface SeatMap {
     event_id: string;
     venue_id: string;
     capacity: number;
-    event?: Event;
+    event?: Event | null;
     venue?: Venue | null;
     basic_inventory_info?: BasicInventoryInfo;
     thumbnail_url?: string | null;
 }
 
+/** Eventbrite needs a venue identifier or a venue name to resolve reusable layouts. */
 export type ListSeatMapsOptions = ReadOptions<"seatmap"> & {
     organization: string;
-    venue_id?: string;
-    venue_name_filter?: string;
     page?: never;
     continuation?: never;
     limit?: never;
-};
+} & (
+        | { venue_id: string; venue_name_filter?: string }
+        | { venue_id?: string; venue_name_filter: string }
+    );
 
 export class SeatMapsApi extends CollectionService<
     SeatMap,

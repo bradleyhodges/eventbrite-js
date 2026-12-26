@@ -20,6 +20,7 @@ export interface QuestionInput {
 
 export type DefaultQuestionInput = Partial<QuestionInput> & {
     canned_type: string;
+    required: boolean;
 };
 
 export interface Question extends Resource {
@@ -27,6 +28,7 @@ export interface Question extends Resource {
     required: boolean;
     type: string;
     respondent?: string;
+    status?: string;
     collect_before_payment?: boolean | null;
     enable_sms_marketing_consent?: boolean | null;
     waiver?: string;
@@ -50,7 +52,7 @@ export interface Question extends Resource {
     default_value?: string | null;
 }
 
-/** A built-in field can omit its label and type on a direct lookup. */
+/** A built-in field can have a null label and type on reads and writes. */
 export interface DefaultQuestion extends Omit<Question, "question" | "type"> {
     question: Text | null;
     type: string | null;
@@ -153,12 +155,12 @@ export class DefaultQuestionsApi extends CollectionService<
         );
     }
 
-    /** Enable a built-in field by `canned_type`. The creation response is the question itself. */
+    /** Enable a built-in field by `canned_type`. Include the required flag. */
     create(
         options: Controls & { event: string; input: DefaultQuestionInput },
-    ): Promise<EventbriteResult<Question>> {
+    ): Promise<EventbriteResult<DefaultQuestion>> {
         return toResult(() =>
-            this.api.post<Question>(
+            this.api.post<DefaultQuestion>(
                 path`/events/${options.event}/canned_questions/`,
                 { question: options.input },
                 options,
@@ -166,12 +168,12 @@ export class DefaultQuestionsApi extends CollectionService<
         );
     }
 
-    /** Change registration rules and return the updated field under `question`. */
+    /** Change registration rules and return the updated field. */
     update(
         options: QuestionOptions & { input: Partial<DefaultQuestionInput> },
-    ): Promise<EventbriteResult<{ question: Question }>> {
+    ): Promise<EventbriteResult<DefaultQuestion>> {
         return toResult(() =>
-            this.api.post<{ question: Question }>(
+            this.api.post<DefaultQuestion>(
                 path`/events/${options.event}/canned_questions/${options.question}/`,
                 { question: options.input },
                 options,

@@ -83,6 +83,10 @@ After checking `error`, read the record directly from `data` for `categories.get
 
 Free tickets can have null fees and taxes. Check for a variant ID before using it, and handle `survey_respondent` as either a single string or an array.
 
+For `pricing.calculate()`, read `data.total_price` directly. A successful `discounts.delete()` returns `data.discount_id` and `data.deleted`. Supply `locale` for `textOverrides.get()` and read `data.strings`. For `defaultQuestions.create()`, include `required`. The create and update methods return the built-in field directly.
+
+Include `venue_id` or `venue_name_filter` in `seatMaps.list()`. A copied seat map can return null `event` and `venue` fields alongside their IDs. When updating a venue's capacity, send its address too.
+
 ## Check every loop
 
 | Existing behaviour | Replacement |
