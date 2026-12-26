@@ -1,6 +1,6 @@
 {
     "name": "@bradleyhodges/eventbrite-js",
-    "version": "1.1.0",
+    "version": "1.1.6",
     "private": false,
     "description": "eventbrite-js is a comprehensive TypeScript SDK for working with the Eventbrite API v3 in Node.js projects",
     "type": "module",
@@ -26,7 +26,7 @@
         "LICENSE"
     ],
     "scripts": {
-        "build": "tsup",
+        "build": "node scripts/prebuild.mjs && pnpm openapi && tsup",
         "openapi": "tsx scripts/docs/build.ts --spec-only",
         "docs:build": "pnpm --dir docs build",
         "docs:check": "pnpm tsc:native -p tsconfig.docs.json && pnpm --dir docs types:check",
