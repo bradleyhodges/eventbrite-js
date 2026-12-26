@@ -1,22 +1,22 @@
 # eventbrite-js code style
 
-Apply these conventions to all new and modified TypeScript, TSX and JSX.
-Type annotations apply to TypeScript and TSX only. See `AGENTS.md` for
-component organisation, design requirements and repository checks.
+Apply these conventions to TypeScript and JavaScript across the SDK, tests,
+scripts and docs site, including TSX, JSX, MJS and CJS. Type annotations
+apply only to TypeScript. The React and Next.js guidance applies to the docs
+site. See [AGENTS.md](../../AGENTS.md) for repository checks.
 
-Write declarative code that a developer can follow from the entrypoint through
-each meaningful operation. Use JSDoc to explain the contract and inline comments
-to explain the implementation.
-
-When producing new code, follow the standard documented here by default, rather 
-than adopting a different style from general training examples.
-
-**The desired result is professionally documented TypeScript that reads as a clear, sequential explanation of its own implementation, without excessive abstraction, redundant commentary, or unnecessary complexity.**
+Write code that a developer can follow from the entry point through each
+meaningful operation. Use JSDoc to explain the contract and inline comments
+to explain implementation decisions.
 
 ## General requirements
 
 - Prefer explicit types, descriptive names and predictable control flow.
 - Preserve public contracts unless explicitly instructed to change them.
+- Keep SDK methods in camelCase and preserve Eventbrite's native field names
+  in request and response types. Check public exports in
+  [src/index.ts](../../src/index.ts) and consumer expectations in
+  [tests/consumer.types.ts](../../tests/consumer.types.ts).
 - Limit refactoring and formatting to the work requested.
 - Follow repository configuration and established framework requirements.
   Depart from these conventions only where a technical constraint requires it.
@@ -27,59 +27,59 @@ than adopting a different style from general training examples.
 
 Arrange each module in the following order, subject to runtime dependencies.
 
-1. Place any module directive, such as `"use client"` or `"use server"`, on
-   the first line. Leave one blank line after the directive block.
-2. If required, place `import "server-only";` before ordinary imports and
-   leave one blank line after it.
-3. Keep ordinary imports in one uninterrupted block. Follow the configured
-   sorter. Where it permits, order side effects, external packages, internal
-   packages and application modules, then relative imports. Use `import type`
-   for type-only dependencies and let the sorter determine their position.
-4. Group related module-wide configuration constants after imports and
+1. Preserve a script's shebang on the first line. In docs site modules, put
+   directives such as `"use client"` before imports and leave a blank line
+   after the directive block.
+2. Keep imports together and follow Biome's import ordering. Use `import type`
+   for type-only imports and inline `type` for types in mixed imports.
+3. Group related module-wide configuration constants after imports and
    standalone exports. Use `UPPER_SNAKE_CASE` where consistent with local
    conventions. Related constants may share a group without blank lines.
-5. Declare principal exports near the top, including route handlers, pages
-   and components. Place their props, response types and other supporting
-   types close to their first use.
-6. Arrange child components, helpers and their types in the order the reader
-   encounters them in the implementation.
+4. Keep service classes and exported functions near their request and
+   response types. In site modules, place the principal page, component or
+   route handler near the top with its supporting types.
+5. Arrange helpers, child components and their types in the order the reader
+   encounters them.
 
 Separate import and export blocks from adjacent code with one blank line.
 Avoid unused imports, unnecessary re-exports and circular dependencies.
 
 ## Functions and types
 
-- Prefer arrow functions for components, handlers, callbacks, utilities and
-  application logic. Assign named function expressions to `const`.
+- Prefer `const` arrow functions for standalone functions, callbacks, handlers
+  and components. Keep class methods for SDK services that share behaviour
+  through [ResourceApi and CollectionService](../../src/baseApi.ts).
 - Use function declarations where required by a framework, hoisting,
   generator semantics or another technical constraint.
-- Explicitly type parameters. Declare return types for all exported functions
-  and complex internal functions, including asynchronous functions.
+- Explicitly type parameters. Declare return types for exported functions,
+  public methods and complex internal functions, including async functions.
 - Use expression bodies for simple, readable expressions. Use block bodies
   for multiple logical operations.
 - Prefer guard clauses and early returns. Omit braces for single-statement
   conditions where permitted and unambiguous.
 - Use `const` by default and `let` only for reassignment.
 - Use `camelCase` for functions and variables, and `PascalCase` for types,
-  interfaces, classes and React components. Reserve `UPPER_SNAKE_CASE` for
-  application and/or module-wide constants where consistent with existing
-  conventions.
+  interfaces, classes and React components.
 - Maintain strict TypeScript compatibility. Use meaningful types, prefer
   `unknown` for unverified values and avoid `any`, unnecessary type assertions
   and non-null assertions.
 
 ## Error handling and reliability
 
-Implement robust error handling appropriate to the operation.
+Preserve the SDK's two failure paths. Service calls such as `users.me()`
+and `attendees.list()` return [typed results](../../src/result.ts). Check
+`result.error` because a successful write can return null data. Raw requests,
+OAuth exchanges and async iterators can throw. Keep that distinction in tests
+and documentation.
 
 - Validate inputs and environmental configuration at appropriate boundaries.
 - Handle expected failures explicitly.
 - Preserve meaningful error information.
 - Avoid silently swallowing exceptions.
 - Do not expose secrets or sensitive implementation details in errors or logs.
-- Apply retries only to transient, safely repeatable operations.
-- Use bounded retries, appropriate timeouts, and backoff where relevant.
-- Avoid retrying non-idempotent operations without appropriate safeguards.
+- Use the [transport](../../src/transport.ts) retry policy for transient
+  failures on repeatable reads. Preserve timeouts and cancellation. Keep
+  writes, upload grants, file transfers and OAuth exchanges single-attempt.
 - Release resources and clean up temporary state where necessary.
 - Do not introduce redundant defensive checks when types or validated invariants
   already guarantee correctness.
@@ -88,12 +88,17 @@ Implement robust error handling appropriate to the operation.
 
 ### JSDoc
 
-Place a JSDoc block immediately above every substantive named function.
-Explain its purpose, contract and relevant guarantees in concise, professional
+Place a JSDoc block immediately above every substantive named function or
+method. Explain its purpose, contract and relevant guarantees in concise
 English. Include constraints or security considerations where they affect use.
 
+Write public JSDoc for SDK consumers. The
+[contract reader](../../scripts/docs/contracts.ts) uses method summaries
+and the [schema generator](../../scripts/docs/schemas.ts) reads type and
+field descriptions.
+
 - Omit JSDoc for trivial, self-explanatory declarations when it adds no value.
-- Straightforward top-level Next.js pages, layouts, routes and components
+- Straightforward top-level docs pages, layouts, routes and components
   generally qualify for this exception. Document any non-obvious behaviour.
 - Document named helper functions nested inside these exports. Assess nested
   components on their own merits.
@@ -108,7 +113,7 @@ groups and keep related tags together.
 | Summary | State the responsibility. Separate additional paragraphs with blank lines. |
 | Parameters | Give each parameter one `@param name - description` entry, in declaration order. Keep consecutive entries together. |
 | Result | Describe the result with `@returns`. |
-| Failures | Describe the expected failure conditions with `@throws`. |
+| Failures | Use `@throws` for exceptions. Describe returned failures in `@returns`. |
 | Examples | Include `@example` for complex or non-obvious public APIs. |
 | Remarks | Use `@remarks` for additional guidance. Separate it from `@example`. |
 | Deprecation | Use `@deprecated` where applicable. Identify the replacement when available. |
@@ -126,10 +131,10 @@ Substantive implementations must read as a sequence of meaningful operations.
 - Omit step numbers, decorative separators and banners.
 - Update comments and JSDoc whenever the implementation or contract changes.
 - Use natural, professional English.
-- Prefer explaining the operation's intent, significance, or relevant constraints
-  rather than merely restating its syntax.
 
 ## Formatting
+
+Follow the repository's [Biome configuration](../../biome.json).
 
 - Indent with four spaces. Never use tabs.
 - Separate distinct logical operations with exactly one blank line. Keep
@@ -142,99 +147,19 @@ Substantive implementations must read as a sequence of meaningful operations.
   conditional expressions. Put the first child directly below its opening
   tag without an intervening blank line. Preserve meaningful inline whitespace.
 
-## Examples
+## Repository examples
 
-### Documented TypeScript
-
-This example distributes whole cents deterministically. The contract tells
-callers which instalments receive the remainder. The comments explain how
-the calculation preserves the original total.
-
-```typescript
-/**
- * Calculates one instalment in an equal payment schedule.
- *
- * Earlier instalments receive any remaining cents, one cent each.
- *
- * @param totalCents - The non-negative total in whole cents.
- * @param count - The number of instalments in the schedule.
- * @param index - The zero-based position of the requested instalment.
- *
- * @returns The amount of the requested instalment in whole cents.
- *
- * @throws {RangeError} If an argument is outside its permitted integer range.
- *
- * @example
- * getInstalmentCents(100, 3, 0); // 34
- * getInstalmentCents(100, 3, 1); // 33
- */
-export const getInstalmentCents = (
-    totalCents: number,
-    count: number,
-    index: number,
-): number => {
-    // Require exact integer amounts so that every cent can be allocated
-    if (!Number.isSafeInteger(totalCents) || totalCents < 0)
-        throw new RangeError("The total must be a non-negative safe integer.");
-
-    // Require a positive divisor before calculating each share
-    if (!Number.isSafeInteger(count) || count < 1)
-        throw new RangeError("The count must be a positive safe integer.");
-
-    // Reject positions that would allocate funds outside the schedule
-    if (!Number.isSafeInteger(index) || index < 0 || index >= count)
-        throw new RangeError("The instalment index is outside the schedule.");
-
-    // Allocate the same whole-cent amount to every instalment
-    const baseCents = Math.floor(totalCents / count);
-
-    // Distribute the remainder in order so the instalments sum to the total
-    const remainder = totalCents % count;
-    return index < remainder ? baseCents + 1 : baseCents;
-};
-```
-
-### Component order and JSX spacing
-
-The props type precedes the principal export. The child component follows
-its parent. The conditional message has the same spacing as other siblings.
-
-```tsx
-import type { ReactElement } from "react";
-import { Button } from "@repo/design-system/components/ui/button";
-
-type BackupSummaryProps = {
-    archiveCount: number;
-    errorMessage?: string;
-};
-
-export const BackupSummary = ({
-    archiveCount,
-    errorMessage,
-}: BackupSummaryProps): ReactElement => (
-    <section>
-        <BackupTitle />
-
-        <div>
-            <p>Available archives: {archiveCount}</p>
-
-            <Button variant="outline">
-                Refresh
-            </Button>
-        </div>
-
-        {errorMessage && (
-            <p role="alert">
-                {errorMessage}
-            </p>
-        )}
-    </section>
-);
-
-const BackupTitle = (): ReactElement => <h2>Backups</h2>;
-```
+- [createClient](../../src/index.ts) documents configuration, failure
+  conditions and an example before constructing the account's services.
+- [UserApi](../../src/users.ts) shows a typed service method, path parameters
+  and conversion of request errors to service results.
+- [Route tests](../../tests/routes.test.ts) use an injected Fetch function to
+  inspect the actual HTTP request and check the returned SDK result.
+- [CopyScope](../../docs/src/components/copy-text-inline.tsx) shows a client
+  component with typed props, a nested handler and accessible feedback.
 
 ## Diagnostics
 
-Suppress TypeScript, Biome or Knip diagnostics
-only with a documented technical justification.
+Fix the cause of TypeScript, Biome or Knip diagnostics. Document the technical
+reason for any necessary exception. Never suppress a diagnostic to make a
+check pass.
