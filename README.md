@@ -49,7 +49,7 @@ Installation is super straightforward. Simply install the package from npmjs:
 pnpm add @bradleyhodges/eventbrite-js
 ```
 
-Full documentation is available here: https://eventbrite-js.oss.bhodges.me
+Full documentation is available here: https://docs.eventbrite.oss.bhodges.me
 
 ### ⚡ Usage
 
