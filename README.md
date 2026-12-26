@@ -9,7 +9,7 @@ alt="eventbrite-js" height="50"/>
 
 <p align="center">
     <a href="https://docs.eventbrite.oss.bhodges.me"><img alt="Documentation site" src="https://img.shields.io/badge/eventbrite--js-docs-513384.svg" /></a> 
-    <a href="https://github.com/bradleyhodges/eventbrite-js/tree/main/api"><img alt="API version" src="https://img.shields.io/github/package-json/v/bradleyhodges/eventbrite-js?filename=api%2Fpackage.json&color=007f84" /></a> 
+    <a href="https://github.com/bradleyhodges/eventbrite-js/tree/main"><img alt="SDK version" src="https://img.shields.io/github/package-json/v/bradleyhodges/eventbrite-js?filename=package.json&color=007f84" /></a> 
     <a href="https://github.com/bradleyhodges/eventbrite-js"><img src="https://img.shields.io/badge/github-repo-blue?logo=github" alt="GitHub repo" /></a> 
     <a href="https://github.com/bradleyhodges/eventbrite-js/blob/stable/LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey.svg" alt="License: MIT" /></a>
 </p>
