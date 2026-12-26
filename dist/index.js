@@ -1,4 +1,6 @@
 // src/errors.ts
+var RFC850_DATE = /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/;
+var ASCTIME_DATE = /^([A-Z][a-z]{2}) ([A-Z][a-z]{2}) ([ \d]\d) (\d{2}:\d{2}:\d{2}) (\d{4})$/;
 var EventbriteError = class extends Error {
   name = "EventbriteError";
   status;
@@ -100,8 +102,25 @@ var resetDelay = (header) => {
 var parseRetryAfter = (header, now) => {
   if (!header) return void 0;
   if (/^\d+$/.test(header)) return Number(header) * 1e3;
-  const timestamp = Date.parse(header);
-  return Number.isFinite(timestamp) ? Math.max(0, timestamp - now) : void 0;
+  const canonical = normaliseHttpDate(header, now);
+  const deadline = new Date(canonical);
+  if (!Number.isFinite(deadline.getTime()) || deadline.toUTCString() !== canonical)
+    return void 0;
+  return Math.max(0, deadline.getTime() - now);
+};
+var normaliseHttpDate = (header, now) => {
+  if (header[3] === ",") return header;
+  const legacy = RFC850_DATE.exec(header);
+  if (legacy) {
+    const [, weekday2, day2, month2, shortYear, time2] = legacy;
+    const latest = new Date(now).getUTCFullYear() + 50;
+    const year2 = latest - (latest - Number(shortYear)) % 100;
+    return `${weekday2?.slice(0, 3)}, ${day2} ${month2} ${year2} ${time2} GMT`;
+  }
+  const local = ASCTIME_DATE.exec(header);
+  if (!local) return header;
+  const [, weekday, month, day, time, year] = local;
+  return `${weekday}, ${day?.replace(" ", "0")} ${month} ${year} ${time} GMT`;
 };
 
 // src/expansions.ts
@@ -262,7 +281,7 @@ var integer = (value, min) => {
     throw new EventbriteError("INVALID_PAGINATION");
   return value;
 };
-var parsePage = (result, key, options, size) => {
+var parsePage = (result, key, position, size) => {
   if (!isRecord(result)) throw new EventbriteError("INVALID_RESPONSE");
   const rows = result[key];
   if (!Array.isArray(rows) || !rows.every(isRecord))
@@ -271,15 +290,18 @@ var parsePage = (result, key, options, size) => {
   if (!isRecord(source)) throw new EventbriteError("INVALID_PAGINATION");
   const count = integer(source.object_count, 0);
   const pageCount = integer(source.page_count, 0);
-  const page = integer(source.page_number, 1) ?? (pageCount !== null && options.continuation === void 0 ? options.page ?? 1 : null);
+  const expectedPage = position.continuation === void 0 ? position.page ?? 1 : null;
+  const page = integer(source.page_number, 1) ?? (pageCount !== null ? expectedPage : null);
+  if (size !== "cursor" && size !== "unpaged" && page !== null && expectedPage !== null && page !== expectedPage)
+    throw new EventbriteError("INVALID_PAGINATION");
   const limit = integer(source.page_size, 1);
   const token = source.continuation ?? null;
   const more = source.has_more_items ?? void 0;
-  if (token !== null && (typeof token !== "string" || !token.trim()) || more !== void 0 && typeof more !== "boolean" || page !== null && options.page !== void 0 && page !== options.page)
+  if (token !== null && (typeof token !== "string" || !token.trim()) || more !== void 0 && typeof more !== "boolean")
     throw new EventbriteError("INVALID_PAGINATION");
   const numbered = page !== null && pageCount !== null ? page < pageCount : null;
   const hasMore = more ?? (token ? true : numbered);
-  if (hasMore && (size === "unpaged" || !token && (size === "cursor" || page === null) || token === options.continuation))
+  if (hasMore && (size === "unpaged" || !token && (size === "cursor" || page === null) || token === position.continuation))
     throw new EventbriteError("INVALID_PAGINATION");
   const meta = {
     page,
@@ -420,11 +442,13 @@ var BaseApi = class {
   /** Parse the native collection directly. Only the public method converts failures to results. */
   async list(endpoint, options) {
     const { path: path2, key, params, size, kind } = endpoint;
+    const requestControls = controlsFor(options, kind);
+    const position = pageQuery(options, size);
     const result = await this.#request("GET", path2, {
-      ...controlsFor(options, kind),
-      params: { ...params, ...pageQuery(options, size) }
+      ...requestControls,
+      params: { ...params, ...position }
     });
-    return parsePage(result, key, options, size);
+    return parsePage(result, key, position, size);
   }
 };
 var ResourceApi = class {
@@ -474,7 +498,15 @@ var CollectionService = class extends ResourceApi {
   }
   /** Resolve the endpoint once, on first consumption, and retain its filters between pages. */
   readPages(options) {
-    const input = { ...options };
+    let input;
+    try {
+      input = snapshotOptions(options);
+    } catch (error) {
+      return paginate(
+        () => Promise.reject(toEventbriteError(error)),
+        options
+      );
+    }
     const { headers, signal, timeoutMs, expand } = input;
     const defaults = {
       headers,
@@ -498,6 +530,19 @@ var CollectionService = class extends ResourceApi {
     return paginate(load, input);
   }
 };
+var snapshotOptions = (options) => {
+  const input = copyLists(options ?? {});
+  if (isRecord(input.expand)) input.expand = copyLists(input.expand);
+  if (options?.headers !== void 0)
+    input.headers = new Headers(options.headers);
+  return input;
+};
+var copyLists = (options) => {
+  const copy = { ...options };
+  for (const [key, value] of Object.entries(copy))
+    if (Array.isArray(value)) copy[key] = [...value];
+  return copy;
+};
 
 // src/transport.ts
 import { setTimeout as sleep } from "timers/promises";
@@ -509,6 +554,7 @@ var EVENTBRITE_SDK_VERSION = "1.2.0";
 var TRANSIENT = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504]);
 var READ_METHODS = /* @__PURE__ */ new Set(["GET", "HEAD", "OPTIONS"]);
 var MAX_BACKOFF_MS = 1e4;
+var MAX_ERROR_BODY_BYTES = 64 * 1024;
 var SYSTEM_TIMING = {
   now: Date.now,
   random: Math.random,
@@ -612,7 +658,7 @@ var attempt = async (fetch, request, duration, attempts, timing) => {
     });
     signal.throwIfAborted();
     if (!response.ok) {
-      const data = await response.json().catch(() => void 0);
+      const data = await readErrorBody(response, signal);
       throw responseError(
         response,
         data,
@@ -638,6 +684,40 @@ var attempt = async (fetch, request, duration, attempts, timing) => {
     );
   } finally {
     clearTimeout(timer);
+  }
+};
+var readErrorBody = async ({ body, headers }, signal) => {
+  if (!body || body.locked) return void 0;
+  const reader = body.getReader();
+  const cancel = () => {
+    void reader.cancel().catch(() => void 0);
+  };
+  signal.addEventListener("abort", cancel, { once: true });
+  try {
+    if (/^text\/html(?:\s*;|$)/i.test(headers.get("content-type") ?? "") || Number(headers.get("content-length")) > MAX_ERROR_BODY_BYTES) {
+      cancel();
+      return void 0;
+    }
+    const decoder = new TextDecoder();
+    let size = 0;
+    let text = "";
+    while (true) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) return void 0;
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_ERROR_BODY_BYTES) {
+        cancel();
+        return void 0;
+      }
+      text += decoder.decode(value, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } catch {
+    return void 0;
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    reader.releaseLock();
   }
 };
 var parseResponse = async (response, format = "json", attempts) => {
