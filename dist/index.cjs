@@ -580,7 +580,7 @@ var copyLists = (options) => {
 var import_promises = require("node:timers/promises");
 
 // src/version.ts
-var EVENTBRITE_SDK_VERSION = "1.3.1";
+var EVENTBRITE_SDK_VERSION = "1.3.2";
 
 // src/transport.ts
 var TRANSIENT = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504]);

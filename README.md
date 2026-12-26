@@ -17,10 +17,10 @@ alt="eventbrite-js" height="50"/>
 <p align="center"><b>eventbrite-js</b> is a high-performance REST-based API client for working with the Eventbrite API. It provides complete, first-class support for all of the API methods documented in the <a href="https://www.eventbrite.com/platform/new/api">Eventbrite API reference</a>.</p>
 
 <p align="center">
-  <a href="https://docs.fuelwatch.oss.bhodges.me">📃 Documentation</a>
+  <a href="https://docs.eventbrite.oss.bhodges.me">📃 Documentation</a>
   • <a href="#-getting-started">🚀 Getting started</a>
-  • <a href="https://github.com/bradleyhodges/fuelwatch-api/issues">Issues</a>
-  • <a href="https://github.com/bradleyhodges/fuelwatch-api/pulls">Pull Requests</a>
+  • <a href="https://github.com/bradleyhodges/eventbrite-js/issues">Issues</a>
+  • <a href="https://github.com/bradleyhodges/eventbrite-js/pulls">Pull Requests</a>
 </p>
 </div>
 
