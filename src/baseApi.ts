@@ -49,7 +49,15 @@ const controls = new Set([
     "maxPages",
 ]);
 
-/** Pass only the selected scope's provider filters, never IDs or SDK controls. */
+/**
+ * Select provider query parameters for one route.
+ *
+ * @param options - The caller's filters, route selectors and request controls.
+ * @param scope - Keys already used to choose or build the path.
+ * @param allowed - Filter names this route accepts in the query string.
+ *
+ * @throws {EventbriteError} If a supplied filter belongs to another route or is unknown.
+ */
 export const filters = (
     options: object,
     scope: readonly string[],
@@ -116,7 +124,7 @@ export class BaseApi {
         );
     }
 
-    /** Restricted refunds can succeed without a JSON acknowledgement. */
+    /** Refunds and ticket group replacements can succeed without a response body. */
     async submit(
         route: string,
         body: object,
@@ -177,19 +185,36 @@ export abstract class CollectionService<
         }
     }
 
-    /** Collect in order. A failed page discards the partial array. */
+    /**
+     * Collect the requested pages in order, buffering every row in memory.
+     *
+     * @returns A single result with the final page's metadata. Reaching `maxPages`
+     *     succeeds even if `meta.hasMore` is true. A failed page discards all rows.
+     */
     iterate(
         ...[options]: Arguments<P & PaginationOptions>
     ): Promise<EventbriteCollectionResult<T>> {
         return collectPages(this.readPages(options));
     }
 
-    /** Fetch on demand. A failed request throws after any previously delivered rows. */
+    /**
+     * Yield rows in order, fetching the next page only when needed.
+     * Break out of the loop to stop fetching.
+     *
+     * @throws {EventbriteError} During iteration if validation or a request fails.
+     *     Earlier rows may already have been processed.
+     */
     stream(...[options]: Arguments<P & PaginationOptions>): AsyncGenerator<T> {
         return streamPages(this.readPages(options), options?.signal);
     }
 
-    /** Yield complete pages for checkpointing. Break to stop before the next request. */
+    /**
+     * Yield complete pages on demand. Save a checkpoint after processing each page.
+     * When `meta.hasMore` is true, resume with `meta.continuation` if present,
+     * otherwise request the next page number. Keep the same filters.
+     *
+     * @throws {EventbriteError} During iteration if validation or a request fails.
+     */
     pages(
         ...[options]: Arguments<P & PaginationOptions>
     ): AsyncGenerator<EventbritePage<T>> {

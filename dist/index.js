@@ -105,6 +105,7 @@ var parseRetryAfter = (header, now) => {
 };
 
 // src/expansions.ts
+var MAX_EXPANSION_DEPTH = 4;
 var fields = {
   event: [
     "logo",
@@ -174,29 +175,38 @@ var related = {
 var validateExpand = (resource2, expand) => {
   if (expand === void 0) return;
   if (!resource2 || !expand) throw new EventbriteError("INVALID_EXPANSION");
-  const flat = typeof expand === "string" || Array.isArray(expand);
-  const groups = flat ? { [resource2]: expand } : expand;
-  if (!Object.keys(groups).length)
+  if (typeof expand === "string" || Array.isArray(expand)) {
+    validateFields(resource2, expand, MAX_EXPANSION_DEPTH);
+    return;
+  }
+  const groups = Object.entries(expand);
+  if (!groups.length) throw new EventbriteError("INVALID_EXPANSION");
+  for (const [name, values] of groups) {
+    const target = related[resource2].find(
+      (candidate) => candidate === name
+    );
+    if (!target) throw new EventbriteError("INVALID_EXPANSION");
+    validateFields(target, values, 1);
+  }
+};
+var validateFields = (resource2, values, maxDepth) => {
+  const selections = typeof values === "string" ? [values] : values;
+  if (!Array.isArray(selections) || !selections.length)
     throw new EventbriteError("INVALID_EXPANSION");
-  for (const [name, values] of Object.entries(groups)) {
-    if (!related[resource2].includes(name) || !values?.length)
+  for (const selection of selections) {
+    if (typeof selection !== "string")
       throw new EventbriteError("INVALID_EXPANSION");
-    const selections = typeof values === "string" ? [values] : values;
-    if (!Array.isArray(selections))
+    const path2 = selection.split(".");
+    if (path2.length > maxDepth)
       throw new EventbriteError("INVALID_EXPANSION");
-    for (const selection of selections) {
-      if (typeof selection !== "string")
+    let current = resource2;
+    for (const part of path2) {
+      if (!current) throw new EventbriteError("INVALID_EXPANSION");
+      const allowed = fields[current];
+      if (!allowed.includes(part))
         throw new EventbriteError("INVALID_EXPANSION");
-      const path2 = selection.split(".");
-      if (path2.length > (flat ? 4 : 1))
-        throw new EventbriteError("INVALID_EXPANSION");
-      let current = name;
-      for (const part of path2) {
-        if (!current || !fields[current].includes(part))
-          throw new EventbriteError("INVALID_EXPANSION");
-        const next = links[current];
-        current = next[part];
-      }
+      const next = links[current];
+      current = next[part];
     }
   }
 };
@@ -397,7 +407,7 @@ var BaseApi = class {
       })
     );
   }
-  /** Restricted refunds can succeed without a JSON acknowledgement. */
+  /** Refunds and ticket group replacements can succeed without a response body. */
   async submit(route, body, options = {}) {
     await this.#request("POST", route, { ...controlsFor(options), body });
     return null;
@@ -433,15 +443,32 @@ var CollectionService = class extends ResourceApi {
       return failure(error);
     }
   }
-  /** Collect in order. A failed page discards the partial array. */
+  /**
+   * Collect the requested pages in order, buffering every row in memory.
+   *
+   * @returns A single result with the final page's metadata. Reaching `maxPages`
+   *     succeeds even if `meta.hasMore` is true. A failed page discards all rows.
+   */
   iterate(...[options]) {
     return collectPages(this.readPages(options));
   }
-  /** Fetch on demand. A failed request throws after any previously delivered rows. */
+  /**
+   * Yield rows in order, fetching the next page only when needed.
+   * Break out of the loop to stop fetching.
+   *
+   * @throws {EventbriteError} During iteration if validation or a request fails.
+   *     Earlier rows may already have been processed.
+   */
   stream(...[options]) {
     return streamPages(this.readPages(options), options?.signal);
   }
-  /** Yield complete pages for checkpointing. Break to stop before the next request. */
+  /**
+   * Yield complete pages on demand. Save a checkpoint after processing each page.
+   * When `meta.hasMore` is true, resume with `meta.continuation` if present,
+   * otherwise request the next page number. Keep the same filters.
+   *
+   * @throws {EventbriteError} During iteration if validation or a request fails.
+   */
   pages(...[options]) {
     return this.readPages(options);
   }
@@ -516,7 +543,7 @@ var createTransport = (config, retries = 0, timing = SYSTEM_TIMING) => {
           timing
         );
       } catch (error) {
-        if (index >= budget || !(error instanceof EventbriteError) || !(error.status !== void 0 ? TRANSIENT.has(error.status) : error.code === "TIMEOUT" || error.code === "NETWORK_ERROR"))
+        if (index >= budget || !(error instanceof EventbriteError) || !isTransient(error))
           throw error;
         const delay = error.retryAfterMs ?? Math.round((0.5 + timing.random()) * 250 * 2 ** index);
         if (delay > MAX_BACKOFF_MS) throw error;
@@ -531,6 +558,10 @@ var createTransport = (config, retries = 0, timing = SYSTEM_TIMING) => {
       }
     }
   };
+};
+var isTransient = (error) => {
+  if (error.status !== void 0) return TRANSIENT.has(error.status);
+  return error.code === "TIMEOUT" || error.code === "NETWORK_ERROR";
 };
 var validateTimeout = (duration) => {
   if (!Number.isSafeInteger(duration) || duration < 1 || duration > 2147483647)

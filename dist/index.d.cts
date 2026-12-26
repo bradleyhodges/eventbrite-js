@@ -169,6 +169,7 @@ interface EventbriteKeys {
     readonly NEXT_PUBLIC_EVENTBRITE_PUBLIC_TOKEN?: string;
 }
 
+declare const MAX_EXPANSION_DEPTH = 4;
 /** Native expansion fields by Eventbrite resource. Keep the runtime and TS lists together. */
 declare const fields: {
     readonly event: readonly ["logo", "venue", "organizer", "format", "category", "subcategory", "bookmark_info", "refund_policy", "ticket_availability", "external_ticketing", "music_properties", "publish_settings", "basic_inventory_info", "event_sales_status", "checkout_settings", "listing_properties", "has_digital_content"];
@@ -205,7 +206,7 @@ declare const links: {
 };
 type Edges<K extends ExpansionResource> = (typeof links)[K];
 type Depth = [never, 0, 1, 2, 3];
-type ExpansionPath<K extends ExpansionResource, D extends number = 4> = Field<K> | (D extends 1 ? never : {
+type ExpansionPath<K extends ExpansionResource, D extends number = typeof MAX_EXPANSION_DEPTH> = Field<K> | (D extends 1 ? never : {
     [R in keyof Edges<K> & string]: `${R}.${ExpansionPath<Edges<K>[R] & ExpansionResource, Depth[D]>}`;
 }[keyof Edges<K> & string]);
 type Fields<K extends ExpansionResource> = ExpansionPath<K> | readonly ExpansionPath<K>[];
@@ -348,7 +349,7 @@ declare class BaseApi {
     constructor(request: JSONRequest);
     get<T>(route: string, options?: RequestOptions, params?: Query, kind?: ExpansionResource): Promise<T>;
     post<T>(route: string, body: object | undefined, options?: RequestOptions, kind?: ExpansionResource): Promise<T>;
-    /** Restricted refunds can succeed without a JSON acknowledgement. */
+    /** Refunds and ticket group replacements can succeed without a response body. */
     submit(route: string, body: object, options?: RequestOptions): Promise<null>;
     remove<T = Deleted>(route: string, options?: RequestOptions): Promise<T>;
     /** Parse the native collection directly. Only the public method converts failures to results. */
@@ -365,11 +366,28 @@ declare abstract class CollectionService<T, P extends PageOptions> extends Resou
     protected abstract endpoint(options: P): ListEndpoint;
     /** Fetch one page. The count is the provider's total across all matching pages. */
     list(...[options]: Arguments<P>): Promise<EventbritePageResult<T>>;
-    /** Collect in order. A failed page discards the partial array. */
+    /**
+     * Collect the requested pages in order, buffering every row in memory.
+     *
+     * @returns A single result with the final page's metadata. Reaching `maxPages`
+     *     succeeds even if `meta.hasMore` is true. A failed page discards all rows.
+     */
     iterate(...[options]: Arguments<P & PaginationOptions>): Promise<EventbriteCollectionResult<T>>;
-    /** Fetch on demand. A failed request throws after any previously delivered rows. */
+    /**
+     * Yield rows in order, fetching the next page only when needed.
+     * Break out of the loop to stop fetching.
+     *
+     * @throws {EventbriteError} During iteration if validation or a request fails.
+     *     Earlier rows may already have been processed.
+     */
     stream(...[options]: Arguments<P & PaginationOptions>): AsyncGenerator<T>;
-    /** Yield complete pages for checkpointing. Break to stop before the next request. */
+    /**
+     * Yield complete pages on demand. Save a checkpoint after processing each page.
+     * When `meta.hasMore` is true, resume with `meta.continuation` if present,
+     * otherwise request the next page number. Keep the same filters.
+     *
+     * @throws {EventbriteError} During iteration if validation or a request fails.
+     */
     pages(...[options]: Arguments<P & PaginationOptions>): AsyncGenerator<EventbritePage<T>>;
     /** Resolve the endpoint once, on first consumption, and retain its filters between pages. */
     private readPages;

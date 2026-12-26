@@ -1,6 +1,8 @@
 import { EventbriteError } from "./errors";
 import type { RequestOptions } from "./types";
 
+const MAX_EXPANSION_DEPTH = 4;
+
 /** Native expansion fields by Eventbrite resource. Keep the runtime and TS lists together. */
 const fields = {
     event: [
@@ -63,11 +65,16 @@ const links = {
     discount: { event: "event" },
     seatmap: { event: "event" },
     inventory_tier: {},
-} as const;
+} as const satisfies {
+    [K in ExpansionResource]: Partial<Record<Field<K>, ExpansionResource>>;
+};
 
 type Edges<K extends ExpansionResource> = (typeof links)[K];
 type Depth = [never, 0, 1, 2, 3];
-export type ExpansionPath<K extends ExpansionResource, D extends number = 4> =
+export type ExpansionPath<
+    K extends ExpansionResource,
+    D extends number = typeof MAX_EXPANSION_DEPTH,
+> =
     | Field<K>
     | (D extends 1
           ? never
@@ -79,6 +86,7 @@ export type ExpansionPath<K extends ExpansionResource, D extends number = 4> =
 type Fields<K extends ExpansionResource> =
     | ExpansionPath<K>
     | readonly ExpansionPath<K>[];
+
 // A v2 key belongs to a resource reachable from the original object
 // Include indirect links and cycles such as attendee → order → attendee
 const related = {
@@ -110,48 +118,68 @@ export type ReadOptions<K extends ExpansionResource> = Controls & {
     expand?: Expand<K>;
 };
 
-/** Check each path at its actual depth before sending a service request. */
+/**
+ * Validate expansions against the relationships reachable from this endpoint.
+ *
+ * @param resource - Root resource, or undefined for routes without expansions.
+ * @param expand - Dotted paths from the root or fields grouped by resource.
+ *
+ * @throws {EventbriteError} If a group, field or path is unsupported.
+ */
 export const validateExpand = (
     resource: ExpansionResource | undefined,
     expand: RequestOptions["expand"],
 ): void => {
     if (expand === undefined) return;
     if (!resource || !expand) throw new EventbriteError("INVALID_EXPANSION");
-    const flat = typeof expand === "string" || Array.isArray(expand);
-    const groups = flat ? { [resource]: expand } : expand;
-    if (!Object.keys(groups).length)
+
+    // A v1 path starts at the requested resource and can follow several relationships
+    if (typeof expand === "string" || Array.isArray(expand)) {
+        validateFields(resource, expand, MAX_EXPANSION_DEPTH);
+        return;
+    }
+
+    // In v2 the group identifies the resource, so each selection is a single field
+    const groups = Object.entries(expand);
+    if (!groups.length) throw new EventbriteError("INVALID_EXPANSION");
+
+    for (const [name, values] of groups) {
+        const target = related[resource].find(
+            (candidate: ExpansionResource) => candidate === name,
+        );
+        if (!target) throw new EventbriteError("INVALID_EXPANSION");
+        validateFields(target, values, 1);
+    }
+};
+
+/** Check each segment against its owning resource. Only linked fields can have children. */
+const validateFields = (
+    resource: ExpansionResource,
+    values: unknown,
+    maxDepth: number,
+): void => {
+    const selections = typeof values === "string" ? [values] : values;
+    if (!Array.isArray(selections) || !selections.length)
         throw new EventbriteError("INVALID_EXPANSION");
 
-    for (const [name, values] of Object.entries(groups)) {
-        if (
-            !(related[resource] as readonly string[]).includes(name) ||
-            !values?.length
-        )
+    for (const selection of selections) {
+        if (typeof selection !== "string")
             throw new EventbriteError("INVALID_EXPANSION");
-        const selections: readonly string[] =
-            typeof values === "string" ? [values] : values;
-        if (!Array.isArray(selections))
+        const path = selection.split(".");
+        if (path.length > maxDepth)
             throw new EventbriteError("INVALID_EXPANSION");
-        for (const selection of selections) {
-            if (typeof selection !== "string")
-                throw new EventbriteError("INVALID_EXPANSION");
-            const path = selection.split(".");
-            if (path.length > (flat ? 4 : 1))
+
+        // Resolve relationships from the SDK's map before accepting the next segment
+        let current: ExpansionResource | undefined = resource;
+        for (const part of path) {
+            if (!current) throw new EventbriteError("INVALID_EXPANSION");
+            const allowed: readonly string[] = fields[current];
+            if (!allowed.includes(part))
                 throw new EventbriteError("INVALID_EXPANSION");
 
-            // Never infer a nested type from arbitrary user input
-            let current: ExpansionResource | undefined =
-                name as ExpansionResource;
-            for (const part of path) {
-                if (
-                    !current ||
-                    !(fields[current] as readonly string[]).includes(part)
-                )
-                    throw new EventbriteError("INVALID_EXPANSION");
-                const next: Partial<Record<string, ExpansionResource>> =
-                    links[current];
-                current = next[part];
-            }
+            const next: Partial<Record<string, ExpansionResource>> =
+                links[current];
+            current = next[part];
         }
     }
 };

@@ -91,14 +91,10 @@ export const createTransport = (
                     timing,
                 );
             } catch (error) {
-                // HTTP status wins over any error code supplied in the response
                 if (
                     index >= budget ||
                     !(error instanceof EventbriteError) ||
-                    !(error.status !== undefined
-                        ? TRANSIENT.has(error.status)
-                        : error.code === "TIMEOUT" ||
-                          error.code === "NETWORK_ERROR")
+                    !isTransient(error)
                 )
                     throw error;
 
@@ -118,6 +114,12 @@ export const createTransport = (
             }
         }
     };
+};
+
+/** An HTTP status takes precedence over a provider code that resembles a network failure. */
+const isTransient = (error: EventbriteError): boolean => {
+    if (error.status !== undefined) return TRANSIENT.has(error.status);
+    return error.code === "TIMEOUT" || error.code === "NETWORK_ERROR";
 };
 
 /** Reject fractional or overflowing deadlines before Node can clamp the timer. */
