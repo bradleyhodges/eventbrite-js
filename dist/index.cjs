@@ -69,34 +69,54 @@ var toEventbriteError = (error) => {
 var isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 var responseError = (response, data, credentials, attempts, now) => {
   const body = isRecord(data) ? data : {};
-  const detail = isRecord(body.error_detail) ? body.error_detail.ARGUMENTS_ERROR : void 0;
-  const clean = (value) => {
-    let result = value;
-    for (const credential of credentials) {
-      if (!credential) continue;
-      const encoded = encodeURIComponent(credential);
-      result = result.replaceAll(credential, "[redacted]").replaceAll(encoded, "[redacted]").replaceAll(encoded.replaceAll("%20", "+"), "[redacted]");
-    }
-    return result;
-  };
-  const code = typeof body.error === "string" && /^[\w.-]{1,100}$/.test(body.error) ? clean(body.error) : "HTTP_ERROR";
-  const argumentErrors = isRecord(detail) ? Object.fromEntries(
-    Object.entries(detail).map(([field, messages]) => [
-      clean(field),
-      Array.isArray(messages) ? messages.filter(
-        (item) => typeof item === "string"
-      ).map(clean) : []
-    ])
-  ) : void 0;
+  const redact = createRedactor(credentials);
+  const code = typeof body.error === "string" && /^[\w.-]{1,100}$/.test(body.error) ? redact(body.error) : "HTTP_ERROR";
   const requestId = response.headers.get("x-request-id");
+  const retryAfterMs = parseRetryAfter(response.headers.get("retry-after"), now) ?? (response.status === 429 ? resetDelay(response.headers.get("x-rate-limit")) : void 0);
   return new EventbriteError(code, {
     attempts,
     status: response.status,
-    description: typeof body.error_description === "string" ? clean(body.error_description) : void 0,
-    argumentErrors,
-    requestId: requestId ? clean(requestId) : void 0,
-    retryAfterMs: parseRetryAfter(response.headers.get("retry-after"), now) ?? (response.status === 429 ? resetDelay(response.headers.get("x-rate-limit")) : void 0)
+    description: typeof body.error_description === "string" ? redact(body.error_description) : void 0,
+    argumentErrors: readArgumentErrors(body.error_detail, redact),
+    requestId: requestId ? redact(requestId) : void 0,
+    retryAfterMs
   });
+};
+var createRedactor = (credentials) => {
+  const variants = /* @__PURE__ */ new Set();
+  for (const credential of credentials) {
+    if (!credential) continue;
+    const form = new URLSearchParams({ "": credential });
+    variants.add(credential);
+    variants.add(form.toString().slice(1));
+    const value = form.get("") ?? credential;
+    const encoded = encodeURIComponent(value);
+    variants.add(value);
+    variants.add(encoded);
+    variants.add(encoded.replaceAll("%20", "+"));
+  }
+  const secrets = [...variants].sort(
+    (a, b) => b.length - a.length
+  );
+  return (value) => {
+    let result = value;
+    for (const secret of secrets)
+      result = result.replaceAll(secret, "[redacted]");
+    return result;
+  };
+};
+var readArgumentErrors = (detail, redact) => {
+  if (!isRecord(detail) || !isRecord(detail.ARGUMENTS_ERROR))
+    return void 0;
+  const entries = [];
+  for (const [field, messages] of Object.entries(detail.ARGUMENTS_ERROR)) {
+    const errors = [];
+    entries.push([redact(field), errors]);
+    if (!Array.isArray(messages)) continue;
+    for (const message of messages)
+      if (typeof message === "string") errors.push(redact(message));
+  }
+  return Object.fromEntries(entries);
 };
 var resetDelay = (header) => {
   if (!header) return void 0;

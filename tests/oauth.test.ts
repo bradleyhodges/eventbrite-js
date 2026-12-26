@@ -198,6 +198,37 @@ test("a one-use code never retries or leaks credentials in diagnostics", async (
     assert.equal(calls, 1);
 });
 
+test("an echoed token form cannot expose the client secret or code", async () => {
+    const oauth = createOAuth({
+        clientId: APP.clientId,
+        clientSecret: "synthetic~secret! +",
+        fetch: async (
+            _input: RequestInfo | URL,
+            init?: RequestInit,
+        ): Promise<Response> =>
+            Response.json(
+                {
+                    error: "invalid_grant",
+                    // Echo the submitted bytes so the test follows the actual form encoding
+                    error_description: String(init?.body),
+                },
+                { status: 400 },
+            ),
+    });
+
+    await assert.rejects(
+        oauth.exchangeCode("synthetic'code()", REDIRECT),
+        (error: unknown): boolean => {
+            assert.ok(error instanceof EventbriteError);
+            assert.equal(error.code, "invalid_grant");
+            const form = new URLSearchParams(error.description);
+            assert.equal(form.get("client_secret"), "[redacted]");
+            assert.equal(form.get("code"), "[redacted]");
+            return true;
+        },
+    );
+});
+
 test("explicit OAuth credentials never borrow a secret from a different app", async () => {
     const previous = process.env.EVENTBRITE_CLIENT_SECRET;
     try {

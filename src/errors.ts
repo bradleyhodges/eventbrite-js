@@ -85,70 +85,88 @@ export const responseError = (
 ): EventbriteError => {
     // Handle proxy errors and malformed payloads without assuming a v3 error object
     const body = isRecord(data) ? data : {};
-    const detail = isRecord(body.error_detail)
-        ? body.error_detail.ARGUMENTS_ERROR
-        : undefined;
-
-    /**
-     * Remove raw and URI-encoded credentials echoed by the provider.
-     *
-     * @param value - One diagnostic string selected for the public error.
-     *
-     * @returns The string with known request secrets replaced.
-     */
-    const clean = (value: string): string => {
-        let result = value;
-        for (const credential of credentials) {
-            if (!credential) continue;
-            const encoded = encodeURIComponent(credential);
-            result = result
-                .replaceAll(credential, "[redacted]")
-                .replaceAll(encoded, "[redacted]")
-                .replaceAll(encoded.replaceAll("%20", "+"), "[redacted]");
-        }
-        return result;
-    };
+    const redact = createRedactor(credentials);
 
     // Keep unexpected provider text out of the exception message
     const code =
         typeof body.error === "string" && /^[\w.-]{1,100}$/.test(body.error)
-            ? clean(body.error)
+            ? redact(body.error)
             : "HTTP_ERROR";
-
-    // Retain only field-to-message arrays from the v3 argument error envelope
-    const argumentErrors = isRecord(detail)
-        ? Object.fromEntries(
-              Object.entries(detail).map(([field, messages]) => [
-                  clean(field),
-                  Array.isArray(messages)
-                      ? messages
-                            .filter(
-                                (item: unknown): item is string =>
-                                    typeof item === "string",
-                            )
-                            .map(clean)
-                      : [],
-              ]),
-          )
-        : undefined;
+    const requestId = response.headers.get("x-request-id");
 
     // Prefer Retry-After and consult rate-limit buckets only for throttled requests
-    const requestId = response.headers.get("x-request-id");
+    const retryAfterMs =
+        parseRetryAfter(response.headers.get("retry-after"), now) ??
+        (response.status === 429
+            ? resetDelay(response.headers.get("x-rate-limit"))
+            : undefined);
+
     return new EventbriteError(code, {
         attempts,
         status: response.status,
         description:
             typeof body.error_description === "string"
-                ? clean(body.error_description)
+                ? redact(body.error_description)
                 : undefined,
-        argumentErrors,
-        requestId: requestId ? clean(requestId) : undefined,
-        retryAfterMs:
-            parseRetryAfter(response.headers.get("retry-after"), now) ??
-            (response.status === 429
-                ? resetDelay(response.headers.get("x-rate-limit"))
-                : undefined),
+        argumentErrors: readArgumentErrors(body.error_detail, redact),
+        requestId: requestId ? redact(requestId) : undefined,
+        retryAfterMs,
     });
+};
+
+type Redactor = (value: string) => string;
+
+/** Prepare the raw, URI and form representations once for all diagnostics on this response. */
+const createRedactor = (credentials: readonly string[]): Redactor => {
+    const variants = new Set<string>();
+    for (const credential of credentials) {
+        if (!credential) continue;
+
+        // Match the OAuth form encoder, including punctuation that encodeURIComponent leaves intact
+        const form = new URLSearchParams({ "": credential });
+        variants.add(credential);
+        // An empty field name leaves just the leading "=" before the encoded value
+        variants.add(form.toString().slice(1));
+
+        // URLSearchParams normalises unmatched surrogates before URI encoding
+        const value = form.get("") ?? credential;
+        const encoded = encodeURIComponent(value);
+        variants.add(value);
+        variants.add(encoded);
+        variants.add(encoded.replaceAll("%20", "+"));
+    }
+
+    // A shorter credential may be a prefix of another credential on the same request
+    const secrets = [...variants].sort(
+        (a: string, b: string) => b.length - a.length,
+    );
+    return (value: string): string => {
+        let result = value;
+        for (const secret of secrets)
+            result = result.replaceAll(secret, "[redacted]");
+        return result;
+    };
+};
+
+/** Keep only field names and string messages from the provider's argument errors. */
+const readArgumentErrors = (
+    detail: unknown,
+    redact: Redactor,
+): ArgumentErrors | undefined => {
+    if (!isRecord(detail) || !isRecord(detail.ARGUMENTS_ERROR))
+        return undefined;
+
+    // Field names can echo request values just as messages can
+    const entries: [string, string[]][] = [];
+    for (const [field, messages] of Object.entries(detail.ARGUMENTS_ERROR)) {
+        const errors: string[] = [];
+        entries.push([redact(field), errors]);
+        if (!Array.isArray(messages)) continue;
+
+        for (const message of messages)
+            if (typeof message === "string") errors.push(redact(message));
+    }
+    return Object.fromEntries(entries);
 };
 
 /**
