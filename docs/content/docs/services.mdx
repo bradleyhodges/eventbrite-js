@@ -265,7 +265,7 @@ if (defaultQuestions.error) throw defaultQuestions.error;
 
 const record = await eventbrite.defaultQuestions.get({
   event: "MY_EVENT_ID",
-  question: "email"
+  question: "first_name"
 });
 
 if (record.error) throw record.error;

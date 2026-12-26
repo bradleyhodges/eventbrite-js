@@ -1,0 +1,406 @@
+{
+    "attendees.list.event": {
+        "pagination": {
+            "object_count": 1,
+            "page_number": 1,
+            "page_size": 50,
+            "page_count": 1,
+            "has_more_items": false
+        },
+        "attendees": [
+            {
+                "id": "600000001234",
+                "changed": "2026-12-20T06:30:00Z",
+                "created": "2026-12-20T06:30:00Z",
+                "quantity": 1,
+                "ticket_class_id": "800000001234",
+                "ticket_class_name": "Workshop admission – Front section",
+                "profile": {
+                    "first_name": "Morgan",
+                    "last_name": "Lee",
+                    "name": "Morgan Lee",
+                    "email": "morgan.lee@example.org",
+                    "addresses": {}
+                },
+                "costs": {
+                    "gross": {
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00",
+                        "display": "0.00 AUD"
+                    },
+                    "base_price": {
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00",
+                        "display": "0.00 AUD"
+                    },
+                    "eventbrite_fee": {
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00",
+                        "display": "0.00 AUD"
+                    },
+                    "payment_fee": {
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00",
+                        "display": "0.00 AUD"
+                    },
+                    "tax": {
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00",
+                        "display": "0.00 AUD"
+                    }
+                },
+                "barcodes": [
+                    {
+                        "barcode": "EXAMPLE-NOT-VALID",
+                        "status": "unused",
+                        "checkin_type": 0,
+                        "created": "2026-12-20T06:30:00Z",
+                        "changed": "2026-12-20T06:30:00Z",
+                        "is_printed": false
+                    }
+                ],
+                "answers": [],
+                "checked_in": false,
+                "cancelled": false,
+                "refunded": false,
+                "affiliate": null,
+                "status": "Attending",
+                "delivery_method": "electronic",
+                "variant_id": null,
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/attendees/600000001234/",
+                "event_id": "2000000123456",
+                "order_id": "500000001234",
+                "release_time_utc": null
+            }
+        ]
+    },
+    "orders.list.event": {
+        "orders": [
+            {
+                "costs": {
+                    "base_price": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "eventbrite_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "gross": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "payment_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "tax": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    }
+                },
+                "resource_uri": "https://www.eventbriteapi.com/v3/orders/500000001234/",
+                "id": "500000001234",
+                "changed": "2026-12-20T06:30:00Z",
+                "created": "2026-12-20T06:30:00Z",
+                "name": "Morgan Lee",
+                "first_name": "Morgan",
+                "last_name": "Lee",
+                "email": "morgan.lee@example.org",
+                "status": "placed",
+                "time_remaining": null,
+                "event_id": "2000000123456"
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "continuation": null,
+            "has_more_items": false,
+            "page_count": 1,
+            "page_number": 1,
+            "page_size": 50
+        }
+    },
+    "orders.get": {
+        "costs": {
+            "base_price": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "display_fee": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "display_price": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "eventbrite_fee": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "gross": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "payment_fee": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "tax": {
+                "display": "A$0.00",
+                "currency": "AUD",
+                "value": 0,
+                "major_value": "0.00"
+            },
+            "has_gts_tax": false,
+            "fee_components": [],
+            "shipping_components": [],
+            "tax_components": []
+        },
+        "resource_uri": "https://www.eventbriteapi.com/v3/orders/500000001234/",
+        "id": "500000001234",
+        "changed": "2026-12-20T06:30:00Z",
+        "created": "2026-12-20T06:30:00Z",
+        "name": "Morgan Lee",
+        "first_name": "Morgan",
+        "last_name": "Lee",
+        "email": "morgan.lee@example.org",
+        "status": "placed",
+        "time_remaining": 0,
+        "event_id": "2000000123456",
+        "attendees": [
+            {
+                "costs": {
+                    "base_price": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "eventbrite_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "gross": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "payment_fee": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    },
+                    "tax": {
+                        "display": "A$0.00",
+                        "currency": "AUD",
+                        "value": 0,
+                        "major_value": "0.00"
+                    }
+                },
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/attendees/600000001234/",
+                "id": "600000001234",
+                "changed": "2026-12-20T06:30:00Z",
+                "created": "2026-12-20T06:30:00Z",
+                "quantity": 1,
+                "variant_id": null,
+                "profile": {
+                    "name": "Morgan Lee",
+                    "first_name": "Morgan",
+                    "last_name": "Lee",
+                    "email": "morgan.lee@example.org",
+                    "addresses": {}
+                },
+                "barcodes": [
+                    {
+                        "barcode": "EXAMPLE-NOT-VALID",
+                        "status": "unused",
+                        "checkin_type": 0,
+                        "is_printed": false,
+                        "created": "2026-12-20T06:30:00Z",
+                        "changed": "2026-12-20T06:30:00Z"
+                    }
+                ],
+                "answers": [],
+                "checked_in": false,
+                "cancelled": false,
+                "refunded": false,
+                "affiliate": null,
+                "guestlist_id": null,
+                "invited_by": null,
+                "status": "Attending",
+                "ticket_class_name": "Workshop admission – Front section",
+                "delivery_method": "electronic",
+                "release_time_utc": null,
+                "event_id": "2000000123456",
+                "order_id": "500000001234",
+                "ticket_class_id": "800000001234"
+            }
+        ]
+    },
+    "orders.getRetentionPolicy": {
+        "refund_retention_policy": "no_retain_fee",
+        "retain_reasons": [
+            "dissatisfied_with_event",
+            "no_longer_able_to_attend",
+            "forgot_to_use_discount_or_promo_code",
+            "purchased_the_wrong_ticket",
+            "ticket_price_or_taxes_changed",
+            "other_reason_not_listed",
+            "refund_within_organizer_policy"
+        ],
+        "no_retain_reasons": [
+            "duplicate_order",
+            "event_cancelled",
+            "event_postponed",
+            "event_not_as_described"
+        ]
+    },
+    "questions.list": {
+        "questions": [],
+        "pagination": {
+            "object_count": 0,
+            "page_number": 1,
+            "page_size": 50,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    },
+    "defaultQuestions.list": {
+        "questions": [
+            {
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/canned_questions/prefix/",
+                "id": "prefix",
+                "question": {
+                    "text": "Prefix",
+                    "html": "Prefix"
+                },
+                "type": "dropdown",
+                "required": false,
+                "choices": [
+                    {
+                        "id": "110",
+                        "answer": {
+                            "text": "Mr",
+                            "html": "Mr"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "111",
+                        "answer": {
+                            "text": "Mrs",
+                            "html": "Mrs"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "112",
+                        "answer": {
+                            "text": "Ms",
+                            "html": "Ms"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "113",
+                        "answer": {
+                            "text": "Mx",
+                            "html": "Mx"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "114",
+                        "answer": {
+                            "text": "Dr",
+                            "html": "Dr"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "115",
+                        "answer": {
+                            "text": "Prof",
+                            "html": "Prof"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "116",
+                        "answer": {
+                            "text": "Rev",
+                            "html": "Rev"
+                        },
+                        "subquestion_ids": []
+                    },
+                    {
+                        "id": "117",
+                        "answer": {
+                            "text": "Other",
+                            "html": "Other"
+                        },
+                        "subquestion_ids": []
+                    }
+                ],
+                "ticket_classes": [],
+                "include": false,
+                "group_id": "118",
+                "respondent": "ticket_buyer",
+                "editable": true,
+                "collect_before_payment": null,
+                "enable_sms_marketing_consent": null
+            }
+        ],
+        "pagination": {
+            "object_count": 22,
+            "page_number": 1,
+            "page_size": 10000,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    },
+    "defaultQuestions.get": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/canned_questions/first_name/",
+        "id": "first_name",
+        "question": null,
+        "type": null,
+        "required": true,
+        "ticket_classes": [],
+        "respondent": "ticket_buyer",
+        "collect_before_payment": null,
+        "enable_sms_marketing_consent": null
+    }
+}

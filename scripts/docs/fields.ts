@@ -102,9 +102,8 @@ export const inputs = (
                 p.name === "limit" &&
                 !sdk.parameters.some((param) => param.name === "page_size")
             ) {
-                field.defaultValue = "50";
                 field.description =
-                    "Eventbrite returns 50 records per page. Omit limit or pass 50.";
+                    "Omit limit or pass 50 on this route. Eventbrite chooses the page size.";
             }
             return field;
         });

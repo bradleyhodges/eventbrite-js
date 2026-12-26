@@ -82,6 +82,7 @@ export class Page {
         code: [
             request: string,
             response: string | { title: string; json: string },
+            error?: { title: string; json: string },
         ];
     }): void {
         const { title, method, path, sdk, description, tables, links, code } =
@@ -106,14 +107,17 @@ export class Page {
             links,
         );
         this.add("</div>\n\n<CodeRail>", "");
-        const [request, response] = code;
+        const [request, ...responses] = code;
         this.add(request);
-        if (typeof response === "string") this.add(response);
-        else
-            this.add(
-                `<ExampleResponse json={${JSON.stringify(response.json)}} title={${JSON.stringify(response.title)}} />`,
-                block("json", response.title, response.json),
-            );
+        for (const response of responses) {
+            if (!response) continue;
+            if (typeof response === "string") this.add(response);
+            else
+                this.add(
+                    `<ExampleResponse json={${JSON.stringify(response.json)}} title={${JSON.stringify(response.title)}} />`,
+                    block("json", response.title, response.json),
+                );
+        }
         this.add("</CodeRail>\n\n</ReferenceGrid>", "");
     }
 

@@ -103,6 +103,8 @@ console.log(result.data.event?.venue?.name, result.data.attendees?.length);
 
 The HTTP query contains `expand.order=event,attendees` and `expand.event=venue,organizer`. Use direct field names inside each group. Choose either a map or a path list for the request.
 
+For the attendee list on an order, use [`orders.get({ order, expand: ["attendees"] })`](/docs/sdk-reference/orders#ordersget). On the test event, that request returned the registrations. A map requesting attendees and their events left the `attendees` field out of the response.
+
 ## Find supported fields
 
 The map key follows Eventbrite's object name. It can differ from the SDK's service name.

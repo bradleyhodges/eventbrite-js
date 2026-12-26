@@ -19,6 +19,10 @@ export interface Costs {
     eventbrite_fee: Money;
     payment_fee: Money;
     tax: Money;
+    has_gts_tax?: boolean;
+    fee_components?: unknown[];
+    shipping_components?: unknown[];
+    tax_components?: unknown[];
     display_price?: Money;
     display_fee?: Money;
     display_tax?: Money;

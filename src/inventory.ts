@@ -36,6 +36,7 @@ export interface Hold extends Resource {
 }
 
 export interface CapacityTier {
+    resource_uri?: string;
     event_id: string;
     quantity_total: number;
     quantity_pending: number;

@@ -177,10 +177,15 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
         spec.paths["/categories/{id}/"]?.get?.responses["200"]?.content?.[
             "application/json"
         ]?.schema;
-    assert.equal(
-        category?.properties?.category?.$ref,
-        "#/components/schemas/Category",
-    );
+    assert.equal(category?.$ref, "#/components/schemas/Category");
+    const subcategory =
+        spec.paths["/subcategories/{subcategory_id}/"]?.get?.responses["200"]
+            ?.content?.["application/json"]?.schema;
+    assert.equal(subcategory?.$ref, "#/components/schemas/Subcategory");
+    const question =
+        spec.paths["/events/{event_id}/canned_questions/{question_id}/"]?.get
+            ?.responses["200"]?.content?.["application/json"]?.schema;
+    assert.equal(question?.$ref, "#/components/schemas/DefaultQuestion");
     const expansion = spec.paths["/events/{event_id}/"]?.get?.parameters.find(
         (item) => item.name === "expand",
     );

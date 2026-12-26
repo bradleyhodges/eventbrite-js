@@ -18,6 +18,7 @@ import type {
     Html,
     LocalTime,
     Money,
+    NullableText,
     Resource,
     Strings,
     Text,
@@ -90,8 +91,8 @@ export interface EventInput {
 
 export interface Organizer extends Resource {
     name: string;
-    description?: Text;
-    long_description?: Text;
+    description?: NullableText;
+    long_description?: NullableText;
     logo_id?: string | null;
     logo?: Image;
     url?: string;
@@ -143,6 +144,7 @@ export interface Event extends Resource {
     password?: string;
     capacity?: number | null;
     capacity_is_custom?: boolean;
+    has_paid_sales?: boolean;
     tx_time_limit?: string | number;
     bookmark_info?: { bookmarked: boolean };
     refund_policy?: string;

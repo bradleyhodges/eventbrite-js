@@ -17,7 +17,7 @@ import {
     helpers,
     httpEntry,
     sdkEntry,
-    withWalkthrough,
+    withResponseExample,
 } from "./entries";
 import { fields } from "./fields";
 import { modelDescriptions } from "./models";
@@ -63,7 +63,7 @@ const servicePages = async (
     // Keep every request variant beside its own HTTP heading and reverse link
     for (const variants of operations.values()) {
         for (const [index, contract] of variants.entries())
-            httpEntry(api, contract, models, index === 0);
+            await httpEntry(api, contract, models, index === 0);
     }
 
     for (const [id, variants] of scopes) {
@@ -77,7 +77,7 @@ const servicePages = async (
 
         // A single list method shares its traversal helpers across all scopes
         if (id === listId) {
-            for (const method of helpers(sdk, first, result, models))
+            for (const method of await helpers(sdk, first, models))
                 methods.add(method);
         }
         const extra = companion(sdk, first, result, models);
@@ -248,7 +248,7 @@ const typesPage = async (
 const generate = async (): Promise<void> => {
     const snapshot = await readContracts();
     const { schemas, sdkSchemas, publicMethods } = snapshot;
-    const contracts = snapshot.contracts.map(withWalkthrough);
+    const contracts = snapshot.contracts.map(withResponseExample);
     const models = { ...schemas, ...sdkSchemas };
     const catalogue = new Page(
         "endpoint-catalogue",

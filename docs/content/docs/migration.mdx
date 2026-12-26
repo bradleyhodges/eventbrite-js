@@ -79,6 +79,10 @@ console.log("Rows on this page", data.length, "Total matching", count);
 
 For code that already catches exceptions, the [unwrap helpers](/docs/sdk-reference/utilities) can preserve that control flow. Check `error` even when a successful write returns no data.
 
+After checking `error`, read the record directly from `data` for `categories.get()`, `subcategories.get()` and `defaultQuestions.get()`. For a built-in question, `data.question` is the label and can be `null`. Use `defaultQuestions.list()` to read labels and input types.
+
+Free tickets can have null fees and taxes. Check for a variant ID before using it, and handle `survey_respondent` as either a single string or an array.
+
 ## Check every loop
 
 | Existing behaviour | Replacement |

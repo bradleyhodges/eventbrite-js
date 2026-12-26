@@ -81,6 +81,8 @@ export interface Team extends Resource {
 export interface Attendee extends Resource {
     created: string;
     changed: string;
+    quantity?: number;
+    release_time_utc?: string | null;
     ticket_class_id: string;
     ticket_class_name?: string;
     profile: AttendeeProfile;

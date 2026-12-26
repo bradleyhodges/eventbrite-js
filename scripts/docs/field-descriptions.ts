@@ -275,6 +275,27 @@ const descriptions: Record<string, string> = {
     capacity_total: "Total admission capacity.",
     capacity_pending: "Capacity reserved by pending orders.",
     capacity_sold: "Capacity used by completed orders.",
+    release_time_utc: "Scheduled release time in UTC, when set.",
+    has_paid_sales: "Whether the event has any paid sales.",
+    has_gts_tax: "Whether Eventbrite flagged GTS tax in this breakdown.",
+    fee_components: "Individual fees included in the total.",
+    shipping_components: "Individual shipping charges.",
+    tax_components: "Individual taxes included in the total.",
+    collect_before_payment:
+        "Whether the attendee answers this question before payment.",
+    enable_sms_marketing_consent:
+        "Whether the question offers consent to SMS marketing.",
+    collect_questions_after_payment:
+        "Whether buyers answer registration questions after payment.",
+    display_restrictions: "Rules limiting when this content is visible.",
+    waitlist_held: "Places reserved for the waitlist.",
+    hidden_currently:
+        "Whether the ticket is hidden at the time of the request.",
+    payment_constraints: "Restrictions on how this ticket can be purchased.",
+    early_access_purchase_windows: "Whether early access periods apply.",
+    ticket_options_range: "Available options for this ticket variant.",
+    is_bogo_ticket: "Whether a buy-one-get-one offer applies.",
+    ticket_requirement_mode: "How purchase requirements apply to the variant.",
     quantity: "Number of items included.",
     quantity_total: "Total inventory allocated.",
     quantity_pending: "Quantity reserved by pending orders.",

@@ -8,6 +8,8 @@ export const modelDescriptions: Record<string, string> = {
     Barcode: "A ticket barcode and its current check-in status.",
     BasicInventoryInfo: "Inventory features configured for an event.",
     CapacityTier: "Event capacity, ticket quantities, and holds.",
+    DefaultQuestion: "Settings for a single built-in registration field.",
+    DisplaySettings: "Visibility and terminology for an event listing.",
     Category: "A broad event subject and its subcategories.",
     ContentPage: "A version of the content displayed on an event page.",
     Costs: "Breakdown of the amount paid, fees, taxes, and discounts.",
@@ -36,6 +38,8 @@ export const modelDescriptions: Record<string, string> = {
     SeatMap: "A seating layout that can be copied to an event.",
     Subcategory: "An event subject within a parent category.",
     Team: "A group of attendees registered together for an event.",
+    NullableText:
+        "Optional text and HTML content. Both values can be null when no message is configured.",
     Text: "Plain text and HTML representations of the same content.",
     TextOverride: "A replacement for a default Eventbrite message.",
     TicketBuyerSettings:

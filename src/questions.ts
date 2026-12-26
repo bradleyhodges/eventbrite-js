@@ -27,6 +27,8 @@ export interface Question extends Resource {
     required: boolean;
     type: string;
     respondent?: string;
+    collect_before_payment?: boolean | null;
+    enable_sms_marketing_consent?: boolean | null;
     waiver?: string;
     choices?: {
         id: string;
@@ -46,6 +48,12 @@ export interface Question extends Resource {
     group_id?: string;
     group_display_header?: string;
     default_value?: string | null;
+}
+
+/** A built-in field can omit its label and type on a direct lookup. */
+export interface DefaultQuestion extends Omit<Question, "question" | "type"> {
+    question: Text | null;
+    type: string | null;
 }
 
 type QuestionOptions = Controls & { event: string; question: string };
@@ -135,12 +143,10 @@ export class DefaultQuestionsApi extends CollectionService<
         };
     }
 
-    /** Look up a built-in field such as `email` under the native `question` key. */
-    get(
-        options: QuestionOptions,
-    ): Promise<EventbriteResult<{ question: Question }>> {
+    /** Look up a built-in field by ID. Use the list to read its label and input type. */
+    get(options: QuestionOptions): Promise<EventbriteResult<DefaultQuestion>> {
         return toResult(() =>
-            this.api.get<{ question: Question }>(
+            this.api.get<DefaultQuestion>(
                 path`/events/${options.event}/canned_questions/${options.question}/`,
                 options,
             ),

@@ -140,6 +140,7 @@ export const readContracts = async (): Promise<{
         strict: true,
         types: ["node"],
         skipLibCheck: true,
+        resolveJsonModule: true,
         noUncheckedIndexedAccess: true,
     });
     const diagnostics = ts.getPreEmitDiagnostics(program);
@@ -691,6 +692,7 @@ const pageSchema = (
 ): Schema => {
     const properties: Record<string, Schema> = { [key]: rows };
     if (key !== "seatmaps") properties.pagination = pagination;
+    if (key === "ticket_classes") properties.waitlist_held = { type: "number" };
     if (key === "fee_rates")
         Object.assign(properties, registry.components.Pagination?.properties);
     if (["formats", "categories", "subcategories"].includes(key))

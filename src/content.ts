@@ -18,7 +18,9 @@ export interface DisplayInput {
     terminology?: "tickets_vertical" | "endurance_vertical";
 }
 
-export type DisplaySettings = DisplayInput;
+export interface DisplaySettings extends DisplayInput {
+    resource_uri?: string;
+}
 
 export class DisplaySettingsApi extends ResourceApi {
     /** Inspect event listing visibility and terminology. */
@@ -84,17 +86,18 @@ export interface ContentInput {
 
 export type ContentModule = {
     id: string;
-    layout?: string;
+    layout?: string | null;
+    display_restrictions?: unknown[];
     semantic_purpose?: string;
     timed_display?: {
         absolute_start_utc?: string;
         absolute_end_utc?: string;
         relative_start?: number;
         relative_end?: number;
-    };
+    } | null;
     resource_uris?: Record<string, string>;
 } & (
-    | { type: "text"; data: TextData }
+    | { type: "text"; data: TextData & { display_restrictions?: unknown[] } }
     | {
           type: "image";
           data: {
@@ -122,7 +125,7 @@ export type ContentModule = {
 );
 
 export interface ContentPage {
-    access_type?: "private" | "public";
+    access_type?: "private" | "public" | "not-apply";
     modules: ContentModule[];
     widgets?: unknown[];
     page_version_number: string;

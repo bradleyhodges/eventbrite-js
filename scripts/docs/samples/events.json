@@ -1,0 +1,373 @@
+{
+    "events.get": {
+        "name": {
+            "text": "Perth Community Robotics Workshop",
+            "html": "Perth Community Robotics Workshop"
+        },
+        "description": {
+            "text": "Build a small robot and test it on the obstacle course.",
+            "html": "<p>Build a small robot and test it on the obstacle course.</p>"
+        },
+        "url": "https://www.eventbrite.com.au/e/perth-community-robotics-workshop-tickets-2000000123456",
+        "start": {
+            "timezone": "Australia/Perth",
+            "utc": "2030-03-01T00:00:00Z",
+            "local": "2030-03-01T08:00:00"
+        },
+        "end": {
+            "timezone": "Australia/Perth",
+            "utc": "2030-03-01T02:00:00Z",
+            "local": "2030-03-01T10:00:00"
+        },
+        "organization_id": "100000001234",
+        "created": "2026-12-01T04:00:00Z",
+        "changed": "2026-12-15T04:00:00Z",
+        "capacity": 112,
+        "capacity_is_custom": false,
+        "status": "live",
+        "currency": "AUD",
+        "listed": false,
+        "shareable": false,
+        "invite_only": false,
+        "online_event": false,
+        "show_remaining": false,
+        "tx_time_limit": 1200,
+        "hide_start_date": false,
+        "hide_end_date": false,
+        "locale": "en_US",
+        "is_locked": false,
+        "privacy_setting": "unlocked",
+        "is_series": false,
+        "is_series_parent": false,
+        "inventory_type": "reserved",
+        "is_reserved_seating": true,
+        "show_pick_a_seat": true,
+        "show_seatmap_thumbnail": true,
+        "show_colors_in_seatmap_thumbnail": true,
+        "source": "coyote",
+        "is_free": true,
+        "version": null,
+        "summary": "Build a small robot and test it on the obstacle course.",
+        "facebook_event_id": null,
+        "has_paid_sales": false,
+        "logo_id": null,
+        "organizer_id": "100000005678",
+        "venue_id": "700000001234",
+        "category_id": "102",
+        "subcategory_id": "2004",
+        "format_id": "100",
+        "id": "2000000123456",
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/",
+        "is_externally_ticketed": false,
+        "organizer": {
+            "description": {
+                "text": null,
+                "html": null
+            },
+            "long_description": {
+                "text": null,
+                "html": null
+            },
+            "resource_uri": "https://www.eventbriteapi.com/v3/organizers/100000005678/",
+            "_type": "organizer",
+            "id": "100000005678",
+            "name": "Community Makers",
+            "url": "https://www.eventbrite.com.au/o/community-makers-100000005678",
+            "num_past_events": 0,
+            "num_future_events": 0,
+            "organization_id": "100000001234",
+            "disable_marketing_opt_in": false,
+            "logo_id": null
+        },
+        "venue": {
+            "address": {
+                "address_1": "12 Example Street",
+                "address_2": "",
+                "city": "Perth",
+                "region": "WA",
+                "postal_code": "6000",
+                "country": "AU",
+                "latitude": "-31.9523",
+                "longitude": "115.8613",
+                "localized_address_display": "12 Example Street, Perth, WA 6000, Australia",
+                "localized_area_display": "Perth, WA",
+                "localized_multi_line_address_display": [
+                    "12 Example Street",
+                    "Perth, WA 6000, Australia"
+                ]
+            },
+            "resource_uri": "https://www.eventbriteapi.com/v3/venues/700000001234/",
+            "id": "700000001234",
+            "age_restriction": null,
+            "capacity": null,
+            "name": "Riverside Community Hall",
+            "latitude": "-31.9523",
+            "longitude": "115.8613"
+        },
+        "logo": null,
+        "published": "2026-12-15T04:00:00Z"
+    },
+    "events.description": {
+        "description": "<p>Build a small robot and test it on the obstacle course.</p>"
+    },
+    "displaySettings.get": {
+        "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/display_settings/",
+        "show_start_date": true,
+        "show_end_date": true,
+        "show_start_end_time": true,
+        "show_timezone": true,
+        "show_map": true,
+        "show_remaining": false,
+        "show_organizer_facebook": false,
+        "show_organizer_twitter": false,
+        "show_facebook_friends_going": false,
+        "terminology": "tickets_vertical"
+    },
+    "structuredContent.published": {
+        "resource_uris": {
+            "self": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/",
+            "add_module": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/module/",
+            "preview_module": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/module/preview/"
+        },
+        "access_type": "not-apply",
+        "has_autogenerated_content": true,
+        "hide_virtual_venue_content": false,
+        "page_version_number": "2",
+        "purpose": "listing",
+        "modules": [
+            {
+                "resource_uris": {
+                    "self": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/module/105/"
+                },
+                "id": "105",
+                "type": "text",
+                "layout": null,
+                "data": {
+                    "body": {
+                        "alignment": "left",
+                        "text": "<p>Build a small robot and test it on the obstacle course.</p>"
+                    },
+                    "display_restrictions": []
+                },
+                "semantic_purpose": "",
+                "timed_display": null,
+                "display_restrictions": []
+            }
+        ],
+        "widgets": [
+            {
+                "id": "",
+                "type": "parking",
+                "data": {
+                    "availability": "free"
+                },
+                "resource_url": {
+                    "relative": "/events/2000000123456/parking/",
+                    "absolute": "https://www.eventbriteapi.com/v3/events/2000000123456/parking/"
+                }
+            }
+        ],
+        "pagination": {
+            "object_count": 100,
+            "page_number": 1,
+            "page_size": 100,
+            "page_count": 1
+        }
+    },
+    "structuredContent.working": {
+        "resource_uris": {
+            "self": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/",
+            "add_module": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/module/",
+            "preview_module": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/module/preview/"
+        },
+        "access_type": "not-apply",
+        "has_autogenerated_content": true,
+        "hide_virtual_venue_content": false,
+        "page_version_number": "2",
+        "purpose": "listing",
+        "modules": [
+            {
+                "resource_uris": {
+                    "self": "https://www.eventbriteapi.com/v3/events/2000000123456/structured_content/2/module/105/"
+                },
+                "id": "105",
+                "type": "text",
+                "layout": null,
+                "data": {
+                    "body": {
+                        "text": "<p>Build a small robot and test it on the obstacle course.</p>",
+                        "alignment": "left"
+                    },
+                    "display_restrictions": []
+                },
+                "semantic_purpose": "",
+                "timed_display": null,
+                "display_restrictions": []
+            }
+        ],
+        "widgets": [
+            {
+                "id": "",
+                "type": "parking",
+                "data": {
+                    "availability": "free"
+                },
+                "resource_url": null
+            }
+        ],
+        "pagination": {
+            "object_count": 100,
+            "page_number": 1,
+            "page_size": 100,
+            "page_count": 1
+        }
+    },
+    "events.list.organization": {
+        "events": [
+            {
+                "name": {
+                    "text": "Perth Community Robotics Workshop",
+                    "html": "Perth Community Robotics Workshop"
+                },
+                "description": {
+                    "text": "Build a small robot and test it on the obstacle course.",
+                    "html": "<p>Build a small robot and test it on the obstacle course.</p>"
+                },
+                "url": "https://www.eventbrite.com.au/e/perth-community-robotics-workshop-tickets-2000000123456",
+                "start": {
+                    "timezone": "Australia/Perth",
+                    "utc": "2030-03-01T00:00:00Z",
+                    "local": "2030-03-01T08:00:00"
+                },
+                "end": {
+                    "timezone": "Australia/Perth",
+                    "utc": "2030-03-01T02:00:00Z",
+                    "local": "2030-03-01T10:00:00"
+                },
+                "organization_id": "100000001234",
+                "created": "2026-12-01T04:00:00Z",
+                "changed": "2026-12-15T04:00:00Z",
+                "capacity": 112,
+                "capacity_is_custom": false,
+                "status": "live",
+                "currency": "AUD",
+                "listed": false,
+                "shareable": false,
+                "invite_only": false,
+                "online_event": false,
+                "show_remaining": false,
+                "tx_time_limit": 1200,
+                "hide_start_date": false,
+                "hide_end_date": false,
+                "locale": "en_US",
+                "is_locked": false,
+                "privacy_setting": "unlocked",
+                "is_series": false,
+                "is_series_parent": false,
+                "inventory_type": "reserved",
+                "is_reserved_seating": true,
+                "show_pick_a_seat": true,
+                "show_seatmap_thumbnail": true,
+                "show_colors_in_seatmap_thumbnail": true,
+                "source": "coyote",
+                "is_free": true,
+                "version": null,
+                "summary": "Build a small robot and test it on the obstacle course.",
+                "facebook_event_id": null,
+                "has_paid_sales": false,
+                "logo_id": null,
+                "organizer_id": "100000005678",
+                "venue_id": "700000001234",
+                "category_id": "102",
+                "subcategory_id": "2004",
+                "format_id": "100",
+                "id": "2000000123456",
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/",
+                "is_externally_ticketed": false,
+                "logo": null,
+                "published": "2026-12-15T04:00:00Z"
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "page_number": 1,
+            "page_size": 10,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    },
+    "events.list.venue": {
+        "events": [
+            {
+                "name": {
+                    "text": "Perth Community Robotics Workshop",
+                    "html": "Perth Community Robotics Workshop"
+                },
+                "description": {
+                    "text": "Build a small robot and test it on the obstacle course.",
+                    "html": "<p>Build a small robot and test it on the obstacle course.</p>"
+                },
+                "url": "https://www.eventbrite.com.au/e/perth-community-robotics-workshop-tickets-2000000123456",
+                "start": {
+                    "timezone": "Australia/Perth",
+                    "utc": "2030-03-01T00:00:00Z",
+                    "local": "2030-03-01T08:00:00"
+                },
+                "end": {
+                    "timezone": "Australia/Perth",
+                    "utc": "2030-03-01T02:00:00Z",
+                    "local": "2030-03-01T10:00:00"
+                },
+                "organization_id": "100000001234",
+                "created": "2026-12-01T04:00:00Z",
+                "changed": "2026-12-15T04:00:00Z",
+                "capacity": 112,
+                "capacity_is_custom": false,
+                "status": "live",
+                "currency": "AUD",
+                "listed": false,
+                "shareable": false,
+                "invite_only": false,
+                "online_event": false,
+                "show_remaining": false,
+                "tx_time_limit": 1200,
+                "hide_start_date": false,
+                "hide_end_date": false,
+                "locale": "en_US",
+                "is_locked": false,
+                "privacy_setting": "unlocked",
+                "is_series": false,
+                "is_series_parent": false,
+                "inventory_type": "reserved",
+                "is_reserved_seating": true,
+                "show_pick_a_seat": true,
+                "show_seatmap_thumbnail": true,
+                "show_colors_in_seatmap_thumbnail": true,
+                "source": "coyote",
+                "is_free": true,
+                "version": null,
+                "summary": "Build a small robot and test it on the obstacle course.",
+                "facebook_event_id": null,
+                "has_paid_sales": false,
+                "logo_id": null,
+                "organizer_id": "100000005678",
+                "venue_id": "700000001234",
+                "category_id": "102",
+                "subcategory_id": "2004",
+                "format_id": "100",
+                "id": "2000000123456",
+                "resource_uri": "https://www.eventbriteapi.com/v3/events/2000000123456/",
+                "is_externally_ticketed": false,
+                "logo": null,
+                "published": "2026-12-15T04:00:00Z"
+            }
+        ],
+        "pagination": {
+            "object_count": 1,
+            "page_number": 1,
+            "page_size": 50,
+            "page_count": 1,
+            "has_more_items": false
+        }
+    }
+}

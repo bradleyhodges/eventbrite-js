@@ -67,9 +67,9 @@ returns `data: null` in the SDK. See [Errors](/docs/errors) for unsuccessful res
 
 The contract covers 99 HTTP operations represented by 101 request examples. Three inventory-tier writes share one POST path. Subscription management uses the API, while incoming webhook notifications go to your callback. The OpenAPI document describes incoming deliveries separately.
 
-The examples use synthetic data checked locally. Availability and permissions depend on the connected account. Compare the [Eventbrite reference](https://www.eventbrite.com/platform/new/api) and [published API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib) when confirming provider behaviour.
+Example responses are anonymised Eventbrite reads. Illustrative responses show writes and other requests without a verified success. A shortened page keeps the original pagination fields. Availability and permissions depend on the connected account. Compare the [Eventbrite reference](https://www.eventbrite.com/platform/new/api) and [published API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib) when confirming provider behaviour.
 
-- Individual [default-question operations](/docs/api-reference/default-questions) retain the plural `/events/` path and a trailing slash. The provider's published form differs. Check whether `include_all` is required when listing questions.
+- Individual [default-question operations](/docs/api-reference/default-questions) retain the plural `/events/` path and a trailing slash. The provider's published form differs. The test event accepted both a list request without `include_all` and one with `include_all=true`.
 - [Pricing](/docs/api-reference/pricing) uses `/pricing/fee_rates/` with a trailing slash. The published reference omits it.
 - Confirm the [member response](/docs/api-reference/members) and access to restricted [balances](/docs/api-reference/balance) and [refunds](/docs/api-reference/orders) with an authorised account before relying on them.
 

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import type { Field } from "../../docs/src/lib/reference-types";
-import { createClient } from "../../src";
+import {
+    createClient,
+    type EventbriteClient,
+    EventbriteError,
+} from "../../src";
+import { CollectionService } from "../../src/baseApi";
 import type { Contract } from "./contracts";
 import {
     anchor,
@@ -14,6 +19,12 @@ import {
 } from "./directory";
 import { fields, inputs, label, returns } from "./fields";
 import { block, type Page } from "./page";
+import {
+    excerptSizes,
+    type RecordedError,
+    recorded,
+    recordedErrors,
+} from "./samples";
 import type { Schema } from "./schemas";
 
 type Models = Record<string, Schema>;
@@ -25,76 +36,102 @@ const status = (contract: Contract): number =>
     contract.id === "ticketGroups.setForTicketClass" ? 204 : 200;
 const success = "if (error) throw error;";
 
-/**
- * Exercise a full first page for the attendee walkthrough without changing the route suite's fixture.
- *
- * @param contract - Checked method and native request, including the one-row example.
- *
- * @returns The original contract or a copy with 50 of 123 fictional registrations.
- */
-export const withWalkthrough = (contract: Contract): Contract => {
-    if (contract.operationId !== "attendees.list.event") return contract;
-    const { route } = contract;
-    const seed = route.response;
-    assert(seed && "attendees" in seed && Array.isArray(seed.attendees));
-    const [first] = seed.attendees;
-    assert(first && typeof first === "object");
+/** Use a specific captured response in place of the route test's minimal fixture. */
+export const withResponseExample = (contract: Contract): Contract => {
+    const { route, operationId } = contract;
+    const response = recorded[operationId];
+    if (response) return { ...contract, route: { ...route, response } };
+    if (operationId !== "attendees.list.organization") return contract;
 
-    // Keep the first registration consistent with the single-attendee and order lookups
-    const attendees = Array.from({ length: 50 }, (_, index) =>
-        index === 0
-            ? first
-            : {
-                  ...first,
-                  id: String(1000 + index),
-                  order_id: String(2000 + index),
-              },
-    );
+    // The test event has a single attendee. Use the organisation example to explain
+    // multiple pages, storing only the first registration displayed in the excerpt.
     const pagination = {
         page_number: 1,
-        page_size: attendees.length,
+        page_size: 50,
         page_count: 3,
         object_count: 123,
         has_more_items: true,
     };
     return {
         ...contract,
-        route: { ...route, response: { ...seed, attendees, pagination } },
+        route: { ...route, response: { ...route.response, pagination } },
     };
 };
 
-/** Abbreviate long lists for display only after the client has processed all rows. */
+interface ResponseBlock {
+    title: string;
+    json: string;
+}
+
+/** Report an excerpt's original page length independently of the total number of matches. */
 const responseBlock = (
+    contract: Contract,
     result: unknown,
-    title = "Example response",
     key = "data",
-): { title: string; json: string } => {
-    if (result && typeof result === "object") {
-        const rows: unknown = Reflect.get(result, key);
-        if (Array.isArray(rows) && rows.length > 5) {
-            const excerpt = { ...result, [key]: rows.slice(0, 1) };
-            return {
-                title: `${title} · 1 of ${rows.length} rows`,
-                json: json(excerpt),
-            };
-        }
+    firstValue = false,
+): ResponseBlock => {
+    const id = contract.operationId;
+    const walkthrough = id === "attendees.list.organization";
+    const title = firstValue ? "First value" : "Example response";
+    const length = walkthrough ? 50 : excerptSizes[id];
+    if (
+        length &&
+        result &&
+        typeof result === "object" &&
+        Array.isArray(Reflect.get(result, key))
+    ) {
+        return {
+            title: `${title} · 1 of ${length} rows${walkthrough ? " (illustrative)" : ""}`,
+            json: json(result),
+        };
     }
+    return {
+        title: recorded[id]
+            ? title
+            : firstValue
+              ? "Illustrative first value"
+              : "Illustrative response",
+        json: json(result),
+    };
+};
+
+/** Keep reference builds offline, including pagination helpers and provider failures. */
+const replay = (
+    contract: Contract,
+    failure?: RecordedError,
+): EventbriteClient =>
+    createClient({
+        token: "example",
+        fetch: async () => {
+            if (failure)
+                return Response.json(failure, { status: failure.status_code });
+            const { response } = contract.route;
+            return response === null
+                ? new Response(null, { status: status(contract) })
+                : Response.json(response);
+        },
+    });
+
+/** Render a recorded failure either directly or through the same method as the success. */
+const errorBlock = async (
+    contract: Contract,
+    sdk: boolean,
+): Promise<ResponseBlock | undefined> => {
+    const failure = recordedErrors[contract.operationId];
+    if (!failure) return;
+    const title = `Recorded error · HTTP ${failure.status_code}`;
+    if (!sdk) return { title, json: json(failure) };
+    const result = await contract.route.invoke(replay(contract, failure));
+    assert(result.error instanceof EventbriteError);
+    assert.equal(result.error.code, failure.error);
+    assert.equal(result.error.status, failure.status_code);
     return { title, json: json(result) };
 };
 
-/** Run the exact example against a local response. No credentials or outbound requests are involved. */
+/** Check the service projection against this scope's exact native response. */
 const example = async (contract: Contract): Promise<Result> => {
     const { route } = contract;
-    const client = createClient({
-        token: "example",
-        fetch: async () =>
-            route.response === null
-                ? new Response(null, { status: status(contract) })
-                : Response.json(route.response),
-    });
-
-    // Keep the service projection tied to this exact scope's native response
-    const result = await route.invoke(client);
+    const result = await route.invoke(replay(contract));
     assert.equal(result.error, null, contract.operationId);
     const native = route.response;
     if (route.collection)
@@ -147,28 +184,42 @@ export const sdkEntry = async (
             ["Returns", returns(models, contract)],
         ],
         links: related.join(" · "),
-        code: [block("ts", title, code), responseBlock(result)],
+        code: [
+            block("ts", title, code),
+            responseBlock(contract, result),
+            await errorBlock(contract, true),
+        ],
     });
     return result;
 };
 
 /** Use one page as a bounded, reproducible example for all three traversal modes. */
-export const helpers = (
+export const helpers = async (
     page: Page,
     contract: Contract,
-    result: Result,
     models: Models,
-): string[] => {
+): Promise<string[]> => {
     const { group, route, options } = contract;
     const type = label(
         contract.response?.properties?.[route.collection ?? ""]?.items ?? {},
     );
     const noun = services[group]?.[0].toLowerCase() ?? group;
-    assert(Array.isArray(result.data) && result.data.length > 0);
+    const service: unknown = Reflect.get(replay(contract), group);
+    assert(service instanceof CollectionService, group);
+    const input = { ...options, maxPages: 1 };
+    const collection = await service.iterate(input);
+    assert.equal(collection.error, null, contract.operationId);
+    const pageResult = await service.pages(input).next();
+    assert(!pageResult.done);
+    const firstPage = pageResult.value;
+    assert.deepEqual(collection.data, firstPage.data);
+    const rows: unknown[] = [];
+    for await (const item of service.stream(input)) rows.push(item);
+    assert.deepEqual(rows, firstPage.data);
     const methods: string[] = [];
     for (const mode of ["iterate", "stream", "pages"]) {
         const id = `${group}.${mode}`;
-        const call = `eventbrite.${id}(${format({ ...options, maxPages: 1 })})`;
+        const call = `eventbrite.${id}(${format(input)})`;
         const collect = mode === "iterate";
         const row = mode === "stream";
         const value = row ? "record" : "page";
@@ -185,11 +236,7 @@ export const helpers = (
         const code = collect
             ? `const { data, error } = await ${call};\n\n${success}`
             : `for await (const ${value} of ${call}) {\n  console.log(${row ? "record" : "page.data.length"});\n}`;
-        const output = collect
-            ? { ...result, meta: { ...Object(result.meta), pagesFetched: 1 } }
-            : row
-              ? result.data[0]
-              : result;
+        const output = collect ? collection : row ? rows[0] : firstPage;
         page.heading(`${id}()`, anchor(id));
         page.grid({
             title,
@@ -239,10 +286,13 @@ export const helpers = (
             links: `[List parameters](${sdkLink(contract.id)}) · [HTTP request](${apiLink(contract)}) · [Pagination](/docs/pagination)`,
             code: [
                 block("ts", title, code),
-                responseBlock(
-                    output,
-                    collect ? "Example response" : "First value",
-                ),
+                row && !rows.length
+                    ? block(
+                          "text",
+                          "Empty stream",
+                          "The stream completes without yielding a record.",
+                      )
+                    : responseBlock(contract, output, "data", !collect),
             ],
         });
         methods.push(id);
@@ -318,7 +368,7 @@ export const companion = (
                 ? "[Upload grant](/docs/api-reference/media#media-prepare-upload)"
                 : `[List options](${sdkLink(contract.id)})`) +
             ` · [HTTP request](${apiLink(contract)})`,
-        code: [block("ts", title, code), responseBlock(result)],
+        code: [block("ts", title, code), responseBlock(contract, result)],
     });
     return id;
 };
@@ -339,12 +389,12 @@ const curl = (contract: Contract): string => {
 };
 
 /** Preserve the native envelope, including literal dotted keys and the three inventory writes. */
-export const httpEntry = (
+export const httpEntry = async (
     page: Page,
     contract: Contract,
     models: Models,
     first: boolean,
-): void => {
+): Promise<void> => {
     const method = contract.method.toUpperCase();
     const path = `/v3${contract.path}`;
     if (first) page.heading(`${method} ${path}`, httpAnchor(contract));
@@ -369,12 +419,12 @@ export const httpEntry = (
         contract.route.response === null
             ? block(
                   "http",
-                  "Example response",
+                  "Illustrative response",
                   `HTTP/1.1 ${status(contract)} ${status(contract) === 204 ? "No Content" : "OK"}`,
               )
             : responseBlock(
+                  contract,
                   contract.route.response,
-                  "Example response",
                   contract.route.collection,
               );
     // One native operation may support more than one public method
@@ -433,6 +483,10 @@ export const httpEntry = (
             ],
         ],
         links: links.join(" · "),
-        code: [block("bash", "Request", curl(contract)), body],
+        code: [
+            block("bash", "Request", curl(contract)),
+            body,
+            await errorBlock(contract, false),
+        ],
     });
 };

@@ -15,7 +15,14 @@ import {
     type EventbriteResult,
     toResult,
 } from "./result";
-import type { Deleted, Html, Money, Resource, Strings, Text } from "./types";
+import type {
+    Deleted,
+    Html,
+    Money,
+    NullableText,
+    Resource,
+    Strings,
+} from "./types";
 
 export interface TicketInput {
     name?: string;
@@ -63,14 +70,17 @@ export interface TicketClass extends Resource {
     image_id?: string | null;
     description?: string | null;
     cost?: Money | null;
-    fee?: Money;
-    tax?: Money;
-    actual_cost?: Money;
-    actual_fee?: Money;
+    fee?: Money | null;
+    tax?: Money | null;
+    actual_cost?: Money | null;
+    actual_fee?: Money | null;
     sorting?: number | null;
     capacity?: number | null;
     quantity_total?: number | null;
     quantity_sold?: number | null;
+    quantity_pending?: number;
+    waitlist_held?: number;
+    sales_end_relative?: TicketInput["sales_end_relative"] | null;
     donation?: boolean | null;
     free?: boolean | null;
     include_fee?: boolean | null;
@@ -88,8 +98,12 @@ export interface TicketClass extends Resource {
     auto_hide?: boolean | null;
     auto_hide_before?: string | null;
     auto_hide_after?: string | null;
-    has_pdf_ticket?: boolean;
+    has_pdf_ticket?: boolean | null;
     hidden?: boolean | null;
+    hidden_currently?: boolean;
+    early_access_purchase_windows?: boolean;
+    ticket_parent_id?: string | null;
+    payment_constraints?: unknown[];
     order_confirmation_message?: string | null;
     delivery_methods?: string[] | null;
     inventory_tier_id?: string | null;
@@ -100,7 +114,19 @@ export interface TicketClass extends Resource {
     variants?: TicketVariant[];
 }
 
-export interface TicketVariant extends Resource {
+export interface TicketVariant extends Partial<Resource> {
+    include_fee?: boolean;
+    currency?: string;
+    fee_components?: unknown[];
+    shipping_components?: unknown[];
+    tax_components?: unknown[];
+    ticket_options_range?: unknown[];
+    checkout_group_id?: string;
+    payment_constraints?: unknown[];
+    hide_sale_dates?: boolean;
+    is_bogo_ticket?: boolean;
+    early_access_purchase_windows?: boolean;
+    ticket_requirement_mode?: string | null;
     name: string | null;
     category?: string;
     display_name?: string;
@@ -366,17 +392,19 @@ export interface TicketBuyerInput {
 }
 
 export interface TicketBuyerSettings {
+    resource_uri?: string;
+    collect_questions_after_payment?: boolean;
     event_id: string;
-    confirmation_message?: Text;
-    instructions?: Text;
+    confirmation_message?: NullableText;
+    instructions?: NullableText;
     refund_request_enabled?: boolean;
     redirect_url?: string | null;
-    sales_ended_message?: Text;
+    sales_ended_message?: NullableText;
     allow_attendee_update?: boolean;
     survey_name?: string;
-    survey_info?: Text;
+    survey_info?: NullableText;
     survey_time_limit?: number;
-    survey_respondent?: string[];
+    survey_respondent?: string | string[];
     survey_ticket_classes?: string[];
 }
 

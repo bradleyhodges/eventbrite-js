@@ -122,3 +122,9 @@ export interface Html {
 export interface Text extends Html {
     text: string;
 }
+
+/** An unconfigured description can have null values for both representations. */
+export interface NullableText {
+    text: string | null;
+    html: string | null;
+}

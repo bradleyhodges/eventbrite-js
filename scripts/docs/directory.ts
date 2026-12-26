@@ -238,7 +238,7 @@ const guidance: Record<string, string> = {
         "Pass a series ID alone to read individual occurrences.",
     "attendees.list.event": "Loads one page of attendees for an event.",
     "attendees.list.organization":
-        "Pass an organisation ID without an event or team to read registrations across events.",
+        "Pass an organisation ID without an event or team to read registrations across events. This example illustrates the first page of 123 registrations.",
     "attendees.list.team":
         "Supply both the event and its team. Keep event-only filters on the event route.",
     "orders.list.organization":
@@ -252,7 +252,9 @@ const guidance: Record<string, string> = {
     "discounts.list":
         "Include `event_id` only for event scope, where it is required. Choose either `code` or `code_filter`.",
     "defaultQuestions.list":
-        "Send `include_all` explicitly to include or exclude fields absent from the form. The SDK allows omission. Whether the provider requires this flag needs live verification.",
+        "Set `include_all: true` to see fields absent from the form. The test event returned 22 fields with this option and three when it was omitted.",
+    "defaultQuestions.get":
+        "Look up a built-in field by ID. On the test event, `first_name` returned settings with a null label and type. Looking up `email` returned HTTP 404 even though it appeared in the list.",
     "seatMaps.list":
         "Read every layout in one response. There are no page controls.",
     "pricing.list":

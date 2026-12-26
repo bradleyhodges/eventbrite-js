@@ -7,6 +7,8 @@ import type { User } from "./users";
 export interface Organization extends Resource {
     name: string;
     image_id?: string | null;
+    created?: string;
+    parent_id?: string | null;
     locale?: string | null;
     vertical?: "Default" | "Music";
 }

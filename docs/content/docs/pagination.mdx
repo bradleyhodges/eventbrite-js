@@ -53,7 +53,7 @@ console.log({
 | [Organisation events](/docs/sdk-reference/events) and [discount search](/docs/sdk-reference/discounts) | A positive integer `limit` becomes `page_size`. Eventbrite can apply its own limits. |
 | [Roles](/docs/sdk-reference/roles) | Use `continuation` only. Omit `page` and `limit`. |
 | [Seat maps](/docs/sdk-reference/seat-maps) | One response contains all matches. Omit all three controls. |
-| Other standard collections | Omit `limit` or pass `50` to use the fixed default. The SDK omits `page_size`. |
+| Other standard collections | Omit `limit` or pass `50`. The SDK omits `page_size`. Eventbrite determines the page size, which can differ between collections. |
 
 For example, `attendees.list({ event: "123456789", limit: 20 })` returns `error.code === "UNSUPPORTED_PAGE_SIZE"` before a network call. To take just 20 rows, stop a stream after the twentieth record.
 

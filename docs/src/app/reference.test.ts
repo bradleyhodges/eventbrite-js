@@ -18,6 +18,22 @@ const section = (pages: Map<string, string>, link: string): string => {
     return block;
 };
 
+/** Parse the displayed JSON so a matching string in a field description cannot pass a test. */
+const responses = async (
+    group: string,
+    section = "sdk-reference",
+): Promise<unknown[]> => {
+    const page = source.getPage([section, group]);
+    if (!page) throw new Error(`Missing ${section}/${group}`);
+    const text = await getLLMText(page);
+    return Array.from(
+        text.matchAll(
+            /^```json title="(?:Example response|Recorded error)[^"]*" lineNumbers\r?\n([\s\S]+?)\r?\n```/gm,
+        ),
+        ([, body]) => JSON.parse(body ?? ""),
+    );
+};
+
 describe("paired references", () => {
     it("connects every OpenAPI variant to the matching SDK and HTTP examples in both directions", async () => {
         const pages = new Map<string, string>();
@@ -78,5 +94,90 @@ describe("paired references", () => {
         expect(http).toContain("Example response · 1 of 50 rows");
         expect(http).toContain('"object_count": 123,');
         expect(http).not.toContain("page_size=");
+
+        const [event] = await responses("attendees");
+        const [native] = await responses("attendees", "api-reference");
+        const rows = z
+            .object({ attendees: z.array(z.unknown()) })
+            .parse(native).attendees;
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({
+            quantity: 1,
+            release_time_utc: null,
+            profile: { email: "morgan.lee@example.org" },
+            barcodes: [{ barcode: "EXAMPLE-NOT-VALID", status: "unused" }],
+            costs: { gross: { currency: "AUD", value: 0 } },
+        });
+        expect(event).toMatchObject({
+            data: rows,
+            error: null,
+            count: 1,
+            meta: { limit: 50, total: 1, hasMore: false },
+        });
+    });
+
+    it("distinguishes an expanded order from its list entry", async () => {
+        const orders = await responses("orders");
+        const list = z
+            .object({
+                data: z.array(
+                    z.object({ costs: z.record(z.string(), z.unknown()) }),
+                ),
+            })
+            .parse(orders[0]);
+        expect(list.data[0]?.costs).not.toHaveProperty("fee_components");
+        expect(orders).toContainEqual(
+            expect.objectContaining({
+                data: expect.objectContaining({
+                    costs: expect.objectContaining({
+                        fee_components: [],
+                        has_gts_tax: false,
+                    }),
+                    attendees: [
+                        expect.objectContaining({
+                            quantity: 1,
+                            checked_in: false,
+                        }),
+                    ],
+                }),
+            }),
+        );
+    });
+
+    it("retains provider page sizes, missing totals and empty collections", async () => {
+        expect((await responses("inventory-tiers"))[0]).toMatchObject({
+            count: 2,
+            meta: { limit: 200 },
+        });
+        expect((await responses("default-questions"))[0]).toMatchObject({
+            count: 22,
+            meta: { limit: 10000 },
+        });
+        expect((await responses("formats"))[0]).toMatchObject({
+            count: null,
+            meta: { limit: null, locale: "en_US" },
+        });
+        expect((await responses("discounts"))[0]).toMatchObject({
+            count: 0,
+            data: [],
+        });
+        const discounts = source.getPage(["sdk-reference", "discounts"]);
+        if (!discounts) throw new Error("Missing discounts page");
+        expect(await getLLMText(discounts)).toContain(
+            "The stream completes without yielding a record.",
+        );
+    });
+
+    it("shows observed errors separately from illustrative successes", async () => {
+        expect((await responses("reports"))[0]).toMatchObject({
+            data: null,
+            error: { code: "NOT_AUTHORIZED", status: 403 },
+            count: null,
+            meta: null,
+        });
+        expect((await responses("teams", "api-reference"))[0]).toMatchObject({
+            error: "NOT_FOUND",
+            status_code: 404,
+        });
     });
 });

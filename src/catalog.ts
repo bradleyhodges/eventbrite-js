@@ -98,12 +98,12 @@ export class CategoriesApi extends CollectionService<Category, PageOptions> {
         };
     }
 
-    /** Resolve an event's subject classification under the native `category` key. */
+    /** Resolve an event's subject classification by category ID. */
     get(
         options: Controls & { category: string },
-    ): Promise<EventbriteResult<{ category: Category }>> {
+    ): Promise<EventbriteResult<Category>> {
         return toResult(() =>
-            this.api.get<{ category: Category }>(
+            this.api.get<Category>(
                 path`/categories/${options.category}/`,
                 options,
             ),
@@ -127,9 +127,9 @@ export class SubcategoriesApi extends CollectionService<
     /** Resolve the `subcategory` record and any included parent category. */
     get(
         options: Controls & { subcategory: string },
-    ): Promise<EventbriteResult<{ subcategory: Subcategory }>> {
+    ): Promise<EventbriteResult<Subcategory>> {
         return toResult(() =>
-            this.api.get<{ subcategory: Subcategory }>(
+            this.api.get<Subcategory>(
                 path`/subcategories/${options.subcategory}/`,
                 options,
             ),

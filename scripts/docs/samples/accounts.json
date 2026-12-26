@@ -1,0 +1,39 @@
+{
+    "users.me": {
+        "emails": [
+            {
+                "email": "taylor@example.org",
+                "verified": true,
+                "primary": true
+            }
+        ],
+        "id": "400000001234",
+        "name": "Taylor",
+        "first_name": "Taylor",
+        "last_name": "",
+        "is_public": false,
+        "image_id": null
+    },
+    "organizations.list.mine": {
+        "organizations": [
+            {
+                "_type": "organization",
+                "id": "100000001234",
+                "parent_id": null,
+                "name": "Community Makers",
+                "image_id": null,
+                "vertical": "Default",
+                "locale": null,
+                "created": "2026-12-01T04:00:00"
+            }
+        ],
+        "pagination": {
+            "continuation": "example-cursor",
+            "has_more_items": false,
+            "page_size": 50,
+            "page_number": 1,
+            "object_count": 1,
+            "page_count": 1
+        }
+    }
+}
