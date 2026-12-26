@@ -1,0 +1,35 @@
+{
+    "$schema": "https://unpkg.com/knip@6/schema.json",
+    "workspaces": {
+        ".": {
+            "entry": [
+                "src/index.ts",
+                "src/types/*.ts",
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}"
+            ],
+            "project": [
+                "src/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "scripts/**/*.{js,cjs,mjs,ts,cts,mts}"
+            ]
+        },
+        "docs": {
+            "entry": [
+                "docs/proxy.ts",
+                "docs/source.config.ts",
+                "docs/vitest.config.ts",
+                "docs/scripts/**/*.{js,cjs,mjs,ts,cts,mts}"
+            ],
+            "project": [
+                "docs/src/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "docs/scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "docs/content/docs/**/*.{js,cjs,mjs,ts,cts,mts}",
+                "docs/*.{js,cjs,mjs,ts,cts,mts,json}"
+            ]
+        }
+    },
+    "ignoreIssues": {
+        "src/**/*.ts": ["exports", "types", "nsExports", "nsTypes"]
+    },
+    "ignoreBinaries": ["dev"],
+    "ignore": ["dist/**/*"]
+}

@@ -1,0 +1,81 @@
+{
+    "name": "@bradleyhodges/eventbrite-js",
+    "version": "1.0.0",
+    "private": false,
+    "description": "eventbrite-js is a comprehensive TypeScript SDK for working with the Eventbrite API v3 in Node.js projects",
+    "type": "module",
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+        ".": {
+            "types": "./dist/index.d.ts",
+            "import": "./dist/index.js",
+            "require": "./dist/index.cjs"
+        },
+        "./package.json": "./package.json"
+    },
+    "files": [
+        "dist",
+        "README.md",
+        "LICENSE"
+    ],
+    "scripts": {
+        "build": "node scripts/prebuild.mjs && tsup",
+        "openapi": "tsx scripts/docs/build.ts --spec-only",
+        "docs:build": "pnpm --dir docs build",
+        "docs:check": "pnpm --dir docs types:check",
+        "docs:dev": "pnpm --dir docs dev",
+        "format": "pnpm format:sdk && pnpm --dir docs format",
+        "format:biome": "pnpm format:sdk",
+        "format:sdk": "biome check src scripts package.json tsconfig.json tsup.config.ts pnpm-workspace.yaml --write --config-path ./biome.json",
+        "lint": "pnpm lint:sdk && pnpm --dir docs lint",
+        "lint:sdk": "biome check src scripts package.json tsconfig.json tsup.config.ts pnpm-workspace.yaml --config-path ./biome.json",
+        "prepack": "pnpm format && pnpm build",
+        "test": "tsx --test tests/*.test.ts",
+        "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm docs:check",
+        "pub": "pnpm prepack && npm publish --access public",
+        "bump-deps": "npx npm-check-updates --deep -u -x @biomejs/biome",
+        "typecheck": "tsc --noEmit --emitDeclarationOnly false"
+    },
+    "keywords": [
+        "eventbrite",
+        "eventbrite api",
+        "sdk",
+        "typescript",
+        "nodejs",
+        "javascript"
+    ],
+    "author": "Bradley Hodges",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/bradleyhodges/eventbrite-js.git"
+    },
+    "bugs": {
+        "url": "https://github.com/bradleyhodges/eventbrite-js/issues"
+    },
+    "homepage": "https://eventbrite-js.oss.bhodges.me",
+    "engines": {
+        "node": ">=20.11"
+    },
+    "dependencies": {
+        "@t3-oss/env-nextjs": "^0.13.11",
+        "ofetch": "^1.5.1",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@scalar/api-reference": "^1.89.0",
+        "@scalar/openapi-parser": "^0.29.38",
+        "@types/node": "^26.6.12",
+        "tsx": "^4.23.16",
+        "typescript": "^7.1.2",
+        "knip": "^6.58.0",
+        "typescript-compiler": "npm:typescript@7.1.2",
+        "@biomejs/biome": "2.6.9",
+        "@total-typescript/ts-reset": "^0.6.1",
+        "tsup": "^9.0.0",
+        "typed-query-selector": "^2.12.4"
+    },
+    "sideEffects": false
+}

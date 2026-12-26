@@ -1,0 +1,164 @@
+export type ArgumentErrors = Record<string, string[]>;
+
+/**
+ * A provider or SDK failure with no original request, headers or body attached.
+ *
+ * Use `code` for programmatic handling and `retryAfterMs` to schedule a later
+ * read. Provider descriptions and field messages may still contain user data.
+ */
+export class EventbriteError extends Error {
+    readonly name = "EventbriteError";
+    readonly status?: number;
+    readonly code: string;
+    readonly description?: string;
+    readonly argumentErrors?: ArgumentErrors;
+    readonly retryAfterMs?: number;
+    readonly requestId?: string;
+
+    /**
+     * Build a stable error message from a provider or SDK code.
+     *
+     * @param code - The identifier used to classify the failure.
+     * @param details - Optional redacted diagnostics and retry timing.
+     */
+    constructor(
+        code: string,
+        details: {
+            status?: number;
+            description?: string;
+            argumentErrors?: ArgumentErrors;
+            retryAfterMs?: number;
+            requestId?: string;
+        } = {},
+    ) {
+        super(`Eventbrite request failed (${code}).`);
+        this.code = code;
+        this.status = details.status;
+        this.description = details.description;
+        this.argumentErrors = details.argumentErrors;
+        this.retryAfterMs = details.retryAfterMs;
+        this.requestId = details.requestId;
+    }
+}
+
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * Extract supported diagnostics without attaching the provider response.
+ *
+ * @param response - The unsuccessful response with its status and headers.
+ * @param data - The parsed body, if available.
+ * @param credentials - Request secrets to remove from reflected values.
+ *
+ * @returns An error with selected fields and any applicable retry delay.
+ */
+export const responseError = (
+    response: Response,
+    data: unknown,
+    credentials: readonly string[],
+): EventbriteError => {
+    // Handle proxy errors and malformed payloads without assuming a v3 error object
+    const body = isRecord(data) ? data : {};
+    const detail = isRecord(body.error_detail)
+        ? body.error_detail.ARGUMENTS_ERROR
+        : undefined;
+
+    /**
+     * Remove raw and URI-encoded credentials echoed by the provider.
+     *
+     * @param value - One diagnostic string selected for the public error.
+     *
+     * @returns The string with known request secrets replaced.
+     */
+    const clean = (value: string): string =>
+        credentials.reduce(
+            (message: string, credential: string) =>
+                message
+                    .replaceAll(credential, "[redacted]")
+                    .replaceAll(encodeURIComponent(credential), "[redacted]"),
+            value,
+        );
+
+    // Keep unexpected provider text out of the exception message
+    const code =
+        typeof body.error === "string" && /^[\w.-]{1,100}$/.test(body.error)
+            ? clean(body.error)
+            : "HTTP_ERROR";
+
+    // Retain only field-to-message arrays from the v3 argument error envelope
+    const argumentErrors = isRecord(detail)
+        ? Object.fromEntries(
+              Object.entries(detail).map(([field, messages]) => [
+                  clean(field),
+                  Array.isArray(messages)
+                      ? messages
+                            .filter(
+                                (item: unknown): item is string =>
+                                    typeof item === "string",
+                            )
+                            .map(clean)
+                      : [],
+              ]),
+          )
+        : undefined;
+
+    // Prefer Retry-After and consult rate-limit buckets only for throttled requests
+    const requestId = response.headers.get("x-request-id");
+    return new EventbriteError(code, {
+        status: response.status,
+        description:
+            typeof body.error_description === "string"
+                ? clean(body.error_description)
+                : undefined,
+        argumentErrors,
+        requestId: requestId ? clean(requestId) : undefined,
+        retryAfterMs:
+            parseRetryAfter(response.headers.get("retry-after")) ??
+            (response.status === 429
+                ? resetDelay(response.headers.get("x-rate-limit"))
+                : undefined),
+    });
+};
+
+/**
+ * Find the earliest time when all exhausted rate limits should have reset.
+ *
+ * @param header - The sensitive rate-limit header, which can include credentials.
+ *
+ * @returns The longest exhausted bucket delay in milliseconds, or `undefined` if
+ *     none is available.
+ */
+const resetDelay = (header: string | null): number | undefined => {
+    if (!header) return undefined;
+
+    // Discard bucket identifiers and ignore limits that still have capacity
+    let delay: number | undefined;
+    for (const [, used, limit, seconds] of header.matchAll(
+        /(\d+)\/(\d+)\s+reset=(\d+)s/g,
+    )) {
+        if (Number(used) >= Number(limit))
+            delay = Math.max(delay ?? 0, Number(seconds) * 1000);
+    }
+    return delay;
+};
+
+/**
+ * Convert both HTTP forms of Retry-After to a relative delay.
+ *
+ * @param header - The provider's delay in seconds or an HTTP date.
+ *
+ * @returns A non-negative millisecond delay, or `undefined` for a missing or
+ *     invalid value.
+ */
+const parseRetryAfter = (header: string | null): number | undefined => {
+    // Convert integer delays directly before trying the date parser
+    if (!header) return undefined;
+    if (/^\d+$/.test(header)) return Number(header) * 1000;
+
+    // Allow an immediate retry when the server's deadline has passed
+    const timestamp = Date.parse(header);
+    return Number.isFinite(timestamp)
+        ? Math.max(0, timestamp - Date.now())
+        : undefined;
+};
