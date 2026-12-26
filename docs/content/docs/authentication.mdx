@@ -10,7 +10,7 @@ Use one client per account. A private token connects your own account. OAuth let
 | Private token | `EVENTBRITE_PRIVATE_TOKEN` for server-side jobs on your own account |
 | App API key | `EVENTBRITE_API_KEY` identifies the app when requesting consent |
 | Client secret | `EVENTBRITE_CLIENT_SECRET` redeems an authorisation code on the server |
-| Connected account’s access token | `createClient({ token: grant.access_token })` for that account only |
+| Connected account's access token | `createClient({ token: grant.access_token })` for that account only |
 
 ## Use a private token
 
@@ -26,19 +26,19 @@ if (account.error) throw account.error;
 console.log("Connected user", account.data.id);
 ```
 
-<ImportantNote>When you pass a `token` property explicitly, a missing or blank value fails during client creation. Keep this protection in connected-account code. Falling back to the owner’s token could select the wrong account.</ImportantNote>
+<ImportantNote>When you pass a `token` property explicitly, a missing or blank value fails during client creation. Keep this protection in connected-account code. Falling back to the owner's token could select the wrong account.</ImportantNote>
 
 ## Connect another organiser
 
 Register an HTTPS callback URL with your Eventbrite application. Configure the app key and secret on your server. The default authorisation code flow has two requests to your application, often handled by different processes.
 
-1. Start consent with `oauth.authorize(redirectUri)`. Save the entire returned attempt in the initiating user’s session before redirecting them to `attempt.url`.
+1. Start consent with `oauth.authorize(redirectUri)`. Save the entire returned attempt in the initiating user's session before redirecting them to `attempt.url`.
 2. On return, retrieve and remove the saved attempt in one operation. Pass the full callback URL and the original attempt to `oauth.complete`. It checks the destination and state before exchanging a code.
 3. Store the grant securely against the correct account. Create a client with its `access_token` for subsequent work.
 
 ### Start consent
 
-Your application supplies the `save` function. Give each attempt a short expiry. If you support concurrent sign-ins, store each attempt separately under its state within that same user’s session.
+Your application supplies the `save` function. Give each attempt a short expiry. If you support concurrent sign-ins, store each attempt separately under its state within that same user's session.
 
 ```ts title="Start the connection" lineNumbers
 import { type Authorization, createOAuth } from "@bradleyhodges/eventbrite-js";
@@ -59,7 +59,7 @@ Replace the example URL with your registered destination. Keep any fixed query p
 
 ### Handle the callback
 
-Pass a `take` function bound to the current session. It must return the matching, unexpired attempt at most once. The callback’s state can identify a stored attempt, but only the server’s saved record can establish the expected state.
+Pass a `take` function bound to the current session. It must return the matching, unexpired attempt at most once. The callback's state can identify a stored attempt, but only the server's saved record can establish the expected state.
 
 ```ts title="Finish the connection" lineNumbers
 import {
@@ -94,7 +94,7 @@ On denial, return the organiser to your connection screen with their account unc
 
 ### Use the grant
 
-Keep the token on the server. The SDK preserves Eventbrite’s `access_token`, optional `token_type` and optional `expires_in` in seconds. Your application owns storage, expiry and reconnection.
+Keep the token on the server. The SDK preserves Eventbrite's `access_token`, optional `token_type` and optional `expires_in` in seconds. Your application owns storage, expiry and reconnection.
 
 ```ts title="Read organisations for a connected account" lineNumbers
 import { createClient, type OAuthToken } from "@bradleyhodges/eventbrite-js";

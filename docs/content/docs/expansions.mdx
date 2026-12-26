@@ -3,7 +3,7 @@ title: Expansions
 description: Request related Eventbrite objects in the same call and handle missing relationships safely.
 ---
 
-An event can carry a `venue_id` without the venue’s address. Request `venue` with the event when you need the address. This avoids a second lookup for every event on a page.
+An event can carry a `venue_id` without the venue's address. Request `venue` with the event when you need the address. This avoids a second lookup for every event on a page.
 
 ## Read related objects
 
@@ -31,7 +31,7 @@ A selected relationship can still be absent or `null`. An online event may have 
 
 ## Follow a nested path
 
-Version 1 expansion paths use dots to follow relationships from the requested object. For example, `order.event.venue` starts at an attendee, follows the order to its event and requests that event’s venue. Paths can contain up to four segments.
+Version 1 expansion paths use dots to follow relationships from the requested object. For example, `order.event.venue` starts at an attendee, follows the order to its event and requests that event's venue. Paths can contain up to four segments.
 
 ```ts title="Reuse a typed expansion across pages" lineNumbers
 import { createClient, type Expand } from "@bradleyhodges/eventbrite-js";
@@ -75,7 +75,7 @@ The HTTP query contains `expand.order=event,attendees` and `expand.event=venue,o
 
 ## Find supported fields
 
-The map key follows Eventbrite’s object name. It can differ from the SDK’s service name.
+The map key follows Eventbrite's object name. It can differ from the SDK's service name.
 
 | Service | Root key | Example fields |
 | --- | --- | --- |
@@ -87,4 +87,4 @@ The map key follows Eventbrite’s object name. It can differ from the SDK’s s
 | [inventoryTiers](/docs/sdk-reference/inventory-tiers) | `inventory_tier` | `image` |
 | [seatMaps](/docs/sdk-reference/seat-maps) | `seatmap` | `event`, `venue` |
 
-An invalid service selection produces `INVALID_EXPANSION` before the request. Eventbrite may also reject a valid selection for a particular account or endpoint. The SDK preserves the failure. Check the method’s options and [error details](/docs/errors) before changing the selection.
+An invalid service selection produces `INVALID_EXPANSION` before the request. Eventbrite may also reject a valid selection for a particular account or endpoint. The SDK preserves the failure. Check the method's options and [error details](/docs/errors) before changing the selection.

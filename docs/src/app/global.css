@@ -10,10 +10,10 @@
     --color-fd-muted-foreground: #595f68;
     --color-fd-popover: #fafafa;
     --color-fd-popover-foreground: #262626;
-    --color-fd-card: #f1f1f1;
+    --color-fd-card: #f5f5f4;
     --color-fd-card-foreground: #131313;
     --color-fd-border: #e2e3e6;
-    --color-fd-primary: #171717;
+    --color-fd-primary: #f05537;
     --color-fd-primary-foreground: #fafafa;
     --color-fd-secondary: #ededed;
     --color-fd-secondary-foreground: #171717;
@@ -26,9 +26,11 @@
     color-scheme: light;
     --fd-layout-width: 2140px;
     --page-surface: white;
-    --code-surface: #f4f7fa;
-    --code-title: #ecf1f6;
-    --link-color: #165fc1;
+    --code-surface: #f5f5f4;
+    --code-title: #e7e5e4;
+    --code-button: #155dfc;
+    --link-color: #f05537;
+    --link-color-hover: #a33925;
     --note-important: #7e22ce;
     --note-caution: #b51a2b;
 }
@@ -54,7 +56,8 @@
     --page-surface: #191919;
     --code-surface: #000;
     --code-title: #000;
-    --link-color: #8dbdff;
+    --link-color: #ff9e8a;
+    --link-color-hover: rgb(255, 154, 134);
     --note-important: #d8b4fe;
     --note-caution: #fda4af;
 }
@@ -100,19 +103,68 @@ li {
     overflow-wrap: anywhere;
 }
 
-#nd-sidebar [data-active="true"] {
+body {
+    background-color: #ffffff;
+}
+
+html.dark body {
+    background-color: #191919;
+}
+
+#nd-page section a {
+    @apply text-[#056dff] transition-colors font-bold;
+}
+
+#nd-page section a:hover {
+    @apply text-[#193cb8] transition-colors font-bold underline;
+}
+
+
+/* ─── Sidebar: animated active indicator ───────────────────────────── */
+.nd-sidebar a,
+[data-fd-sidebar] a {
+    transition:
+        color 120ms ease,
+        background-color 120ms ease,
+        opacity 120ms ease;
     position: relative;
 }
 
-#nd-sidebar [data-active="true"]::before {
+.nd-sidebar [data-active="true"],
+[data-fd-sidebar] [data-active="true"] {
+    position: relative;
+}
+
+.nd-sidebar [data-active="true"]::before,
+[data-fd-sidebar] [data-active="true"]::before {
     content: "";
     position: absolute;
-    inset-inline-start: 0;
-    top: 22%;
-    height: 56%;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 55%;
+    min-height: 12px;
     width: 2px;
-    border-radius: 2px;
-    background: var(--color-fd-primary);
+    background: var(--fd-primary);
+    border-radius: 0 2px 2px 0;
+    animation: sidebar-indicator 150ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes sidebar-indicator {
+    from {
+        opacity: 0;
+        transform: translateY(-50%) scaleY(0.4);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(-50%) scaleY(1);
+    }
+}
+
+/* Hover state for sidebar items */
+.nd-sidebar a:hover,
+[data-fd-sidebar] a:hover {
+    opacity: 0.9;
 }
 
 /* Preserve Fumadocs anchor links and reserve the sticky header's height. */
@@ -226,6 +278,13 @@ li {
     color: var(--link-color);
     text-decoration: underline;
     text-underline-offset: 0.15em;
+}
+
+.field-type a:hover,
+.reference-description a:hover,
+.reference-note a:hover,
+.reference-grid > div > p a:hover {
+    color: var(--link-color-hover);
 }
 
 .method-badge,
@@ -543,8 +602,8 @@ li {
 
 .install-tabs [role="tab"]:hover,
 .install-tabs [role="tab"][aria-selected="true"] {
-    color: var(--link-color);
-    background: color-mix(in srgb, var(--link-color) 6%, transparent);
+    color: var(--code-button);
+    background: color-mix(in srgb, var(--code-button) 6%, transparent);
 }
 
 .install-tabs [role="tab"][aria-selected="true"] {
@@ -579,7 +638,7 @@ li {
 }
 
 .install-tabs [role="tabpanel"] button:hover {
-    color: var(--link-color);
+    color: var(--code-button);
 }
 
 .copy-feedback:not(:empty) {
@@ -649,4 +708,14 @@ li {
         animation-duration: 0s;
         transition-duration: 0s;
     }
+}
+
+/* ─── TOC: smooth active state ──────────────────────────────────────── */
+
+[class*="toc"] a,
+aside[aria-label*="contents"] a,
+aside[aria-label*="page"] a {
+    transition:
+        color 120ms ease,
+        opacity 120ms ease;
 }

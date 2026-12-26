@@ -14,7 +14,7 @@ Choose a method based on how much data you want to keep in memory and where you 
 
 ## Read one page
 
-`limit` requests a supported page size. It doesn’t cap the total number of records across pages. When 123 attendees match, a full first page can have `data.length === 50` and `count === 123`.
+`limit` requests a supported page size. It doesn't cap the total number of records across pages. When 123 attendees match, a full first page can have `data.length === 50` and `count === 123`.
 
 ```ts title="Read the first 50 registrations" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
@@ -34,7 +34,7 @@ console.log({
 });
 ```
 
-`meta.total` and `count` refer to the provider’s total. A known zero stays zero. Missing totals, page numbers, page sizes, page counts and continuation state can be `null`. Never infer that a full page guarantees another page.
+`meta.total` and `count` refer to the provider's total. A known zero stays zero. Missing totals, page numbers, page sizes, page counts and continuation state can be `null`. Never infer that a full page guarantees another page.
 
 ### Choose a supported size
 
@@ -91,7 +91,7 @@ When `hasMore` is true but there is no token, use `page: meta.page + 1` if the p
 
 ## Collect a batch
 
-Use `iterate` when the records will fit in memory. `maxPages` bounds the number of pages fetched from the starting position. The resulting metadata includes `pagesFetched` and the last page’s position.
+Use `iterate` when the records will fit in memory. `maxPages` bounds the number of pages fetched from the starting position. The resulting metadata includes `pagesFetched` and the last page's position.
 
 ```ts title="Collect up to three pages" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
@@ -109,7 +109,7 @@ console.log(batch.data.length, batch.meta.pagesFetched, batch.meta.hasMore);
 
 ### If the second page fails
 
-Suppose page one returned 50 rows and the next request failed with HTTP 403. Check the connected account’s permissions before resuming.
+Suppose page one returned 50 rows and the next request failed with HTTP 403. Check the connected account's permissions before resuming.
 
 | Method | What the caller keeps |
 | --- | --- |

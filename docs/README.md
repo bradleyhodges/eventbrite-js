@@ -1,6 +1,6 @@
-# Eventbrite.js documentation
+# eventbrite-js documentation
 
-This private workspace serves the SDK guides and HTTP reference with Next.js and Fumadocs. It uses the repository’s pnpm version and lockfile. The site needs no Eventbrite credentials. All examples use synthetic responses.
+This private workspace serves the SDK guides and HTTP reference with Next.js and Fumadocs. It uses the repository's pnpm version and lockfile. The site needs no Eventbrite credentials. All examples use synthetic responses.
 
 ## Run locally
 
@@ -15,7 +15,7 @@ Open [the local site](http://localhost:3000). Edit guides in [content/docs](cont
 
 ## Maintain the reference
 
-- Start with the public service signatures and their JSDoc in [src](../src). Keep the SDK’s camelCase method names and native Eventbrite field names.
+- Start with the public service signatures and their JSDoc in [src](../src). Keep the SDK's camelCase method names and native Eventbrite field names.
 - Add each request variant to [examples.ts](../scripts/docs/examples.ts), including the exact URL, request body, fictional response and provider source. The SDK route suite replays these examples with an injected Fetch implementation.
 - Update the reading order, task titles and scope notes in [directory.ts](../scripts/docs/directory.ts). Review changes to both references and the [service directory](content/docs/services.mdx). Keep provider conflicts explicit until independently verified.
 - [reference.ts](../scripts/docs/reference.ts) checks coverage, collects schemas and writes each reference page, the endpoint catalogue, navigation and public OpenAPI file. [entries.ts](../scripts/docs/entries.ts) builds the SDK and HTTP examples. [page.ts](../scripts/docs/page.ts) emits the matching Markdown and page-local field data. Update [search.ts](src/lib/search.ts) and its tests when changing the Markdown structure.
@@ -31,7 +31,7 @@ Open [the local site](http://localhost:3000). Edit guides in [content/docs](cont
 | `pnpm docs:build` | Regeneration and a production Next.js build |
 | `pnpm verify` | SDK, docs, strict examples and a local crawl of the production build |
 
-Run `pnpm verify:docs` after building the SDK to check only the documentation. Set `EVENTBRITE_SDK_DECLARATIONS` to an installed package’s absolute `index.d.ts` path to check examples against a packed release. The production check binds an ephemeral loopback port and checks the sitemap, page links and anchors, Markdown, search index, OpenAPI, missing routes and social images.
+Run `pnpm verify:docs` after building the SDK to check only the documentation. Set `EVENTBRITE_SDK_DECLARATIONS` to an installed package's absolute `index.d.ts` path to check examples against a packed release. The production check binds an ephemeral loopback port and checks the sitemap, page links and anchors, Markdown, search index, OpenAPI, missing routes and social images.
 
 For manual checks, run `pnpm --dir docs start` after a build. Check both themes, narrow screens, keyboard navigation and copy controls. Search for `attendees.list` and `changed_since`. Follow the link to the corresponding HTTP operation and check its native response against the SDK example.
 

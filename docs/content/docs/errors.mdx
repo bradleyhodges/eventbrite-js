@@ -51,21 +51,21 @@ try {
 }
 ```
 
-An iterator can fail after you’ve already processed rows. Use [checkpoints](/docs/pagination) for a durable import. An `iterate` failure discards the partial array.
+An iterator can fail after you've already processed rows. Use [checkpoints](/docs/pagination) for a durable import. An `iterate` failure discards the partial array.
 
 ## Decide what to do next
 
 | Signal | Next step |
 | --- | --- |
-| `VALIDATION_ERROR` or `INVALID_FILTER` | Check the ID, scope and allowed filters. For example, an event attendee’s `last_item_seen` requires `changed_since`. |
+| `VALIDATION_ERROR` or `INVALID_FILTER` | Check the ID, scope and allowed filters. For example, an event attendee's `last_item_seen` requires `changed_since`. |
 | `UNSUPPORTED_PAGE_SIZE` or `INVALID_PAGINATION` | Check the supported page controls. If a provider cursor repeats, stop and inspect the last saved position. |
 | `INVALID_EXPANSION` | Check the root object and requested relationship path. |
 | HTTP 400 | Inspect `argumentErrors` for field-level validation failures. Keep provider field names intact. |
-| HTTP 401 or 403 | Check the token’s account, organisation membership and required permissions. |
+| HTTP 401 or 403 | Check the token's account, organisation membership and required permissions. |
 | HTTP 404 | Verify the resource ID and its parent scope using the same account. |
 | HTTP 429 | Honour `retryAfterMs` when available. Reduce concurrent requests sharing the account. |
 | `TIMEOUT`, `NETWORK_ERROR` or a server error | For a read, check attempts already made. For a write, verify current state before resubmitting. |
-| `ABORTED` | The caller’s signal ended the operation. Resume only if the caller still needs the work. |
+| `ABORTED` | The caller's signal ended the operation. Resume only if the caller still needs the work. |
 | `INVALID_RESPONSE` | Check the expected response type and endpoint. Record a request ID for investigation. |
 
 For repeatable reads, the SDK already applies [bounded retries](/docs/sdk-reference/http). A second retry loop can multiply the number of requests.
@@ -78,4 +78,4 @@ An `EventbriteError` always has a `code`. When available, it also carries `statu
 
 ## Recover an uncertain write
 
-A timeout can occur after Eventbrite accepted a change. For a publication, read the event and inspect `status`. For a refund, confirm the order’s refund state in the connected account. Where a creation request returned no ID, look for the resource under its parent before creating another. Escalate ambiguous outcomes for review.
+A timeout can occur after Eventbrite accepted a change. For a publication, read the event and inspect `status`. For a refund, confirm the order's refund state in the connected account. Where a creation request returned no ID, look for the resource under its parent before creating another. Escalate ambiguous outcomes for review.

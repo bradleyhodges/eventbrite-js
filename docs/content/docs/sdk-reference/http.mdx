@@ -1,9 +1,9 @@
 ---
 title: Custom HTTP requests
-description: Send a relative v3 request with the client’s credentials, choose a response format and control retries and cancellation.
+description: Send a relative v3 request with the client's credentials, choose a response format and control retries and cancellation.
 ---
 
-Use `client.request` for an endpoint or option that a typed service doesn’t cover. It shares the client’s authentication, timeout and retry settings. It resolves to the direct HTTP response value and throws on failure.
+Use `client.request` for an endpoint or option that a typed service doesn't cover. It shares the client's authentication, timeout and retry settings. It resolves to the direct HTTP response value and throws on failure.
 
 ## client.request()
 
@@ -66,7 +66,7 @@ The generic describes the JSON shape you expect. It performs no runtime validati
 | `options.timeoutMs` | Override the per-attempt timeout for this call. |
 | `options.responseType` | Select a parser or receive the original successful Response. Defaults to `"json"`. |
 
-Explicit query values replace matching inline values. `false` and `0` survive serialisation. Use the provider’s query and body field names. For example, the organisation event list uses `page_size` at the HTTP layer.
+Explicit query values replace matching inline values. `false` and `0` survive serialisation. Use the provider's query and body field names. For example, the organisation event list uses `page_size` at the HTTP layer.
 
 ```ts title="Read the native events envelope" lineNumbers
 import { createClient, type Event, type Pagination } from "@bradleyhodges/eventbrite-js";

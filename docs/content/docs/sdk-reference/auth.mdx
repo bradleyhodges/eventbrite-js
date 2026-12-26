@@ -13,7 +13,7 @@ Use [`createClient`](/docs/sdk-reference) for authenticated API calls. The helpe
 
 <ReferenceHeader title="Read app credentials" sdk="keys()">
 
-`keys()` reads and trims the server’s environment values when called. It returns an `EventbriteKeys` object. The app key is required for this helper. An ordinary private-token client can skip `keys()`.
+`keys()` reads and trims the server's environment values when called. It returns an `EventbriteKeys` object. The app key is required for this helper. An ordinary private-token client can skip `keys()`.
 
 </ReferenceHeader>
 
@@ -26,7 +26,7 @@ Use [`createClient`](/docs/sdk-reference) for authenticated API calls. The helpe
 
 <CodeRail>
 
-```ts title="Check the server’s OAuth configuration" lineNumbers
+```ts title="Check the server's OAuth configuration" lineNumbers
 import { keys } from "@bradleyhodges/eventbrite-js";
 
 const credentials = keys();
@@ -109,7 +109,7 @@ export const oauth = createOAuth({
 ]} />
 
 <FieldTable title="Returns" fields={[
-    { name: "attempt", type: "Authorization", description: "Save this object in the initiating user’s session." },
+    { name: "attempt", type: "Authorization", description: "Save this object in the initiating user's session." },
 ]} />
 
 </div>
@@ -137,7 +137,7 @@ export const requestConsent = async (
 | Returned field | What to do with it |
 | --- | --- |
 | `url` | Redirect the user here after saving the attempt. |
-| `state` | Bind this fresh value to the initiating user’s session. |
+| `state` | Bind this fresh value to the initiating user's session. |
 | `redirectUri` | Preserve the exact destination for verification and exchange. |
 | `responseType` | Preserve the requested grant type, `"code"` or `"token"`. |
 
@@ -157,7 +157,7 @@ Store the entire attempt, expire it promptly and consume it once. The SDK create
 
 <FieldTable title="Input" fields={[
     { name: "callback", type: "string | URL", description: "Full callback URL returned by Eventbrite.", required: true },
-    { name: "expected", type: "Authorization", description: "One-time attempt from the initiating user’s session.", required: true },
+    { name: "expected", type: "Authorization", description: "One-time attempt from the initiating user's session.", required: true },
     { name: "signal", type: "AbortSignal", description: "Cancel a pending token exchange.", required: false },
 ]} />
 
@@ -222,7 +222,7 @@ For integrations that already use an implicit grant, `oauth.authorize(redirectUr
 
 <ReferenceHeader title="Redeem a verified code" sdk="oauth.exchangeCode(code, redirectUri, signal)">
 
-`await oauth.exchangeCode(code, redirectUri, signal)` sends a one-time code and the client secret to Eventbrite’s token endpoint. It resolves to an `OAuthToken`. Use this method only after independently verifying the callback destination and state. Supply the exact `redirectUri` from the saved attempt. An optional `AbortSignal` cancels the exchange.
+`await oauth.exchangeCode(code, redirectUri, signal)` sends a one-time code and the client secret to Eventbrite's token endpoint. It resolves to an `OAuthToken`. Use this method only after independently verifying the callback destination and state. Supply the exact `redirectUri` from the saved attempt. An optional `AbortSignal` cancels the exchange.
 
 </ReferenceHeader>
 

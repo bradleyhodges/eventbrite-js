@@ -53,15 +53,15 @@ console.log(result.data.id);
 
 | Option | Type | Behaviour |
 | --- | --- | --- |
-| `token` | `string` | Private token or connected account’s access token. Omit the property to read `EVENTBRITE_PRIVATE_TOKEN`. |
+| `token` | `string` | Private token or connected account's access token. Omit the property to read `EVENTBRITE_PRIVATE_TOKEN`. |
 | `timeoutMs` | `number` | Per-attempt deadline in milliseconds, default `15000`. Supply an integer from 1 to 2147483647. |
 | `retries` | `number` | Extra attempts for repeatable reads, default `2`. Accepts integers from 0 to 5. |
 | `baseUrl` | `string` | Trusted API root including the version. Defaults to `https://www.eventbriteapi.com/v3`. A custom root requires an explicit token. |
-| `fetch` | `typeof globalThis.fetch` | Trusted Fetch implementation. Defaults to Node’s built-in Fetch. |
+| `fetch` | `typeof globalThis.fetch` | Trusted Fetch implementation. Defaults to Node's built-in Fetch. |
 
 Use HTTPS for a custom API root. Local development also supports HTTP on `localhost`, `127.0.0.1` and `[::1]`. A root cannot contain credentials, a query or a fragment. Invalid credentials or a malformed root cause a `TypeError`. Invalid retry or timeout values cause a `RangeError`.
 
-<ImportantNote>Each client holds one account’s bearer token. Keep the client and its configuration on the server. Use only trusted Fetch implementations and destinations.</ImportantNote>
+<ImportantNote>Each client holds one account's bearer token. Keep the client and its configuration on the server. Use only trusted Fetch implementations and destinations.</ImportantNote>
 
 ## Find a service
 

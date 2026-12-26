@@ -3,7 +3,7 @@ title: Workflows
 description: Create a draft, configure tickets, upload a logo, read sales totals and reconcile incoming notifications.
 ---
 
-These examples use a server-side client for the account that owns the event. Retrieve your [organisation ID](/docs/getting-started) first. A method’s `input` contains the native fields to save. The SDK adds the appropriate request wrapper.
+These examples use a server-side client for the account that owns the event. Retrieve your [organisation ID](/docs/getting-started) first. A method's `input` contains the native fields to save. The SDK adds the appropriate request wrapper.
 
 <CautionNote>Creating an event, adding a ticket class, uploading an image and registering a webhook change the connected account. The write examples define functions so you can review the inputs before calling them.</CautionNote>
 
@@ -83,13 +83,13 @@ Pass the saved ID to `events.update({ event, input: { logo_id } })`. For an exis
 
 ## Review before publishing
 
-Read the draft again. Check the dates, ticket configuration, venue or online access, and the intended visibility. When you’re ready to put the event on sale, call [`events.publish`](/docs/sdk-reference/events) explicitly and check both `error` and `data.published`.
+Read the draft again. Check the dates, ticket configuration, venue or online access, and the intended visibility. When you're ready to put the event on sale, call [`events.publish`](/docs/sdk-reference/events) explicitly and check both `error` and `data.published`.
 
 If a request times out, inspect the event and existing ticket classes before repeating a write. Each step is independent. A failed ticket request leaves a successfully created draft in place.
 
 ## Read sales by currency
 
-Reports return a single object with its own `data` array. The outer `data` is the SDK result. The inner `data` holds the provider’s reporting rows. Keep different currencies separate when reconciling sales.
+Reports return a single object with its own `data` array. The outer `data` is the SDK result. The inner `data` holds the provider's reporting rows. Keep different currencies separate when reconciling sales.
 
 ```ts title="Inspect report rows" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
@@ -138,6 +138,6 @@ export const subscribe = async (
 
 Save the subscription ID, account and expected event together. When a delivery arrives, validate the incoming body and match its action and subscription to that saved record. Check the resource belongs to the expected event before applying any change.
 
-<ImportantNote>`WebhookNotification` describes the JSON shape. It doesn’t authenticate the sender. Treat `api_url` as untrusted. Never forward the account’s token to a URL from a notification.</ImportantNote>
+<ImportantNote>`WebhookNotification` describes the JSON shape. It doesn't authenticate the sender. Treat `api_url` as untrusted. Never forward the account's token to a URL from a notification.</ImportantNote>
 
 Use trusted resource IDs and the corresponding service to fetch current state. Save attendance by registration ID so repeated deliveries update the same record. Use [incremental attendee reads](/docs/pagination) to reconcile missed changes.

@@ -1,21 +1,27 @@
 ---
 title: Getting started
-description: Install the package, check which account you connected and find an event ID for your first read.
+description: Install eventbrite-js and make your first authenticated Eventbrite request. This guide will walk you through the process of installing the package, creating a client, and making your first authenticated request.
 ---
 
-You’ll need Node.js 20.11 or later and an Eventbrite account. These examples use the server’s built-in Fetch implementation and make read-only requests.
 
-## Install the package
+## Install
 
-Run `pnpm add @bradleyhodges/eventbrite-js` in your project or choose your package manager below.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Install" hideTitle={true}>
+      The package ships ESM, CommonJS, and TypeScript declarations. No runtime dependencies, and no
+      configuration needed — import and go.
+      
+    </ReferenceHeader>
+  </div>
+  
+  <MultiPackageManager packageName="@bradleyhodges/eventbrite-js" />
 
-<MultiPackageManager packageName="@bradleyhodges/eventbrite-js" />
-
-The package has no runtime dependencies. It ships with TypeScript declarations for both ES modules and CommonJS.
+</ReferenceGrid>
 
 ## Connect your account
 
-Get your private token from [Eventbrite’s API keys page](https://www.eventbrite.com/account-settings/apps). Supply it as `EVENTBRITE_PRIVATE_TOKEN` in your server environment. A private token alone is enough to call the API for your own account.
+Get your private token from [Eventbrite's API keys page](https://www.eventbrite.com/account-settings/apps). Supply it as `EVENTBRITE_PRIVATE_TOKEN` in your server environment. A private token alone is enough to call the API for your own account.
 
 <CautionNote>Keep private tokens out of browser bundles, source control and logs. For an application that connects other organisers, follow the [OAuth guide](/docs/authentication).</CautionNote>
 
@@ -53,7 +59,7 @@ for (const organization of result.data) {
 }
 ```
 
-Replace `MY_ORGANIZATION_ID` with the chosen ID. Keep IDs as strings. The next example lists current and future events and prints each event’s ID alongside its title.
+Replace `MY_ORGANIZATION_ID` with the chosen ID. Keep IDs as strings. The next example lists current and future events and prints each event's ID alongside its title.
 
 ```ts title="Find event IDs" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";

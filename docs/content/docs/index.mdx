@@ -5,9 +5,9 @@ description: Use the Eventbrite v3 API from Node.js with typed service methods, 
 
 Use `@bradleyhodges/eventbrite-js` to read an event, manage tickets or sync registrations with your own application. Start with [installation and your first request](/docs/getting-started) if you need a token or an event ID.
 
-## Read an event’s guest list
+## Read an event's guest list
 
-With `EVENTBRITE_PRIVATE_TOKEN` set on the server, replace `MY_EVENT_ID` with the ID of an event you manage. This request reads one page and counts check-ins without printing anyone’s personal details.
+With `EVENTBRITE_PRIVATE_TOKEN` set on the server, replace `MY_EVENT_ID` with the ID of an event you manage. This request reads one page and counts check-ins without printing anyone's personal details.
 
 ```ts title="Check-ins on the first page" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
@@ -34,7 +34,7 @@ console.log({
 
 | I need to | Start here |
 | --- | --- |
-| Connect an organiser’s account | [Private tokens and OAuth](/docs/authentication) |
+| Connect an organiser's account | [Private tokens and OAuth](/docs/authentication) |
 | Find a method by task | [Service directory](/docs/services) |
 | Read a venue and organiser with an event | [Expansions](/docs/expansions) |
 | Resume an import after a failure | [Pagination and checkpoints](/docs/pagination) |

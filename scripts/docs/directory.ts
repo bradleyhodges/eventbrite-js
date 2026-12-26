@@ -46,7 +46,7 @@ export const services: Record<string, [title: string, description: string]> = {
         "Organisations",
         "Find the organisations available to a user.",
     ],
-    members: ["Members", "Inspect an organisation’s members and their grants."],
+    members: ["Members", "Inspect an organisation's members and their grants."],
     roles: ["Roles", "Read role permissions using a continuation token."],
     webhooks: [
         "Webhooks",
@@ -78,7 +78,7 @@ export const services: Record<string, [title: string, description: string]> = {
     ],
     ticketGroups: [
         "Ticket groups",
-        "Group tickets and replace a ticket class’s group memberships.",
+        "Group tickets and replace a ticket class's group memberships.",
     ],
     ticketBuyerSettings: [
         "Buyer settings",
@@ -96,7 +96,7 @@ export const services: Record<string, [title: string, description: string]> = {
     ],
     displaySettings: [
         "Display settings",
-        "Configure an event listing’s display options.",
+        "Configure an event listing's display options.",
     ],
     structuredContent: [
         "Structured content",
@@ -119,7 +119,7 @@ export const titles: Record<string, string> = {
     "users.me": "Identify the current user",
     "users.get": "Get a user profile",
     "organizations.list.mine": "List your organisations",
-    "organizations.list.user": "List a user’s organisations",
+    "organizations.list.user": "List a user's organisations",
     "members.list": "List organisation members",
     "roles.list": "List organisation roles",
     "events.get": "Get an event",
@@ -147,7 +147,7 @@ export const titles: Record<string, string> = {
     "teams.search": "Search for teams",
     "orders.get": "Get an order",
     "orders.list.organization": "List organisation orders",
-    "orders.list.user": "List a user’s orders",
+    "orders.list.user": "List a user's orders",
     "orders.list.event": "List event orders",
     "orders.refund": "Refund an order",
     "orders.getRetentionPolicy": "Get the fee retention policy",
@@ -222,7 +222,7 @@ export const titles: Record<string, string> = {
 const guidance: Record<string, string> = {
     "organizations.list.mine": "Omit user to use the account behind the token.",
     "organizations.list.user":
-        "Pass the user ID to look up that account’s organisations, subject to your access.",
+        "Pass the user ID to look up that account's organisations, subject to your access.",
     "members.list":
         "Use the organisation ID to inspect membership and role assignments.",
     "roles.list":
@@ -244,7 +244,7 @@ const guidance: Record<string, string> = {
     "orders.list.event":
         "Use the event ID without a user or organisation to read purchases for one event.",
     "orders.list.user":
-        "Use the buyer’s user ID without an event or organisation.",
+        "Use the buyer's user ID without an event or organisation.",
     "teams.list":
         "Read teams for this event. Adding a `term` to the SDK options selects the separate team search route.",
     "discounts.list":
@@ -262,7 +262,7 @@ const guidance: Record<string, string> = {
     "media.prepareUpload":
         "Request a short-lived grant. Send only the signed fields and file to the verified upload destination. Keep the API token on the server.",
     "ticketGroups.setForTicketClass":
-        "Replace the ticket class’s entire set of groups. Success returns HTTP 204 with no body.",
+        "Replace the ticket class's entire set of groups. Success returns HTTP 204 with no body.",
 };
 
 /** Describe scope constraints beside the actual request that enforces them. */

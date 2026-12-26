@@ -11,6 +11,7 @@ import type { ComponentProps, ReactElement, ReactNode } from "react";
 import { type Field, splitChildFields } from "@/lib/reference-types";
 import { CopyScope } from "./copy-text-inline";
 import { MultiPackageManager } from "./package-manager-install";
+import { cn } from "cn";
 
 type Children = { children?: ReactNode };
 
@@ -19,6 +20,7 @@ const VISIBLE_VALUES = 12;
 interface ReferenceHeaderProps extends Children {
     title: string;
     method?: string;
+    hideTitle?: boolean;
     path?: string;
     sdk?: string;
 }
@@ -73,41 +75,89 @@ export const ReferenceGrid = ({ children }: Children): ReactElement => (
     </div>
 );
 
+function MethodBadge({ method }: { method: string }) {
+    const normalized = method.toUpperCase();
+
+    return (
+        <span
+            className={cn(
+                "inline-flex h-6.5 shrink-0 items-center rounded px-1.75 font-bold font-mono text-sm uppercase leading-none tracking-wide",
+                normalized === "GET" &&
+                    "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 ring-inset dark:bg-emerald-950/30 dark:text-emerald-400 dark:ring-emerald-800/60",
+                normalized === "POST" &&
+                    "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80 ring-inset dark:bg-blue-950/30 dark:text-blue-400 dark:ring-blue-800/60",
+                normalized === "PATCH" &&
+                    "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80 ring-inset dark:bg-amber-950/30 dark:text-amber-400 dark:ring-amber-800/60",
+                normalized === "PUT" &&
+                    "bg-violet-50 text-violet-700 ring-1 ring-violet-200/80 ring-inset dark:bg-violet-950/30 dark:text-violet-400 dark:ring-violet-800/60",
+                normalized === "DELETE" &&
+                    "bg-red-50 text-red-700 ring-1 ring-red-200/80 ring-inset dark:bg-red-950/30 dark:text-red-400 dark:ring-red-800/60",
+            )}
+        >
+            {normalized}
+        </span>
+    );
+}
+
 /** The preceding Markdown heading owns the operation's link and table of contents entry. */
-export const ReferenceHeader = ({
-    title,
+export function ReferenceHeader({
+    children,
     method,
     path,
     sdk,
-    children,
-}: ReferenceHeaderProps): ReactElement => (
-    <header className="reference-header">
-        <div className="flex flex-wrap items-center gap-2.5">
-            {method && (
-                <span
-                    className="method-badge"
-                    data-method={method.toUpperCase()}
-                >
-                    {method.toUpperCase()}
-                </span>
+    title,
+    hideTitle = false,
+}: {
+    children?: ReactNode;
+    method?: string;
+    path?: string;
+    sdk?: string;
+    title: string;
+    hideTitle?: boolean;
+}) {
+    const id = slugify(title);
+
+    return (
+        <section
+            id={id}
+            className={cn(
+                "not-prose mb-7 scroll-mt-24",
+                hideTitle && "-mt-12 [&>aside+*]:-mt-12",
             )}
-
-            <h3 className="text-2xl font-bold tracking-tight text-fd-foreground">
-                {title}
-            </h3>
-        </div>
-
-        {(path || sdk) && (
-            <div className="reference-signatures">
-                {path && <code>{path}</code>}
-
-                {sdk && <code>{sdk}</code>}
+            {...(hideTitle && { "data-hide-title": true })}
+        >
+            <div className="mb-3 flex flex-wrap items-center gap-2.5">
+                {method ? <MethodBadge method={method} /> : null}
+                {hideTitle ? null : (
+                    <h2 className="m-0 font-bold text-2xl text-fd-foreground leading-snug tracking-tight">
+                        {title}
+                    </h2>
+                )}
             </div>
-        )}
 
-        {children && <div className="reference-description">{children}</div>}
-    </header>
-);
+            {(path ?? sdk) ? (
+                <div className="mb-4 flex flex-wrap gap-2">
+                    {path ? (
+                        <code className="inline-flex items-center rounded-md border border-fd-border bg-fd-muted/60 px-3 py-1.75 font-mono text-[12.5px] text-fd-muted-foreground leading-none">
+                            {path}
+                        </code>
+                    ) : null}
+                    {sdk ? (
+                        <code className="inline-flex items-center rounded-md border border-fd-border bg-fd-muted/60 px-3 py-1.75 font-mono text-[12.5px] text-fd-muted-foreground leading-none">
+                            {sdk}
+                        </code>
+                    ) : null}
+                </div>
+            ) : null}
+
+            {children ? (
+                <div className="m-0 max-w-150 text-[15px] text-fd-muted-foreground leading-[1.75]">
+                    {children}
+                </div>
+            ) : null}
+        </section>
+    );
+}
 
 /** Keep each operation's authored request and response examples in source order. */
 export const CodeRail = ({ children }: Children): ReactElement => (
@@ -292,3 +342,10 @@ export const ImportantNote = ({ children }: Children): ReactElement => (
 const CautionNote = ({ children }: Children): ReactElement => (
     <Notice kind="Caution">{children}</Notice>
 );
+
+function slugify(text: string): string {
+    return text
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "");
+}

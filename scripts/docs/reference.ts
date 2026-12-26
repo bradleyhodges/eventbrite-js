@@ -114,7 +114,7 @@ const typesPage = async (
     const page = new Page(
         "sdk-reference/types",
         "Types",
-        "Look up request inputs, response records and the SDK’s public exports.",
+        "Look up request inputs, response records and the SDK's public exports.",
     );
     page.add(
         "Import types from `@bradleyhodges/eventbrite-js`. An optional field may be absent. A nullable field can be present with the value `null`. Use [expansions](/docs/expansions) to request related records and [result helpers](/docs/sdk-reference/utilities) to narrow a response.",
