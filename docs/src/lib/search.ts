@@ -113,7 +113,7 @@ export const referenceSearchData = (
         const endpoint = /^`((?:GET|POST|DELETE|PUT|PATCH) \/[^`]+)`$/.exec(
             line,
         );
-        const field = /^- `([^`]+)`/.exec(line);
+        const field = /^\s*- `([^`]+)`/.exec(line);
         const content = endpoint?.[1] ?? field?.[1];
         if (!content || indexed.has(content)) continue;
         indexed.add(content);

@@ -1,8 +1,7 @@
 ---
-title: Getting started
+title: Getting Started
 description: Install eventbrite-js and make your first authenticated Eventbrite request. This guide will walk you through the process of installing the package, creating a client, and making your first authenticated request.
 ---
-
 
 ## Install
 
@@ -11,107 +10,143 @@ description: Install eventbrite-js and make your first authenticated Eventbrite 
     <ReferenceHeader title="Install" hideTitle={true}>
       The package ships ESM, CommonJS, and TypeScript declarations. No runtime dependencies, and no
       configuration needed — import and go.
-      
+
     </ReferenceHeader>
   </div>
-  
-  <MultiPackageManager packageName="@bradleyhodges/eventbrite-js" />
+
+  <MultiPackageManager packageName="@bradleyhodges/eventbrite-js" highlight />
 
 </ReferenceGrid>
 
-## Connect your account
+## Create a client
 
-Get your private token from [Eventbrite's API keys page](https://www.eventbrite.com/account-settings/apps). Supply it as `EVENTBRITE_PRIVATE_TOKEN` in your server environment. A private token alone is enough to call the API for your own account.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Create a client" sdk="createClient(options)" hideTitle={true}>
+      Clients are reusable once you've created one, so they can be instantiated once in a configuration file, service, or other location and imported as needed. You can optionally pass options to configure
+      timeout, retry behaviour, and a custom fetch implementation. See the [`createClient` Reference](/docs/sdk-reference#create-a-client) for more details.
+    </ReferenceHeader>
+  </div>
 
-<CautionNote>Keep private tokens out of browser bundles, source control and logs. For an application that connects other organisers, follow the [OAuth guide](/docs/authentication).</CautionNote>
+  <CodeRail>
 
-Save the following as `account.mjs`. It uses the named `createClient` export and the private token from your environment.
-
-```js title="account.mjs" lineNumbers
+```ts title="Basic client setup"
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
+```
+
+  </CodeRail>
+</ReferenceGrid>
+
+## Authenticate the client
+
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Authenticate" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()" hideTitle={true}>
+      To authenticate with your own Eventbrite account, copy your private token from the
+      [API keys page](https://www.eventbrite.com/account-settings/apps) and set
+      `EVENTBRITE_PRIVATE_TOKEN` in your server environment.
+
+      `createClient()` reads this value automatically. Call `users.me()` to check which account you're connected to.
+    </ReferenceHeader>
+
+    <CautionNote>Keep private tokens out of browser bundles, source control and logs.</CautionNote>
+
+    If you're building an application that connects other organisers, see [Authentication](/docs/authentication).
+  </div>
+
+  <CodeRail>
+
+```ts title="Get the current user"
 const { data, error } = await eventbrite.users.me();
 
-if (error) throw error;
-console.log("Connected Eventbrite user", data.id);
+if (error) {
+  throw error;
+}
+
+console.log(data.id);
 ```
 
-```bash title="Run the account check"
-node account.mjs
+  </CodeRail>
+</ReferenceGrid>
+
+## You're good to go! 🎉
+
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="List attendees" method="GET" path="/v3/events/{event_id}/attendees/" sdk="eventbrite.attendees.list(params)" hideTitle={true}>
+      Now that you've authenticated the client, you can start making requests to the Eventbrite API.
+
+      Let's use the [Attendees service](/docs/sdk-reference/attendees) to list the attendees for an event.
+      Replace `MY_EVENT_ID` with your event ID. You can find your events using
+      [organizations.list()](/docs/sdk-reference/organizations#organizationslist)
+      and [events.list()](/docs/sdk-reference/events#eventslist).
+
+      Use `list()` to retrieve a single page, `iterate()` to load all pages, or `stream()` to process one attendee at a time.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
+
+```ts title="One page"
+const page = await eventbrite.attendees.list({
+  event: "MY_EVENT_ID",
+  limit: 50,
+});
+
+if (page.error) throw page.error;
+console.log(page.data.length, page.count);
 ```
 
-A successful call prints the connected user ID. A configuration error before the request usually means the process cannot read a valid token. For an HTTP error, check the [recovery guide](/docs/errors).
-
-## Find an organisation and event
-
-An organisation owns events. Its ID differs from the ID of the public organiser profile. List the organisations available to your account, then choose the one that owns your event.
-
-```ts title="Find organisation IDs" lineNumbers
-import { createClient } from "@bradleyhodges/eventbrite-js";
-
-const eventbrite = createClient();
-const result = await eventbrite.organizations.list();
-
-if (result.error) throw result.error;
-for (const organization of result.data) {
-    console.log(organization.id, organization.name);
+```ts title="Lazy stream"
+for await (const attendee of eventbrite.attendees.stream({
+  event: "MY_EVENT_ID",
+})) {
+  console.log(attendee.id, attendee.checked_in);
 }
 ```
 
-Replace `MY_ORGANIZATION_ID` with the chosen ID. Keep IDs as strings. The next example lists current and future events and prints each event's ID alongside its title.
+  </CodeRail>
+</ReferenceGrid>
 
-```ts title="Find event IDs" lineNumbers
+## Full example
+
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Full example" hideTitle={true}>
+      Here's a full example of how to initialise, authenticate, and use the Eventbrite SDK to list all attendees for an event.
+
+      This example assumes you've loaded your private token into the server environment.
+      If you're using CommonJS, import the client with `const { createClient } = require("@bradleyhodges/eventbrite-js")` and run the example inside an async function.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
+
+```ts title="Full example"
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
-const result = await eventbrite.events.list({
-    organization: "MY_ORGANIZATION_ID",
-    time_filter: "current_future",
-    limit: 10,
+
+const { data: attendees, error } = await eventbrite.attendees.iterate({
+  event: "MY_EVENT_ID",
+  limit: 50,
 });
 
-if (result.error) throw result.error;
-for (const event of result.data) {
-    console.log(event.id, event.name.text);
+if (error) {
+  throw error;
+}
+
+for (const attendee of attendees) {
+  console.log(attendee.id, attendee.checked_in);
 }
 ```
 
-Both calls read one page. If an event is missing, check the organisation and time filter, then [continue to the next page](/docs/pagination). An empty array with `error: null` is a successful response.
+  </CodeRail>
+</ReferenceGrid>
 
-## Read the event
+---
 
-Use the event ID with [`events.get`](/docs/sdk-reference/events#eventsget). The `event` and `events` properties point to the same service.
-
-```ts title="Read an event with its venue" lineNumbers
-import { createClient } from "@bradleyhodges/eventbrite-js";
-
-const eventbrite = createClient();
-const { data, error } = await eventbrite.event.get({
-    event: "MY_EVENT_ID",
-    expand: ["logo", "venue", "organizer"],
-});
-
-if (error) throw error;
-console.log(data.name.text, data.venue?.name ?? "No venue supplied");
-```
-
-The venue may be absent, even when requested. See [expansions](/docs/expansions) for nested relationships and [attendees.list](/docs/sdk-reference/attendees#attendeeslist) for registrations.
-
-## CommonJS
-
-In a `.cjs` file use the named export from `require`. Handle service errors inside the promise and avoid top-level `await`.
-
-```js title="account.cjs" lineNumbers
-const { createClient } = require("@bradleyhodges/eventbrite-js");
-
-const eventbrite = createClient();
-eventbrite.users.me().then(({ data, error }) => {
-    if (error) {
-        console.error(error.code);
-        process.exitCode = 1;
-        return;
-    }
-    console.log("Connected Eventbrite user", data.id);
-});
-```
+Need full method signatures and return shapes? See the
+[SDK Reference](/docs/sdk-reference) and [API Reference](/docs/api-reference).

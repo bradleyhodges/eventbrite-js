@@ -33,8 +33,12 @@ const docs = defineDocs({
                         node.type !== "mdxJsxTextElement"
                     )
                         return true;
-                    return node.name === "FieldTable" ||
-                        node.name === "ReferenceHeader"
+                    return [
+                        "FieldTable",
+                        "ReferenceHeader",
+                        "MultiPackageManager",
+                        "ServiceTable",
+                    ].includes(node.name ?? "")
                         ? true
                         : "children-only";
                 },
@@ -92,7 +96,14 @@ export const getLLMText = async (page: DocsPage): Promise<string> => {
 
     // Resolve the same MDX with text equivalents for data passed through props
     const guide = source.getPage(page.slugs, {
-        props: { components: { FieldTable, ReferenceHeader } },
+        props: {
+            components: {
+                FieldTable,
+                ReferenceHeader,
+                MultiPackageManager,
+                ServiceTable,
+            },
+        },
     });
     if (!guide) throw new Error(`Unknown documentation page ${page.url}`);
     const text = await guide.data.getText("processed");
@@ -115,13 +126,38 @@ const FieldTable = ({
 const ReferenceHeader = ({
     title,
     sdk,
+    hideTitle,
     children,
 }: {
     title: string;
-    sdk: string;
+    sdk?: string;
+    hideTitle?: boolean;
     children: ReactNode;
 }): Promise<string> | null =>
-    asMarkdown() ? md`### ${title}\n\n\`${sdk}\`\n\n${children}` : null;
+    asMarkdown()
+        ? md`${hideTitle ? "" : `### ${title}\n\n`}${sdk ? `\`${sdk}\`\n\n` : ""}${children}`
+        : null;
+
+/** Include the commands from the install tabs when copying the page as Markdown. */
+const MultiPackageManager = ({
+    packageName,
+}: {
+    packageName: string;
+}): string | null =>
+    asMarkdown()
+        ? `\`\`\`bash\npnpm add ${packageName}\nnpm install ${packageName}\nyarn add ${packageName}\nbun add ${packageName}\n\`\`\``
+        : null;
+
+const ServiceTable = ({
+    rows,
+}: {
+    rows: { service: string; methods: string }[];
+}): string | null =>
+    asMarkdown()
+        ? rows
+              .map(({ service, methods }) => `- \`${service}\` — ${methods}`)
+              .join("\n")
+        : null;
 
 // Export every page in navigation order, with absolute Markdown links in the index
 export const markdown = llms(source, {

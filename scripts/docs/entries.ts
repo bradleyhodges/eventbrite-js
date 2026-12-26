@@ -9,6 +9,7 @@ import {
     httpAnchor,
     providerLink,
     sdkLink,
+    services,
     titles,
 } from "./directory";
 import { fields, inputs, label, returns } from "./fields";
@@ -17,7 +18,7 @@ import type { Schema } from "./schemas";
 
 type Models = Record<string, Schema>;
 type Result = Awaited<ReturnType<Contract["route"]["invoke"]>>;
-const json = (value: unknown): string => JSON.stringify(value, null, 4);
+const json = (value: unknown): string => JSON.stringify(value, null, 2);
 const format = (options?: object): string =>
     options ? json(options).replace(/^(\s*)"([a-z_]\w*)":/gim, "$1$2:") : "";
 const status = (contract: Contract): number =>
@@ -67,19 +68,18 @@ const responseBlock = (
     result: unknown,
     title = "Example response",
     key = "data",
-): string => {
+): { title: string; json: string } => {
     if (result && typeof result === "object") {
         const rows: unknown = Reflect.get(result, key);
         if (Array.isArray(rows) && rows.length > 5) {
             const excerpt = { ...result, [key]: rows.slice(0, 1) };
-            return block(
-                "json",
-                `${title} · 1 of ${rows.length} rows`,
-                json(excerpt),
-            );
+            return {
+                title: `${title} · 1 of ${rows.length} rows`,
+                json: json(excerpt),
+            };
         }
     }
-    return block("json", title, json(result));
+    return { title, json: json(result) };
 };
 
 /** Run the exact example against a local response. No credentials or outbound requests are involved. */
@@ -112,6 +112,9 @@ const example = async (contract: Contract): Promise<Result> => {
     return result;
 };
 
+const signature = (contract: Contract): string =>
+    `eventbrite.${contract.id}(${contract.sdkParameters.length ? "params" : ""})`;
+
 /** A list has several SDK entry points but only the selected scope has a wire route. */
 export const sdkEntry = async (
     page: Page,
@@ -122,11 +125,8 @@ export const sdkEntry = async (
     assert(title, `Missing task name for ${contract.operationId}`);
     const result = await example(contract);
     const id = contract.id === "events.get" ? "event.get" : contract.id;
-    const names = contract.route.collection
-        ? "data, error, count, meta"
-        : "data, error";
-    const args = format(contract.options).replaceAll("\n", "\n    ");
-    const code = `const { ${names} } =\n    await eventbrite.${id}(${args});\n\n${success}`;
+    const name = contract.route.collection ? contract.group : "result";
+    const code = `const ${name} = await eventbrite.${id}(${format(contract.options)});\n\nif (${name}.error) {\n  throw ${name}.error;\n}`;
     const related = [`[HTTP request](${apiLink(contract)})`];
     if (contract.sdkParameters.some((p) => p.name === "expand"))
         related.push("[Expansions](/docs/expansions)");
@@ -140,7 +140,7 @@ export const sdkEntry = async (
         title,
         method: contract.method.toUpperCase(),
         path: `/v3${contract.path}`,
-        sdk: `eventbrite.${contract.id}(${contract.sdkParameters.length ? "options" : ""})`,
+        sdk: signature(contract),
         description: describe(contract),
         tables: [
             ["Input", inputs(models, contract.sdkParameters, contract)],
@@ -152,91 +152,91 @@ export const sdkEntry = async (
     return result;
 };
 
-const traversal = {
-    iterate: [
-        "Collect a batch",
-        "Collect all selected pages in memory. A later failure discards the partial array and returns an error.",
-    ],
-    pages: [
-        "Read page by page",
-        "Save a checkpoint after processing each page. A later failure throws without rolling back delivered pages.",
-    ],
-    stream: [
-        "Stream records",
-        "Read one row at a time. Breaking the loop stops pagination. A later failure throws after any rows already delivered.",
-    ],
-} as const;
-
 /** Use one page as a bounded, reproducible example for all three traversal modes. */
 export const helpers = (
     page: Page,
     contract: Contract,
     result: Result,
+    models: Models,
 ): string[] => {
     const { group, route, options } = contract;
     const type = label(
         contract.response?.properties?.[route.collection ?? ""]?.items ?? {},
     );
+    const noun = services[group]?.[0].toLowerCase() ?? group;
     assert(Array.isArray(result.data) && result.data.length > 0);
     const methods: string[] = [];
-    for (const [mode, [title, description]] of Object.entries(traversal)) {
+    for (const mode of ["iterate", "stream", "pages"]) {
         const id = `${group}.${mode}`;
         const call = `eventbrite.${id}(${format({ ...options, maxPages: 1 })})`;
         const collect = mode === "iterate";
         const row = mode === "stream";
         const value = row ? "record" : "page";
+        const title = collect
+            ? `Load all ${noun}`
+            : row
+              ? `Stream ${noun}`
+              : `Read ${noun} by page`;
+        const description = collect
+            ? `Auto-paginates ${noun} and returns one result object.`
+            : row
+              ? "Yields one record at a time. Break out of the loop to stop loading pages."
+              : "Yields each page with its pagination metadata.";
         const code = collect
-            ? `const { data, error, count, meta } = await ${call};\n\n${success}`
-            : `for await (const ${value} of ${call}) {\n    ${row ? "console.log(Object.keys(record));" : "console.log(page.data.length);"}\n    break;\n}`;
+            ? `const { data, error } = await ${call};\n\n${success}`
+            : `for await (const ${value} of ${call}) {\n  console.log(${row ? "record" : "page.data.length"});\n}`;
         const output = collect
             ? { ...result, meta: { ...Object(result.meta), pagesFetched: 1 } }
             : row
               ? result.data[0]
               : result;
-        const outputType = collect
-            ? `EventbriteCollectionResult<${type}>`
-            : row
-              ? type
-              : `EventbritePage<${type}>`;
         page.heading(`${id}()`, anchor(id));
         page.grid({
             title,
-            sdk: `eventbrite.${id}(options)`,
+            method: contract.method.toUpperCase(),
+            path: `/v3${contract.path}`,
+            sdk: `eventbrite.${id}(params)`,
             description,
             tables: [
                 [
                     "Input",
                     [
                         {
-                            name: "options",
-                            type: `${group}.list options`,
+                            name: "params",
+                            type: "object",
                             typeHref: sdkLink(contract.id),
-                            description:
-                                "Use the same scope, starting position, expansions and filters as list.",
-                        },
-                        {
-                            name: "maxPages",
-                            type: "number",
-                            required: false,
-                            description:
-                                "Stop after this many pages. Omit to continue until the last page.",
-                        },
-                    ],
-                ],
-                [
-                    collect ? "Returns" : "Yields",
-                    [
-                        {
-                            name: collect ? "result" : value,
-                            type: outputType,
-                            description: collect
-                                ? "The final meta includes pagesFetched."
-                                : "Delivered in provider order.",
+                            required: contract.sdkParameters.some(
+                                (p) => p.required,
+                            ),
+                            description: `Same parameters as ${contract.id}(). Set maxPages to stop after a fixed number of pages.`,
+                            children: [
+                                {
+                                    name: "maxPages",
+                                    type: "number",
+                                    required: false,
+                                    description:
+                                        "Maximum number of pages to load.",
+                                },
+                            ],
                         },
                     ],
                 ],
+                collect
+                    ? ["Returns", returns(models, contract, true)]
+                    : [
+                          "Yields",
+                          [
+                              {
+                                  name: value,
+                                  type: row ? type : `EventbritePage<${type}>`,
+                                  description: row
+                                      ? "A single record in API order."
+                                      : "One page of results.",
+                              },
+                          ],
+                      ],
             ],
-            links: `[List options](${sdkLink(contract.id)}) · [HTTP request](${apiLink(contract)}) · [Pagination](/docs/pagination)`,
+            links: `[List parameters](${sdkLink(contract.id)}) · [HTTP request](${apiLink(contract)}) · [Pagination](/docs/pagination)`,
             code: [
                 block("ts", title, code),
                 responseBlock(
@@ -335,7 +335,7 @@ const curl = (contract: Contract): string => {
             "--header 'Content-Type: application/json'",
             `--data '${json(contract.route.body).replaceAll("'", "'\\''")}'`,
         );
-    return lines.join(" \\\n    ");
+    return lines.join(" \\\n  ");
 };
 
 /** Preserve the native envelope, including literal dotted keys and the three inventory writes. */
@@ -344,11 +344,10 @@ export const httpEntry = (
     contract: Contract,
     models: Models,
     first: boolean,
-    seenModels: Set<string>,
 ): void => {
     const method = contract.method.toUpperCase();
     const path = `/v3${contract.path}`;
-    if (first) page.heading(`${method} \`${path}\``, httpAnchor(contract));
+    if (first) page.heading(`${method} ${path}`, httpAnchor(contract));
     const title = titles[contract.operationId];
     assert(title);
     const header: Field[] = [
@@ -366,10 +365,6 @@ export const httpEntry = (
             description: "Send a JSON object.",
             required: true,
         });
-    const retry =
-        contract.method === "get" && contract.id !== "media.prepareUpload"
-            ? "The SDK retries transient failures up to twice by default."
-            : "The SDK sends this request once.";
     const body =
         contract.route.response === null
             ? block(
@@ -398,9 +393,7 @@ export const httpEntry = (
     const links = related.map((id) => `[${id}()](${sdkLink(id)})`);
     // Long service pages often return the same model on several reads and writes
     const model = contract.response?.$ref?.split("/").at(-1);
-    const repeated = model && seenModels.has(model);
     if (model) {
-        seenModels.add(model);
         links.push(
             `[${model} response fields](/docs/sdk-reference/types#${anchor(model)})`,
         );
@@ -410,35 +403,36 @@ export const httpEntry = (
         title,
         method,
         path,
-        description: `${describe(contract)} ${retry} Success returns HTTP ${status(contract)}${contract.response ? " with JSON" : " with no body in this example"}.`,
+        sdk: signature(contract),
+        description: describe(contract, true),
         tables: [
-            ["Headers", header],
+            ["Request headers", header],
             [
-                "Path parameters",
+                "Request path parameters",
                 inputs(
                     models,
                     contract.parameters.filter((p) => p.in === "path"),
                 ),
             ],
             [
-                "Query parameters",
+                "Request query parameters",
                 inputs(
                     models,
                     contract.parameters.filter((p) => p.in === "query"),
                 ),
             ],
             [
-                "Request body",
+                "Request body fields",
                 contract.request ? fields(models, contract.request, 2) : [],
             ],
             [
-                "Response",
-                contract.response && !repeated
+                "Response body fields",
+                contract.response
                     ? fields(models, contract.response, model ? 0 : 1)
                     : [],
             ],
         ],
         links: links.join(" · "),
-        code: [block("bash", title, curl(contract)), body],
+        code: [block("bash", "Request", curl(contract)), body],
     });
 };

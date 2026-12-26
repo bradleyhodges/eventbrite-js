@@ -100,11 +100,13 @@ const loadExamples = async (
         )
             continue;
 
-        // Reference pages initialise the client once. Later methods are independent alternatives
-        const blocks = typeScriptBlocks(page, path);
-        const setup = extension === ".md" ? blocks[0]?.code : undefined;
-        for (const [index, block] of blocks.entries()) {
-            const prefix = index > 0 && setup ? `${setup}\n` : "";
+        // Standalone method examples use the client introduced in Getting Started
+        for (const block of typeScriptBlocks(page, path)) {
+            const prefix =
+                /\beventbrite\./.test(block.code) &&
+                !/\b(?:const|let) eventbrite\b/.test(block.code)
+                    ? 'import { createClient as createExampleClient } from "@bradleyhodges/eventbrite-js";\nconst eventbrite = createExampleClient();\n'
+                    : "";
             examples.set(`${path}.line-${block.line}.ts`, prefix + block.code);
         }
     }

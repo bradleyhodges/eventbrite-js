@@ -12,6 +12,31 @@ import {
 import { MultiPackageManager } from "./package-manager-install";
 
 describe("FieldTable", () => {
+    it("opens the method input without expanding nested fields or changing dotted filters", () => {
+        const html = renderToStaticMarkup(
+            <FieldTable
+                title="Input"
+                fields={[
+                    {
+                        name: "params",
+                        type: "object",
+                        description: "Request parameters.",
+                        children: [
+                            {
+                                name: "start_date.range_start",
+                                type: "string",
+                                description: "Earliest start time.",
+                            },
+                        ],
+                    },
+                ]}
+            />,
+        );
+        expect(html).toMatch(/<details[^>]* open=""/);
+        expect(html).toContain("Show child parameters");
+        expect(html).toContain('data-copy-text="start_date.range_start"');
+    });
+
     it.each([12, 13])(
         "only folds lists longer than twelve values (%i values)",
         (count) => {
@@ -160,6 +185,23 @@ describe("FieldTable", () => {
 });
 
 describe("Reference pages", () => {
+    it("keeps one copyable, preformatted JSON response with its own caption", () => {
+        const ResponseExample = getMDXComponents().ExampleResponse;
+        const json = JSON.stringify(
+            { count: 0, error: null, data: ["Event"] },
+            null,
+            2,
+        );
+        const html = renderToStaticMarkup(<ResponseExample json={json} />);
+        const body = html.match(/<code>([\s\S]+?)<\/code>/)?.[1];
+
+        expect(html.match(/<pre\b/g)).toHaveLength(1);
+        expect(html).toContain('aria-label="Example response"');
+        expect(body?.replace(/<[^>]*>/g, "").replaceAll("&quot;", '"')).toBe(
+            json,
+        );
+    });
+
     it("retains exactly the supplied examples and helper labels", () => {
         const html = renderToStaticMarkup(
             <ReferenceGrid>

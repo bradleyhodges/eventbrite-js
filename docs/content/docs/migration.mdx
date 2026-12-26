@@ -1,5 +1,5 @@
 ---
-title: Migrating from the monorepo
+title: Migration
 description: Replace positional calls, update field names and preserve the behaviour of existing imports and exports.
 ---
 
@@ -7,19 +7,29 @@ The public package changes the import, request arguments, response shape and ite
 
 ## Replace the client import
 
-Install `@bradleyhodges/eventbrite-js` and use the named `createClient` export in place of the old default factory. A private token is sufficient for your account. Pass a connected account's `access_token` explicitly.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Replace the client import" hideTitle={true}>
+      Install `@bradleyhodges/eventbrite-js` and use the named `createClient` export in place of the old default factory. A private token is sufficient for your account. Pass a connected account's `access_token` explicitly.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Create a client for a connected account" lineNumbers
 import {
-    createClient,
-    type EventbriteClient,
-    type OAuthToken,
+  createClient,
+  type EventbriteClient,
+  type OAuthToken,
 } from "@bradleyhodges/eventbrite-js";
 
 /** Keep a connected account separate from the server's default credentials. */
 export const clientFor = (grant: OAuthToken): EventbriteClient =>
-    createClient({ token: grant.access_token });
+  createClient({ token: grant.access_token });
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 Existing type annotations can use `Sdk` as an alias for `EventbriteClient`. See [authentication](/docs/authentication) for consent and grant storage.
 
@@ -41,21 +51,31 @@ SDK methods and controls use camelCase, including `ticketClasses`, `maxPages` an
 
 ## Update result handling
 
-Replace direct access to `page.attendees` with a check of `page.error` followed by `page.data`. The SDK places the total number of matching registrations in `count` when known. Use `data.length` to count the rows actually returned.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Update result handling" hideTitle={true}>
+      Replace direct access to `page.attendees` with a check of `page.error` followed by `page.data`. The SDK places the total number of matching registrations in `count` when known. Use `data.length` to count the rows actually returned.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Read registrations changed since a checkpoint" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
 const { data, error, count } = await eventbrite.attendees.list({
-    event: "MY_EVENT_ID",
-    changed_since: "2026-01-01T00:00:00Z",
-    limit: 50,
+  event: "MY_EVENT_ID",
+  changed_since: "2026-01-01T00:00:00Z",
+  limit: 50,
 });
 
 if (error) throw error;
 console.log("Rows on this page", data.length, "Total matching", count);
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 For code that already catches exceptions, the [unwrap helpers](/docs/sdk-reference/utilities) can preserve that control flow. Check `error` even when a successful write returns no data.
 

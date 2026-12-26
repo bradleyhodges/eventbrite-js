@@ -1,111 +1,141 @@
 ---
-title: SDK reference
-description: Configure a Node.js client, choose a service and understand how method options and results fit together.
+title: Overview
+description: TypeScript client options, result contracts, service pages, and shared SDK conventions.
 ---
 
-Start with [the service directory](/docs/services) to find a method, or use the [type reference](/docs/sdk-reference/types) to look up a model. Each service page includes the supported scopes, example calls and links to the underlying HTTP operations.
+## Services
 
-## createClient()
+<ServiceTable
+  rows={[
+    { service: "eventbrite.users", methods: "get, me" },
+    { service: "eventbrite.organizations", methods: "list, iterate, stream, pages" },
+    { service: "eventbrite.members", methods: "list, iterate, stream, pages" },
+    { service: "eventbrite.roles", methods: "list, iterate, stream, pages" },
+    { service: "eventbrite.webhooks", methods: "list, iterate, stream, pages, create, delete" },
+    { service: "eventbrite.events", methods: "list, iterate, stream, pages, get, create, update, delete, description, getSeries, createSchedule, copy, publish, unpublish, cancel" },
+    { service: "eventbrite.venues", methods: "list, iterate, stream, pages, get, create, update" },
+    { service: "eventbrite.categories", methods: "list, iterate, stream, pages, get" },
+    { service: "eventbrite.subcategories", methods: "list, iterate, stream, pages, get" },
+    { service: "eventbrite.formats", methods: "list, iterate, stream, pages, get" },
+    { service: "eventbrite.media", methods: "get, prepareUpload, completeUpload, upload" },
+    { service: "eventbrite.attendees", methods: "list, iterate, stream, pages, get" },
+    { service: "eventbrite.teams", methods: "list, iterate, stream, pages, get, create, search, checkPassword" },
+    { service: "eventbrite.orders", methods: "list, iterate, stream, pages, get, getRetentionPolicy, refund" },
+    { service: "eventbrite.questions", methods: "list, iterate, stream, pages, get, create, delete" },
+    { service: "eventbrite.defaultQuestions", methods: "list, iterate, stream, pages, get, create, update, delete" },
+    { service: "eventbrite.ticketClasses", methods: "list, iterate, stream, pages, get, create, update, forSale" },
+    { service: "eventbrite.ticketGroups", methods: "list, iterate, stream, pages, get, create, update, delete, setForTicketClass" },
+    { service: "eventbrite.ticketBuyerSettings", methods: "get, update" },
+    { service: "eventbrite.inventoryTiers", methods: "list, iterate, stream, pages, get, create, update, delete, createMany, updateMany" },
+    { service: "eventbrite.capacity", methods: "get, update" },
+    { service: "eventbrite.seatMaps", methods: "list, iterate, stream, pages, create" },
+    { service: "eventbrite.discounts", methods: "list, iterate, stream, pages, get, create, update, delete" },
+    { service: "eventbrite.displaySettings", methods: "get, update" },
+    { service: "eventbrite.structuredContent", methods: "published, working, set" },
+    { service: "eventbrite.textOverrides", methods: "get, create" },
+    { service: "eventbrite.balance", methods: "get" },
+    { service: "eventbrite.pricing", methods: "list, iterate, stream, pages, feeRates, calculate" },
+    { service: "eventbrite.reports", methods: "sales, attendees" },
+  ]}
+/>
+
+See [Services](/docs/services) for examples. `eventbrite.event` is an alias of `eventbrite.events`.
+
+## Create a client
 
 <ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Create a client" sdk="createClient(options)" hideTitle={true}>
+      Creates a reusable Eventbrite SDK client. Use one client per Eventbrite account in
+      scripts, workers, and backend services.
+    </ReferenceHeader>
 
-<div>
+    <FieldTable
+      title="Options"
+      fields={[
+        { name: "baseUrl", type: "string", description: "REST API base URL. A custom URL requires an explicit token.", defaultValue: "https://www.eventbriteapi.com/v3", required: false },
+        { name: "token", type: "string", description: "Private token or OAuth access token. Omit to read EVENTBRITE_PRIVATE_TOKEN.", required: false },
+        { name: "timeoutMs", type: "number", description: "Per-attempt timeout in milliseconds, from 1 to 2147483647.", defaultValue: "15000", required: false },
+        { name: "retries", type: "number", description: "Number of retries for eligible requests, from 0 to 5.", defaultValue: "2", required: false },
+        { name: "fetch", type: "typeof globalThis.fetch", description: "Custom fetch implementation for tests, proxies, or non-standard runtimes.", required: false },
+      ]}
+    />
+  </div>
 
-<ReferenceHeader title="Configure one account" sdk="createClient(options)">
+  <CodeRail>
 
-Import `createClient` from `@bradleyhodges/eventbrite-js`. An optional `EventbriteClientOptions` object configures one account. Calling `createClient()` returns an `EventbriteClient` synchronously. It validates local configuration. The first service request checks access with Eventbrite.
+```ts title="Client setup" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
 
-</ReferenceHeader>
-
-<FieldTable title="Input" fields={[
-    { name: "options", type: "EventbriteClientOptions", description: "Account credentials and transport settings.", required: false },
-]} />
-
-<FieldTable title="Returns" fields={[
-    { name: "client", type: "EventbriteClient", description: "Services and authenticated HTTP requests bound to one account." },
-    { name: "throws", type: "TypeError | RangeError", description: "Invalid client configuration." },
-]} />
-
-</div>
-
-<CodeRail>
-
-```ts title="Configure a server-side client" lineNumbers
-import {
-    createClient,
-    type EventbriteClientOptions,
-} from "@bradleyhodges/eventbrite-js";
-
-const options: EventbriteClientOptions = {
-    timeoutMs: 8_000,
-    retries: 1,
-};
-
-const eventbrite = createClient(options);
-const result = await eventbrite.users.me();
-if (result.error) throw result.error;
-console.log(result.data.id);
+const eventbrite = createClient({
+  timeoutMs: 8_000,
+  retries: 1,
+});
 ```
 
-</CodeRail>
-
+  </CodeRail>
 </ReferenceGrid>
-
-| Option | Type | Behaviour |
-| --- | --- | --- |
-| `token` | `string` | Private token or connected account's access token. Omit the property to read `EVENTBRITE_PRIVATE_TOKEN`. |
-| `timeoutMs` | `number` | Per-attempt deadline in milliseconds, default `15000`. Supply an integer from 1 to 2147483647. |
-| `retries` | `number` | Extra attempts for repeatable reads, default `2`. Accepts integers from 0 to 5. |
-| `baseUrl` | `string` | Trusted API root including the version. Defaults to `https://www.eventbriteapi.com/v3`. A custom root requires an explicit token. |
-| `fetch` | `typeof globalThis.fetch` | Trusted Fetch implementation. Defaults to Node's built-in Fetch. |
 
 Use HTTPS for a custom API root. Local development also supports HTTP on `localhost`, `127.0.0.1` and `[::1]`. A root cannot contain credentials, a query or a fragment. Invalid credentials or a malformed root cause a `TypeError`. Invalid retry or timeout values cause a `RangeError`.
 
-<ImportantNote>Each client holds one account's bearer token. Keep the client and its configuration on the server. Use only trusted Fetch implementations and destinations.</ImportantNote>
+## Result Contract
 
-## Find a service
+Service methods return `{ data, error, count, meta }`. Check `error` before accessing `data`.
+The [raw HTTP client](/docs/sdk-reference/http), OAuth helpers, and async iterators throw on failure.
 
-| Area | Client services |
-| --- | --- |
-| Accounts and integrations | [`users`](/docs/sdk-reference/users), [`organizations`](/docs/sdk-reference/organizations), [`members`](/docs/sdk-reference/members), [`roles`](/docs/sdk-reference/roles), [`webhooks`](/docs/sdk-reference/webhooks) |
-| Event setup | [`events`](/docs/sdk-reference/events), [`venues`](/docs/sdk-reference/venues), [`categories`](/docs/sdk-reference/categories), [`subcategories`](/docs/sdk-reference/subcategories), [`formats`](/docs/sdk-reference/formats), [`media`](/docs/sdk-reference/media) |
-| Registration and orders | [`attendees`](/docs/sdk-reference/attendees), [`teams`](/docs/sdk-reference/teams), [`orders`](/docs/sdk-reference/orders), [`questions`](/docs/sdk-reference/questions), [`defaultQuestions`](/docs/sdk-reference/default-questions) |
-| Tickets and inventory | [`ticketClasses`](/docs/sdk-reference/ticket-classes), [`ticketGroups`](/docs/sdk-reference/ticket-groups), [`ticketBuyerSettings`](/docs/sdk-reference/ticket-buyer-settings), [`inventoryTiers`](/docs/sdk-reference/inventory-tiers), [`capacity`](/docs/sdk-reference/capacity), [`seatMaps`](/docs/sdk-reference/seat-maps), [`discounts`](/docs/sdk-reference/discounts) |
-| Event content | [`displaySettings`](/docs/sdk-reference/display-settings), [`structuredContent`](/docs/sdk-reference/structured-content), [`textOverrides`](/docs/sdk-reference/text-overrides) |
-| Finance and reports | [`balance`](/docs/sdk-reference/balance), [`pricing`](/docs/sdk-reference/pricing), [`reports`](/docs/sdk-reference/reports) |
+<FieldTable
+  title="Returns"
+  fields={[
+    { name: "data", type: "T | T[] | null", description: "The requested object, page of records, or null for an empty response or failure." },
+    { name: "error", type: "EventbriteError | null", description: "Typed SDK error on failure.", typeHref: "/docs/sdk-reference/types#eventbriteerror" },
+    { name: "count", type: "number | null", description: "Total matching records across all pages, when reported by Eventbrite." },
+    { name: "meta", type: "EventbritePageMeta | null", description: "Pagination metadata. Results from iterate() also include pagesFetched.", typeHref: "/docs/sdk-reference/types#eventbritepagemeta" },
+  ]}
+/>
 
-## Choose a method
+## Shared list parameters
 
-| Task | Example |
-| --- | --- |
-| Identify the current account | [`users.me()`](/docs/sdk-reference/users) |
-| Read one resource | [`events.get({ event })`](/docs/sdk-reference/events#eventsget) |
-| List one page | [`attendees.list({ event })`](/docs/sdk-reference/attendees#attendeeslist) |
-| Collect a bounded batch | [`orders.iterate({ organization, maxPages: 2 })`](/docs/sdk-reference/orders) |
-| Process records or checkpoint pages | [`stream` and `pages`](/docs/pagination) |
-| Create or edit a resource | [`events.create({ organization, input })`](/docs/workflows) |
-| Call an advanced endpoint | [`client.request(method, path, options)`](/docs/sdk-reference/http) |
+<FieldTable
+  title="Parameters"
+  fields={[
+    { name: "limit", type: "number", description: "Number of records to request per page. For fixed-size pages, omit limit or use 50.", required: false },
+    { name: "page", type: "number", description: "Page number to request.", defaultValue: "1", required: false },
+    { name: "continuation", type: "string", description: "Token for the next page. Omit page when using a continuation.", required: false },
+    { name: "expand", type: "string | string[] | object", description: "Related objects to include with each record.", typeHref: "/docs/expansions", required: false },
+  ]}
+/>
 
-`event` and `events` refer to the same service. Where a method accepts multiple scopes, choose one supported combination. For instance, `attendees.list` can take `event`, `organization`, or both `event` and `team`.
+Each service lists the parameters it accepts. Use Eventbrite's field names for filters
+and request bodies, including `changed_since` and `start_date.range_start`.
+Pass `headers`, `signal`, or `timeoutMs` alongside the parameters to configure a single request.
 
-## Pass options
+## Pagination helpers
 
-IDs are strings. SDK controls such as `timeoutMs` and `maxPages` use camelCase. Eventbrite filters, request fields and returned properties keep their provider names, including `changed_since`, `online_event` and `profile.first_name`.
+Use `list()` when you want one page, `iterate()` when you want a result object
+containing every page, and `stream()` when you want to process large events
+without holding every record in memory. Use `pages()` to [save a checkpoint](/docs/pagination) after each page.
 
-Most service methods accept `signal`, `headers` and `timeoutMs` with their other options. Use `expand` only on [methods that support relationships](/docs/expansions). The SDK constructs the native request body for an `input` object.
+```ts title="One page" lineNumbers
+const page = await eventbrite.attendees.list({
+  event: "MY_EVENT_ID",
+  limit: 50,
+  page: 1,
+});
+```
 
-## Read the result
+```ts title="All pages with a result object" lineNumbers
+const { data: attendees, error } = await eventbrite.attendees.iterate({
+  event: "MY_EVENT_ID",
+  limit: 50,
+});
 
-| Method | `data` on success | `count` | `meta` |
-| --- | --- | --- | --- |
-| A single-resource method or action | Resource, acknowledgement or `null` | `null` | `null` |
-| `list` | Rows on the requested page | Matching total, when supplied | Page position and totals |
-| `iterate` | All rows collected in order | Matching total, when supplied | Final page and `pagesFetched` |
+if (error) {
+  throw error;
+}
+```
 
-A failed service call returns an `EventbriteError` in `error` and `null` in the other fields. Async iterators, raw HTTP and OAuth use exceptions. See [results and utilities](/docs/sdk-reference/utilities) for guards and unwrapping.
-
-## Related references
-
-- [Authentication helpers](/docs/sdk-reference/auth) cover environment credentials and OAuth consent.
-- [Custom HTTP](/docs/sdk-reference/http) covers parsing, request restrictions and retries.
-- [API reference](/docs/api-reference) shows native HTTP requests, responses and provider field names.
+```ts title="Lazy streaming" lineNumbers
+for await (const attendee of eventbrite.attendees.stream({ event: "MY_EVENT_ID" })) {
+  console.log(attendee.id, attendee.checked_in);
+}
+```

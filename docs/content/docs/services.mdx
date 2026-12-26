@@ -1,71 +1,471 @@
 ---
-title: Service directory
-description: Find the method, resource ID and HTTP contract for the task you want to perform.
+title: Services
+description: Domain services exposed by EventbriteClient — events, attendees, orders, tickets, venues, and more.
 ---
 
-Start with the object you want to read or change. The SDK link opens the methods for that object. The HTTP link shows what Eventbrite receives.
+Each service is accessible as a property of your client instance. Service methods
+return `EventbriteResult<T>`, `EventbritePageResult<T>`, or `EventbriteCollectionResult<T>` — see
+[SDK Reference](/docs/sdk-reference#result-contract) for the result contract.
+Use `stream()` and `pages()` for lazy async iteration.
 
-## Accounts and integrations
+## Events
 
-| SDK service | Use it to | HTTP |
-| --- | --- | --- |
-| [users](/docs/sdk-reference/users) | Identify the authenticated account with `me()` or look up a user | [Users](/docs/api-reference/users) |
-| [organizations](/docs/sdk-reference/organizations) | Find the organisations available to a user | [Organisations](/docs/api-reference/organizations) |
-| [members](/docs/sdk-reference/members) | Inspect an organisation's members and their grants | [Members](/docs/api-reference/members) |
-| [roles](/docs/sdk-reference/roles) | Read role permissions using a continuation token | [Roles](/docs/api-reference/roles) |
-| [webhooks](/docs/sdk-reference/webhooks) | Register and remove subscriptions for an organisation | [Webhooks](/docs/api-reference/webhooks) |
+Read, schedule, copy, publish or cancel events. See the [Events reference](/docs/sdk-reference/events).
 
-## Event setup
+```ts title="Common event operations"
+// List upcoming events for an organisation
+const events = await eventbrite.events.list({
+  organization: "MY_ORGANIZATION_ID",
+  time_filter: "current_future",
+  limit: 10,
+});
 
-| SDK service | Use it to | HTTP |
-| --- | --- | --- |
-| [events](/docs/sdk-reference/events) | Read, schedule, copy, publish or cancel events | [Events](/docs/api-reference/events) |
-| [venues](/docs/sdk-reference/venues) | Create or update a reusable location | [Venues](/docs/api-reference/venues) |
-| [categories](/docs/sdk-reference/categories) | Find a broad subject for an event | [Categories](/docs/api-reference/categories) |
-| [subcategories](/docs/sdk-reference/subcategories) | Choose a more specific subject | [Subcategories](/docs/api-reference/subcategories) |
-| [formats](/docs/sdk-reference/formats) | Identify a presentation format such as a workshop | [Formats](/docs/api-reference/formats) |
-| [media](/docs/sdk-reference/media) | Upload an image or look up a media ID | [Media](/docs/api-reference/media) |
+if (events.error) throw events.error;
 
-`event` is an alias of `events`. Both share the same account, methods and request settings.
+// Read an event with its venue, logo, and organiser
+const { data, error } = await eventbrite.event.get({
+  event: "MY_EVENT_ID",
+  expand: ["logo", "venue", "organizer"],
+});
 
-## Registration and orders
+if (error) throw error;
+console.log(data.name.text, data.venue?.name);
+```
 
-| SDK service | Use it to | HTTP |
-| --- | --- | --- |
-| [attendees](/docs/sdk-reference/attendees) | Track registrations and check-ins by event, organisation or team | [Attendees](/docs/api-reference/attendees) |
-| [orders](/docs/sdk-reference/orders) | Inspect a purchase, check fee retention or submit an authorised refund | [Orders](/docs/api-reference/orders) |
-| [teams](/docs/sdk-reference/teams) | Create a team, search by name or verify its password | [Teams](/docs/api-reference/teams) |
-| [questions](/docs/sdk-reference/questions) | Manage custom registration questions | [Questions](/docs/api-reference/questions) |
-| [defaultQuestions](/docs/sdk-reference/default-questions) | Configure built-in registration fields | [Default questions](/docs/api-reference/default-questions) |
+## Attendees
 
-An order can contain several attendees. Use attendee IDs for check-in records and order IDs for purchases.
+Track registrations and check-ins by event, organisation or team. See the [Attendees reference](/docs/sdk-reference/attendees).
 
-## Tickets and inventory
+```ts title="Common attendee operations"
+// List attendees for an event
+const { data, error, count } = await eventbrite.attendees.list({
+  event: "MY_EVENT_ID",
+  limit: 50,
+});
 
-| SDK service | Use it to | HTTP |
-| --- | --- | --- |
-| [ticketClasses](/docs/sdk-reference/ticket-classes) | Manage ticket types or read buyer availability | [Ticket classes](/docs/api-reference/ticket-classes) |
-| [ticketGroups](/docs/sdk-reference/ticket-groups) | Group tickets and replace a ticket class's group memberships | [Ticket groups](/docs/api-reference/ticket-groups) |
-| [ticketBuyerSettings](/docs/sdk-reference/ticket-buyer-settings) | Change the settings buyers see at checkout | [Buyer settings](/docs/api-reference/ticket-buyer-settings) |
-| [capacity](/docs/sdk-reference/capacity) | Inspect or change event capacity | [Capacity](/docs/api-reference/capacity) |
-| [inventoryTiers](/docs/sdk-reference/inventory-tiers) | Manage one tier or save several tiers together | [Inventory tiers](/docs/api-reference/inventory-tiers) |
-| [seatMaps](/docs/sdk-reference/seat-maps) | Find a seating layout and copy it to an event | [Seat maps](/docs/api-reference/seat-maps) |
-| [discounts](/docs/sdk-reference/discounts) | Find or change a code within its discount scope | [Discounts](/docs/api-reference/discounts) |
+if (error) throw error;
+console.log(data.length, count);
 
-## Event content
+// Stream the full guest list
+for await (const attendee of eventbrite.attendees.stream({ event: "MY_EVENT_ID" })) {
+  console.log(attendee.id, attendee.checked_in);
+}
+```
 
-| SDK service | Use it to | HTTP |
-| --- | --- | --- |
-| [displaySettings](/docs/sdk-reference/display-settings) | Configure an event listing's display options | [Display settings](/docs/api-reference/display-settings) |
-| [structuredContent](/docs/sdk-reference/structured-content) | Read the working or published page and save a version | [Structured content](/docs/api-reference/structured-content) |
-| [textOverrides](/docs/sdk-reference/text-overrides) | Look up or customise wording by text code | [Text overrides](/docs/api-reference/text-overrides) |
+## Orders
 
-## Finance and reports
+Inspect a purchase, check fee retention or submit an authorised refund. See the [Orders reference](/docs/sdk-reference/orders).
 
-| SDK service | Use it to | HTTP |
-| --- | --- | --- |
-| [balance](/docs/sdk-reference/balance) | Read the balance for an event with payout access | [Balance](/docs/api-reference/balance) |
-| [pricing](/docs/sdk-reference/pricing) | Look up fee rates or calculate the price of an item | [Pricing](/docs/api-reference/pricing) |
-| [reports](/docs/sdk-reference/reports) | Aggregate sales or attendance across event IDs | [Reports](/docs/api-reference/reports) |
+```ts title="Common order operations"
+// Include the attendees for an order
+const order = await eventbrite.orders.get({
+  order: "MY_ORDER_ID",
+  expand: ["attendees"],
+});
 
-For a provider endpoint with no service method, use [`client.request()`](/docs/sdk-reference/http). For a sequence of calls, see [workflows](/docs/workflows).
+if (order.error) throw order.error;
+console.log(order.data.id);
+
+// Collect orders across all pages
+const orders = await eventbrite.orders.iterate({ event: "MY_EVENT_ID" });
+
+if (orders.error) throw orders.error;
+```
+
+## Users
+
+Identify the authenticated account with `me()` or look up a user. See the [Users reference](/docs/sdk-reference/users).
+
+```ts title="Common user operations"
+const account = await eventbrite.users.me();
+
+if (account.error) throw account.error;
+
+const record = await eventbrite.users.get({
+  user: "MY_USER_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Organisations
+
+Find the organisations available to a user. See the [Organisations reference](/docs/sdk-reference/organizations).
+
+```ts title="Common organisation operations"
+const organizations = await eventbrite.organizations.list();
+
+if (organizations.error) throw organizations.error;
+```
+
+## Members
+
+Inspect an organisation's members and their grants. See the [Members reference](/docs/sdk-reference/members).
+
+```ts title="Common member operations"
+const members = await eventbrite.members.list({
+  organization: "MY_ORGANIZATION_ID",
+});
+
+if (members.error) throw members.error;
+```
+
+## Roles
+
+Read role permissions using a continuation token. See the [Roles reference](/docs/sdk-reference/roles).
+
+```ts title="Common role operations"
+const roles = await eventbrite.roles.list({
+  organization: "MY_ORGANIZATION_ID",
+});
+
+if (roles.error) throw roles.error;
+```
+
+## Webhooks
+
+Register and remove subscriptions for an organisation. See the [Webhooks reference](/docs/sdk-reference/webhooks).
+
+```ts title="Common webhook operations"
+const webhooks = await eventbrite.webhooks.list({
+  organization: "MY_ORGANIZATION_ID",
+});
+
+if (webhooks.error) throw webhooks.error;
+```
+
+## Venues
+
+Create or update a reusable location. See the [Venues reference](/docs/sdk-reference/venues).
+
+```ts title="Common venue operations"
+const record = await eventbrite.venues.get({
+  venue: "MY_VENUE_ID",
+});
+
+if (record.error) throw record.error;
+
+const venues = await eventbrite.venues.list({
+  organization: "MY_ORGANIZATION_ID",
+});
+
+if (venues.error) throw venues.error;
+```
+
+## Categories
+
+Find a broad subject for an event. See the [Categories reference](/docs/sdk-reference/categories).
+
+```ts title="Common category operations"
+const categories = await eventbrite.categories.list();
+
+if (categories.error) throw categories.error;
+
+const record = await eventbrite.categories.get({
+  category: "MY_CATEGORY_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Subcategories
+
+Choose a more specific subject. See the [Subcategories reference](/docs/sdk-reference/subcategories).
+
+```ts title="Common subcategory operations"
+const subcategories = await eventbrite.subcategories.list();
+
+if (subcategories.error) throw subcategories.error;
+
+const record = await eventbrite.subcategories.get({
+  subcategory: "MY_SUBCATEGORY_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Formats
+
+Identify a presentation format such as a workshop. See the [Formats reference](/docs/sdk-reference/formats).
+
+```ts title="Common format operations"
+const formats = await eventbrite.formats.list();
+
+if (formats.error) throw formats.error;
+
+const record = await eventbrite.formats.get({
+  format: "MY_FORMAT_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Media
+
+Upload an image or look up a media ID. See the [Media reference](/docs/sdk-reference/media).
+
+```ts title="Common media operations"
+const record = await eventbrite.media.get({
+  media: "MY_MEDIA_ID",
+  width: 10
+});
+
+if (record.error) throw record.error;
+```
+
+## Teams
+
+Create a team, search by name or verify its password. See the [Teams reference](/docs/sdk-reference/teams).
+
+```ts title="Common team operations"
+const teams = await eventbrite.teams.list({
+  event: "MY_EVENT_ID",
+});
+
+if (teams.error) throw teams.error;
+
+const record = await eventbrite.teams.get({
+  event: "MY_EVENT_ID",
+  team: "MY_TEAM_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Questions
+
+Manage custom registration questions. See the [Questions reference](/docs/sdk-reference/questions).
+
+```ts title="Common question operations"
+const questions = await eventbrite.questions.list({
+  event: "MY_EVENT_ID",
+});
+
+if (questions.error) throw questions.error;
+
+const record = await eventbrite.questions.get({
+  event: "MY_EVENT_ID",
+  question: "MY_QUESTION_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Default questions
+
+Configure built-in registration fields. See the [Default questions reference](/docs/sdk-reference/default-questions).
+
+```ts title="Common default question operations"
+const defaultQuestions = await eventbrite.defaultQuestions.list({
+  event: "MY_EVENT_ID",
+  include_all: true
+});
+
+if (defaultQuestions.error) throw defaultQuestions.error;
+
+const record = await eventbrite.defaultQuestions.get({
+  event: "MY_EVENT_ID",
+  question: "email"
+});
+
+if (record.error) throw record.error;
+```
+
+## Ticket classes
+
+Manage ticket types or read buyer availability. See the [Ticket classes reference](/docs/sdk-reference/ticket-classes).
+
+```ts title="Common ticket class operations"
+const ticketClasses = await eventbrite.ticketClasses.list({
+  event: "MY_EVENT_ID",
+});
+
+if (ticketClasses.error) throw ticketClasses.error;
+
+const record = await eventbrite.ticketClasses.get({
+  event: "MY_EVENT_ID",
+  ticketClass: "MY_TICKET_CLASS_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Ticket groups
+
+Group tickets and replace a ticket class's group memberships. See the [Ticket groups reference](/docs/sdk-reference/ticket-groups).
+
+```ts title="Common ticket group operations"
+const record = await eventbrite.ticketGroups.get({
+  ticketGroup: "MY_TICKET_GROUP_ID",
+});
+
+if (record.error) throw record.error;
+
+const ticketGroups = await eventbrite.ticketGroups.list({
+  organization: "MY_ORGANIZATION_ID",
+});
+
+if (ticketGroups.error) throw ticketGroups.error;
+```
+
+## Buyer settings
+
+Change the settings buyers see at checkout. See the [Buyer settings reference](/docs/sdk-reference/ticket-buyer-settings).
+
+```ts title="Common buyer settings operations"
+const record = await eventbrite.ticketBuyerSettings.get({
+  event: "MY_EVENT_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Inventory tiers
+
+Manage one tier or save several tiers together. See the [Inventory tiers reference](/docs/sdk-reference/inventory-tiers).
+
+```ts title="Common inventory tier operations"
+const inventoryTiers = await eventbrite.inventoryTiers.list({
+  event: "MY_EVENT_ID",
+});
+
+if (inventoryTiers.error) throw inventoryTiers.error;
+
+const record = await eventbrite.inventoryTiers.get({
+  event: "MY_EVENT_ID",
+  inventoryTier: "MY_INVENTORY_TIER_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Capacity
+
+Inspect or change event capacity. See the [Capacity reference](/docs/sdk-reference/capacity).
+
+```ts title="Common capacity operations"
+const record = await eventbrite.capacity.get({
+  event: "MY_EVENT_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Seat maps
+
+Find a seating layout and copy it to an event. See the [Seat maps reference](/docs/sdk-reference/seat-maps).
+
+```ts title="Common seat map operations"
+const seatMaps = await eventbrite.seatMaps.list({
+  organization: "MY_ORGANIZATION_ID",
+});
+
+if (seatMaps.error) throw seatMaps.error;
+```
+
+## Discounts
+
+Find or change a code within its discount scope. See the [Discounts reference](/docs/sdk-reference/discounts).
+
+```ts title="Common discount operations"
+const record = await eventbrite.discounts.get({
+  discount: "MY_DISCOUNT_ID",
+});
+
+if (record.error) throw record.error;
+
+const discounts = await eventbrite.discounts.list({
+  organization: "MY_ORGANIZATION_ID",
+  scope: "event",
+  event_id: "MY_EVENT_ID",
+});
+
+if (discounts.error) throw discounts.error;
+```
+
+## Display settings
+
+Configure an event listing's display options. See the [Display settings reference](/docs/sdk-reference/display-settings).
+
+```ts title="Common display settings operations"
+const record = await eventbrite.displaySettings.get({
+  event: "MY_EVENT_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Structured content
+
+Read the working or published page and save a version. See the [Structured content reference](/docs/sdk-reference/structured-content).
+
+```ts title="Common structured content operations"
+const published = await eventbrite.structuredContent.published({
+  event: "MY_EVENT_ID",
+});
+
+if (published.error) throw published.error;
+
+const working = await eventbrite.structuredContent.working({
+  event: "MY_EVENT_ID",
+});
+
+if (working.error) throw working.error;
+```
+
+## Text overrides
+
+Look up or customise wording by text code. See the [Text overrides reference](/docs/sdk-reference/text-overrides).
+
+```ts title="Common text override operations"
+const record = await eventbrite.textOverrides.get({
+  organization: "MY_ORGANIZATION_ID",
+  text_codes: ["event_cancelled"]
+});
+
+if (record.error) throw record.error;
+```
+
+## Balance
+
+Read the balance for an event with payout access. See the [Balance reference](/docs/sdk-reference/balance).
+
+```ts title="Common balance operations"
+const record = await eventbrite.balance.get({
+  organization: "MY_ORGANIZATION_ID",
+  event: "MY_EVENT_ID",
+});
+
+if (record.error) throw record.error;
+```
+
+## Pricing
+
+Look up fee rates or calculate the price of an item. See the [Pricing reference](/docs/sdk-reference/pricing).
+
+```ts title="Common pricing operations"
+const pricing = await eventbrite.pricing.list({
+  country: "AU",
+  currency: "AUD"
+});
+
+if (pricing.error) throw pricing.error;
+```
+
+## Reports
+
+Aggregate sales or attendance across event IDs. See the [Reports reference](/docs/sdk-reference/reports).
+
+```ts title="Common report operations"
+const sales = await eventbrite.reports.sales({
+  event_ids: ["2", "3"]
+});
+
+if (sales.error) throw sales.error;
+
+const attendance = await eventbrite.reports.attendees({
+  event_ids: ["2"]
+});
+
+if (attendance.error) throw attendance.error;
+```

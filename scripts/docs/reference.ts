@@ -19,18 +19,12 @@ import {
     sdkEntry,
     withWalkthrough,
 } from "./entries";
-import { controls, fields } from "./fields";
+import { fields } from "./fields";
+import { modelDescriptions } from "./models";
 import { generateOpenApi } from "./openapi";
-import { block, content, Page, save, site } from "./page";
+import { content, Page, save, site } from "./page";
 import type { Schema } from "./schemas";
 
-const setup = block(
-    "ts",
-    "Create the client",
-    `import { createClient } from "@bradleyhodges/eventbrite-js";
-
-const eventbrite = createClient();`,
-);
 const json = (value: unknown): string => `${JSON.stringify(value, null, 4)}\n`;
 
 /** Build both views of a service from the same set of scoped calls. */
@@ -44,16 +38,8 @@ const servicePages = async (
     const [title, description] = service;
     const sdk = new Page(`sdk-reference/${slug(name)}`, title, description);
     const api = new Page(`api-reference/${slug(name)}`, title, description);
-    const aliases =
-        name === "events"
-            ? " `eventbrite.event` and `eventbrite.events` refer to the same service."
-            : "";
-    sdk.add(
-        `Use a [server-side token](/docs/authentication). The examples share this client and show synthetic responses.${aliases}`,
-    );
-    sdk.add(setup);
     api.add(
-        "Use an [access token](/docs/authentication) with the required permissions. The cURL examples use fictional IDs and show synthetic response excerpts. Check [errors and retries](/docs/errors) before handling failures.",
+        `The [${title} service](/docs/sdk-reference/${slug(name)}) exposes these Eventbrite API endpoints.`,
     );
 
     const methods = new Set<string>();
@@ -61,7 +47,11 @@ const servicePages = async (
     const scopes = new Map<string, Contract[]>();
 
     // A shared verb and path can span non-adjacent SDK declarations
-    for (const contract of contracts) {
+    const listId = `${name}.list`;
+    const ordered = [...contracts].sort(
+        (a, b) => Number(b.id === listId) - Number(a.id === listId),
+    );
+    for (const contract of ordered) {
         const operation = httpAnchor(contract);
         operations.set(operation, [
             ...(operations.get(operation) ?? []),
@@ -71,36 +61,28 @@ const servicePages = async (
     }
 
     // Keep every request variant beside its own HTTP heading and reverse link
-    const seenModels = new Set<string>();
     for (const variants of operations.values()) {
         for (const [index, contract] of variants.entries())
-            httpEntry(api, contract, models, index === 0, seenModels);
+            httpEntry(api, contract, models, index === 0);
     }
 
-    let list:
-        | { contract: Contract; result: Awaited<ReturnType<typeof sdkEntry>> }
-        | undefined;
     for (const [id, variants] of scopes) {
         methods.add(id);
         sdk.heading(`${id}()`, anchor(id));
-        for (const contract of variants) {
-            const result = await sdkEntry(sdk, contract, models);
-            if (!list && id === `${name}.list`) list = { contract, result };
-            const extra = companion(sdk, contract, result, models);
-            if (extra) methods.add(extra);
-        }
-    }
+        const [first] = variants;
+        assert(first);
+        const result = await sdkEntry(sdk, first, models);
+        for (const variant of variants.slice(1))
+            await sdkEntry(sdk, variant, models);
 
-    // Traversal has no additional provider route, so use the first supported list scope
-    if (list) {
-        for (const method of helpers(sdk, list.contract, list.result))
-            methods.add(method);
+        // A single list method shares its traversal helpers across all scopes
+        if (id === listId) {
+            for (const method of helpers(sdk, first, result, models))
+                methods.add(method);
+        }
+        const extra = companion(sdk, first, result, models);
+        if (extra) methods.add(extra);
     }
-    sdk.heading("Request options", "request-options");
-    sdk.table("Shared controls", controls);
-    sdk.add(
-        "Pass these alongside the method inputs. See [errors and retries](/docs/errors) for cancellation and [result helpers](/docs/sdk-reference/utilities) for narrowing.",
-    );
     await Promise.all([sdk.write(), api.write()]);
     return [...methods];
 };
@@ -109,16 +91,134 @@ const servicePages = async (
 const typesPage = async (
     models: Record<string, Schema>,
     declarations: Record<string, string>,
-    calls: Contract[],
+    inputs: Set<string>,
 ): Promise<void> => {
     const page = new Page(
         "sdk-reference/types",
-        "Types",
+        "Type shapes",
         "Look up request inputs, response records and the SDK's public exports.",
     );
-    page.add(
-        "Import types from `@bradleyhodges/eventbrite-js`. An optional field may be absent. A nullable field can be present with the value `null`. Use [expansions](/docs/expansions) to request related records and [result helpers](/docs/sdk-reference/utilities) to narrow a response.",
+    page.heading("Result envelopes", "result-envelopes");
+    page.shape("EventbriteResult", "Return value for a single SDK operation.", [
+        {
+            name: "data",
+            type: "T | null",
+            description: "Response data on success.",
+        },
+        {
+            name: "error",
+            type: "EventbriteError | null",
+            description: "Typed error on failure.",
+        },
+        {
+            name: "count",
+            type: "null",
+            description: "Reserved for list results.",
+        },
+        {
+            name: "meta",
+            type: "null",
+            description: "Reserved for list results.",
+        },
+    ]);
+    page.shape(
+        "EventbritePageMeta",
+        "Pagination metadata returned by list methods.",
+        [
+            {
+                name: "page",
+                type: "number | null",
+                description: "Current page number.",
+            },
+            { name: "limit", type: "number | null", description: "Page size." },
+            {
+                name: "total",
+                type: "number | null",
+                description: "Total matching records.",
+            },
+            {
+                name: "pageCount",
+                type: "number | null",
+                description: "Total pages.",
+            },
+            {
+                name: "hasMore",
+                type: "boolean | null",
+                description: "Whether more records are available.",
+            },
+            {
+                name: "continuation",
+                type: "string | null",
+                description: "Token for the next request.",
+            },
+            {
+                name: "locale",
+                type: "string",
+                required: false,
+                description: "Locale returned by Eventbrite.",
+            },
+        ],
     );
+    page.shape("EventbriteError", "A request, validation, or API error.", [
+        {
+            name: "code",
+            type: "string",
+            description: "Error code for programmatic handling.",
+        },
+        { name: "message", type: "string", description: "Error message." },
+        {
+            name: "description",
+            type: "string",
+            required: false,
+            description: "Description from Eventbrite.",
+        },
+        {
+            name: "status",
+            type: "number",
+            required: false,
+            description: "HTTP status code.",
+        },
+        {
+            name: "argumentErrors",
+            type: "ArgumentErrors",
+            required: false,
+            description: "Validation errors by field.",
+        },
+        {
+            name: "retryAfterMs",
+            type: "number",
+            required: false,
+            description: "Delay before retrying in milliseconds.",
+        },
+        {
+            name: "requestId",
+            type: "string",
+            required: false,
+            description: "Request identifier returned by Eventbrite.",
+        },
+        {
+            name: "attempts",
+            type: "number",
+            required: false,
+            description: "Number of HTTP attempts made.",
+        },
+    ]);
+
+    for (const input of [false, true]) {
+        const heading = input ? "Request inputs" : "Response models";
+        page.heading(heading, slug(heading));
+        for (const name of Object.keys(models).sort()) {
+            if (inputs.has(name) !== input) continue;
+            const schema = models[name];
+            assert(schema);
+            const description =
+                schema.description?.replaceAll("`", "") ??
+                modelDescriptions[name];
+            assert(description, `Missing type description for ${name}`);
+            page.shape(name, description, fields(models, schema, 0));
+        }
+    }
+
     page.heading("Public exports", "public-exports");
     page.add(
         "Select a source file to see the definitions of its exports. For authentication, transport and return types, see [OAuth](/docs/sdk-reference/auth), [custom requests](/docs/sdk-reference/http) and [result helpers](/docs/sdk-reference/utilities).",
@@ -141,28 +241,6 @@ const typesPage = async (
         );
     }
     page.add(rows.join("\n"));
-    for (const name of Object.keys(models).sort()) {
-        const schema = models[name];
-        assert(schema);
-        page.heading(name, anchor(name));
-        const related = new Set(
-            calls
-                .filter((contract) =>
-                    JSON.stringify([
-                        contract.response,
-                        contract.request,
-                    ]).includes(`/schemas/${name}"`),
-                )
-                .map((contract) => contract.id),
-        );
-        if (related.size)
-            page.add(
-                [...related]
-                    .map((id) => `[${id}()](${sdkLink(id)})`)
-                    .join(" · "),
-            );
-        page.table("Fields", fields(models, schema, 0));
-    }
     await page.write();
 };
 
@@ -174,7 +252,7 @@ const generate = async (): Promise<void> => {
     const models = { ...schemas, ...sdkSchemas };
     const catalogue = new Page(
         "endpoint-catalogue",
-        "Endpoint catalogue",
+        "Endpoint Catalogue",
         "Find the TypeScript method for an Eventbrite v3 request or open its native HTTP example.",
     );
     catalogue.add(
@@ -187,8 +265,9 @@ const generate = async (): Promise<void> => {
 
     // Generate the catalogue and navigation in the same order as the paired references
     for (const [chapter, names] of Object.entries(groups)) {
-        sidebar.push(`---${chapter}---`, ...names.map(slug));
+        sidebar.push(...names.map(slug));
         catalogue.heading(chapter, slug(chapter));
+        const links: string[] = [];
         const rows = [
             "| SDK method | HTTP operation | Source |",
             "| --- | --- | --- |",
@@ -208,12 +287,15 @@ const generate = async (): Promise<void> => {
                     contract.operationId,
                 );
                 variants.add(contract.operationId);
+                links.push(
+                    `- [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) — [${contract.id}()](${sdkLink(contract.id)})`,
+                );
                 rows.push(
                     `| [${contract.id}()](${sdkLink(contract.id)}) | [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) | [${titles[contract.operationId]}](${providerLink(contract)}) |`,
                 );
             }
         }
-        catalogue.add(rows.join("\n"));
+        catalogue.add(links.join("\n"), rows.join("\n"));
     }
     // Fail generation on missing helpers, duplicate routes or collapsed scope variants
     assert.deepEqual(
@@ -225,7 +307,7 @@ const generate = async (): Promise<void> => {
     assert.equal(new Set(operations.values()).size, operations.size);
     await Promise.all([
         catalogue.write(),
-        typesPage(models, snapshot.exports, contracts),
+        typesPage(models, snapshot.exports, new Set(Object.keys(sdkSchemas))),
         save(
             join(content, "sdk-reference", "meta.json"),
             json({
@@ -234,7 +316,6 @@ const generate = async (): Promise<void> => {
                     "index",
                     "auth",
                     ...sidebar,
-                    "---Client---",
                     "http",
                     "types",
                     "utilities",

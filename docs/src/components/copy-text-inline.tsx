@@ -23,6 +23,7 @@ export const CopyScope = ({
     children: ReactNode;
 }): ReactElement => {
     const [status, setStatus] = useState("");
+    const copied = useRef<HTMLButtonElement | null>(null);
     const request = useRef(0);
     const timer = useRef<number | undefined>(undefined);
 
@@ -42,7 +43,8 @@ export const CopyScope = ({
             "button[data-copy-text]",
         );
         const text = button?.dataset.copyText;
-        if (!text) return;
+        if (!button || !text) return;
+        if (copied.current) delete copied.current.dataset.copied;
 
         // Only the latest click should control the feedback and its lifetime
         const id = ++request.current;
@@ -51,6 +53,13 @@ export const CopyScope = ({
         let message: string;
         try {
             await navigator.clipboard.writeText(text);
+            if (
+                id === request.current &&
+                button.classList.contains("field-copy")
+            ) {
+                copied.current = button;
+                button.dataset.copied = "";
+            }
             message = "Copied to clipboard.";
         } catch {
             message = "Clipboard unavailable. Select the text to copy it.";
@@ -58,7 +67,11 @@ export const CopyScope = ({
 
         if (id !== request.current) return;
         setStatus(message);
-        timer.current = window.setTimeout(() => setStatus(""), 2600);
+        timer.current = window.setTimeout(() => {
+            delete button.dataset.copied;
+            copied.current = null;
+            setStatus("");
+        }, 2600);
     };
 
     return (

@@ -1,5 +1,5 @@
 ---
-title: Authentication helpers
+title: Authentication
 description: Read server credentials and use createOAuth to request consent, verify a callback or exchange a code.
 ---
 
@@ -31,19 +31,22 @@ import { keys } from "@bradleyhodges/eventbrite-js";
 
 const credentials = keys();
 if (!credentials.EVENTBRITE_CLIENT_SECRET)
-    throw new Error("Configure a client secret before exchanging a code");
+  throw new Error("Configure a client secret before exchanging a code");
 ```
 
 </CodeRail>
 
 </ReferenceGrid>
 
-| Property | Meaning |
-| --- | --- |
-| `EVENTBRITE_API_KEY` | OAuth client ID. A missing or blank value throws `TypeError`. |
-| `EVENTBRITE_CLIENT_SECRET` | Optional client secret, required for code exchange. |
-| `EVENTBRITE_PRIVATE_TOKEN` | Optional bearer token for the owner account. |
-| `NEXT_PUBLIC_EVENTBRITE_PUBLIC_TOKEN` | Optional public token setting. It cannot replace a private bearer token. |
+<FieldTable
+  title="Environment variables"
+  fields={[
+    { name: "EVENTBRITE_API_KEY", type: "string", description: "OAuth client ID. A missing or blank value throws TypeError.", required: true },
+    { name: "EVENTBRITE_CLIENT_SECRET", type: "string", description: "Optional client secret, required for code exchange.", required: false },
+    { name: "EVENTBRITE_PRIVATE_TOKEN", type: "string", description: "Optional bearer token for the owner account.", required: false },
+    { name: "NEXT_PUBLIC_EVENTBRITE_PUBLIC_TOKEN", type: "string", description: "Optional public token setting. It cannot replace a private bearer token.", required: false },
+  ]}
+/>
 
 Optional values become `undefined` when blank. Keep the entire result on the server.
 
@@ -79,9 +82,9 @@ const app = keys();
 if (!app.EVENTBRITE_CLIENT_SECRET) throw new Error("Missing OAuth secret");
 
 export const oauth = createOAuth({
-    clientId: app.EVENTBRITE_API_KEY,
-    clientSecret: app.EVENTBRITE_CLIENT_SECRET,
-    timeoutMs: 10_000,
+  clientId: app.EVENTBRITE_API_KEY,
+  clientSecret: app.EVENTBRITE_CLIENT_SECRET,
+  timeoutMs: 10_000,
 });
 ```
 
@@ -121,12 +124,12 @@ import { type Authorization, createOAuth } from "@bradleyhodges/eventbrite-js";
 
 /** Bind the consent request to the initiating user's session. */
 export const requestConsent = async (
-    save: (attempt: Authorization) => Promise<void>,
+  save: (attempt: Authorization) => Promise<void>,
 ): Promise<Response> => {
-    const oauth = createOAuth();
-    const attempt = oauth.authorize("https://example.org/oauth/eventbrite");
-    await save(attempt);
-    return Response.redirect(attempt.url);
+  const oauth = createOAuth();
+  const attempt = oauth.authorize("https://example.org/oauth/eventbrite");
+  await save(attempt);
+  return Response.redirect(attempt.url);
 };
 ```
 
@@ -134,12 +137,15 @@ export const requestConsent = async (
 
 </ReferenceGrid>
 
-| Returned field | What to do with it |
-| --- | --- |
-| `url` | Redirect the user here after saving the attempt. |
-| `state` | Bind this fresh value to the initiating user's session. |
-| `redirectUri` | Preserve the exact destination for verification and exchange. |
-| `responseType` | Preserve the requested grant type, `"code"` or `"token"`. |
+<FieldTable
+  title="Fields"
+  fields={[
+    { name: "url", type: "string", description: "Redirect the user here after saving the attempt.", required: true },
+    { name: "state", type: "string", description: "Bind this fresh value to the initiating user's session.", required: true },
+    { name: "redirectUri", type: "string", description: "Preserve the exact destination for verification and exchange.", required: true },
+    { name: "responseType", type: "string", description: "Preserve the requested grant type, \"code\" or \"token\".", required: true },
+  ]}
+/>
 
 Store the entire attempt, expire it promptly and consume it once. The SDK creates fresh state for each attempt. Your application is responsible for session storage and replay prevention.
 
@@ -171,26 +177,26 @@ Store the entire attempt, expire it promptly and consume it once. The SDK create
 
 ```ts title="Handle consent or denial" lineNumbers
 import {
-    type Authorization,
-    createOAuth,
-    EventbriteError,
-    type OAuthToken,
+  type Authorization,
+  createOAuth,
+  EventbriteError,
+  type OAuthToken,
 } from "@bradleyhodges/eventbrite-js";
 
 /** Accept a callback only against the attempt consumed from this user's session. */
 export const acceptConsent = async (
-    callback: URL,
-    saved: Authorization,
-    signal?: AbortSignal,
+  callback: URL,
+  saved: Authorization,
+  signal?: AbortSignal,
 ): Promise<OAuthToken | null> => {
-    const oauth = createOAuth();
-    try {
-        return await oauth.complete(callback, saved, signal);
-    } catch (error) {
-        if (error instanceof EventbriteError && error.code === "ACCESS_DENIED")
-            return null;
-        throw error;
-    }
+  const oauth = createOAuth();
+  try {
+    return await oauth.complete(callback, saved, signal);
+  } catch (error) {
+    if (error instanceof EventbriteError && error.code === "ACCESS_DENIED")
+      return null;
+    throw error;
+  }
 };
 ```
 
@@ -245,11 +251,11 @@ import { createOAuth, type OAuthToken } from "@bradleyhodges/eventbrite-js";
 
 /** Call only after validating the callback against the stored attempt. */
 export const redeemVerifiedCode = async (
-    verifiedCode: string,
-    savedRedirectUri: string,
+  verifiedCode: string,
+  savedRedirectUri: string,
 ): Promise<OAuthToken> => {
-    const oauth = createOAuth();
-    return oauth.exchangeCode(verifiedCode, savedRedirectUri);
+  const oauth = createOAuth();
+  return oauth.exchangeCode(verifiedCode, savedRedirectUri);
 };
 ```
 

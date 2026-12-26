@@ -11,6 +11,7 @@ type PackageManager = (typeof MANAGERS)[number];
 interface MultiPackageManagerProps {
     packageName: string;
     isDev?: boolean;
+    highlight?: boolean;
 }
 
 /**
@@ -23,6 +24,7 @@ interface MultiPackageManagerProps {
 export const MultiPackageManager = ({
     packageName,
     isDev = false,
+    highlight = false,
 }: MultiPackageManagerProps): ReactElement => {
     const prefix = useId();
     const [active, setActive] = useState<PackageManager>("pnpm");
@@ -94,7 +96,21 @@ export const MultiPackageManager = ({
                             aria-labelledby={`${prefix}-${manager}`}
                             hidden={manager !== active}
                         >
-                            <code>{command}</code>
+                            <code>
+                                {highlight ? (
+                                    <>
+                                        <span className="text-orange-800 dark:text-yellow-300">
+                                            {manager}
+                                        </span>
+                                        {` ${action}${isDev ? " -D" : ""} `}
+                                        <span className="text-red-900 dark:text-[#23d18b]">
+                                            {packageName.trim()}
+                                        </span>
+                                    </>
+                                ) : (
+                                    command
+                                )}
+                            </code>
 
                             <button
                                 type="button"

@@ -43,7 +43,12 @@ export class Page {
         if (this.#anchors.has(id))
             throw new Error(`Duplicate ${this.path}#${id}`);
         this.#anchors.add(id);
-        this.add(`## ${title} [#${id}]`);
+        const heading = `## ${title} [#${id}]`;
+        // Escape path placeholders for MDX while keeping the plain heading in the outline.
+        this.add(
+            heading.replaceAll("{", "\\{").replaceAll("}", "\\}"),
+            heading,
+        );
     }
 
     /** Reference a page-local array to keep large model trees out of the MDX syntax tree. */
@@ -56,6 +61,15 @@ export class Page {
         );
     }
 
+    /** Show the grouped type outline in the browser and preserve per-model Markdown anchors. */
+    shape(name: string, description: string, rows: Field[]): void {
+        const index = this.#tables.push(rows) - 1;
+        this.add(
+            `<TypeShape typeName="${name}" description={${JSON.stringify(description)}} fields={tables[${index}]} />`,
+            `## ${name} [#${name.toLowerCase()}]\n\n${description}\n\n${fieldList(rows)}`,
+        );
+    }
+
     /** Pair each operation with its own example on desktop and in the mobile reading order. */
     grid(options: {
         title: string;
@@ -65,7 +79,10 @@ export class Page {
         description: string;
         tables: [title: string, rows: Field[]][];
         links: string;
-        code: string[];
+        code: [
+            request: string,
+            response: string | { title: string; json: string },
+        ];
     }): void {
         const { title, method, path, sdk, description, tables, links, code } =
             options;
@@ -84,9 +101,19 @@ export class Page {
             `### ${title}\n\n${signature}\n\n${description}`,
         );
         for (const [caption, rows] of tables) this.table(caption, rows);
-        this.add(links);
+        this.add(
+            `<div className="reference-links">\n\n${links}\n\n</div>`,
+            links,
+        );
         this.add("</div>\n\n<CodeRail>", "");
-        this.add(code.join("\n\n"));
+        const [request, response] = code;
+        this.add(request);
+        if (typeof response === "string") this.add(response);
+        else
+            this.add(
+                `<ExampleResponse json={${JSON.stringify(response.json)}} title={${JSON.stringify(response.title)}} />`,
+                block("json", response.title, response.json),
+            );
         this.add("</CodeRail>\n\n</ReferenceGrid>", "");
     }
 

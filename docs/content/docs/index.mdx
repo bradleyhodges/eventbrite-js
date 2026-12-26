@@ -1,47 +1,41 @@
 ---
 title: Overview
-description: Use the Eventbrite v3 API from Node.js with typed service methods, automatic pagination and explicit error handling.
+description: A TypeScript SDK for Eventbrite events, attendees, orders, tickets, venues, and webhooks.
 ---
 
-Use `@bradleyhodges/eventbrite-js` to read an event, manage tickets or sync registrations with your own application. Start with [installation and your first request](/docs/getting-started) if you need a token or an event ID.
+`eventbrite-js` is a Node.js SDK for interacting with Eventbrite's REST API.
 
-## Read an event's guest list
+The SDK is designed for Node.js projects, operational scripts, and backend services:
 
-With `EVENTBRITE_PRIVATE_TOKEN` set on the server, replace `MY_EVENT_ID` with the ID of an event you manage. This request reads one page and counts check-ins without printing anyone's personal details.
+- `createClient()` gives you one clear entry point for the SDK.
+- Domain services cover the Eventbrite API v3 endpoints supported by the SDK.
+- Service methods return `{ data, error, count, meta }` results for straightforward script control flow.
+- Authenticate with a private token or connect other organisers with OAuth.
+- Idempotent requests retry transient failures with exponential backoff.
+- List endpoints return normalized pages, auto-pagination helpers, and streaming iterators.
+- `client.request()` is available for advanced or tenant-specific endpoints.
+- Use `expand` to include related objects in a single request.
 
-```ts title="Check-ins on the first page" lineNumbers
+Start with [Getting Started](/docs/getting-started), then use the
+[SDK Reference](/docs/sdk-reference) for TypeScript method signatures or the
+[API Reference](/docs/api-reference) for HTTP endpoints, parameters, and
+response shapes.
+
+```ts
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
-const { data, error, count, meta } = await eventbrite.attendees.list({
-    event: "MY_EVENT_ID",
-    limit: 50,
+
+const { data: attendees, error } = await eventbrite.attendees.iterate({
+  event: "MY_EVENT_ID",
+  limit: 50,
 });
 
-if (error) throw error;
+if (error) {
+  throw error;
+}
 
-console.log({
-    checkedInOnPage: data.filter((row) => row.checked_in).length,
-    onPage: data.length,
-    totalMatching: count,
-    hasMore: meta.hasMore,
-});
+for (const attendee of attendees) {
+  console.log(attendee.id, attendee.checked_in);
+}
 ```
-
-`data.length` counts the records you received. `count` is the total number of matching records across all pages, when Eventbrite supplies it. For a complete guest list, [stream records as they arrive](/docs/pagination). To collect a bounded batch, use `iterate` with `maxPages`.
-
-## Choose a guide
-
-| I need to | Start here |
-| --- | --- |
-| Connect an organiser's account | [Private tokens and OAuth](/docs/authentication) |
-| Find a method by task | [Service directory](/docs/services) |
-| Read a venue and organiser with an event | [Expansions](/docs/expansions) |
-| Resume an import after a failure | [Pagination and checkpoints](/docs/pagination) |
-| Create a draft or process a webhook | [Workflows](/docs/workflows) |
-| Investigate a failed request | [Errors and recovery](/docs/errors) |
-| Upgrade an existing integration | [Migration guide](/docs/migration) |
-
-## Look up a contract
-
-The [SDK reference](/docs/sdk-reference) shows TypeScript options, return values and examples. The [API reference](/docs/api-reference) shows the corresponding HTTP paths, request bodies and responses. If you already know a path, find it in the [endpoint catalogue](/docs/endpoint-catalogue).

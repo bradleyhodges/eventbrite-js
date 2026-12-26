@@ -1,63 +1,69 @@
 ---
-title: API reference
-description: Browse Eventbrite v3 HTTP operations, native query parameters, request envelopes and response schemas.
+title: Overview
+description: HTTP base URL, auth headers, response envelopes, and endpoint-family pages.
 ---
 
-The [endpoint catalogue](/docs/endpoint-catalogue) lists HTTP methods and paths. Each operation links to the TypeScript call that sends it. If you're working with service options such as `limit` and `expand`, start with the [SDK reference](/docs/sdk-reference).
+The default REST base URL is `https://www.eventbriteapi.com/v3`. Authenticated
+requests require an `Authorization: Bearer <token>` header with a private token or OAuth access token.
 
-[Download the OpenAPI 3.1 document](/openapi.json) to inspect request schemas, response models, authentication schemes and examples in your API tooling.
+The API reference is split by endpoint family. See the [endpoint catalogue](/docs/endpoint-catalogue) for individual paths or [download the OpenAPI document](/openapi.json).
 
-## Find an operation
+## Endpoint families
 
-| Task | HTTP reference |
-| --- | --- |
-| Identify the account and its permissions | [Users](/docs/api-reference/users), [organisations](/docs/api-reference/organizations), [members](/docs/api-reference/members), [roles](/docs/api-reference/roles) |
-| Configure an event | [Events](/docs/api-reference/events), [venues](/docs/api-reference/venues), [categories](/docs/api-reference/categories), [subcategories](/docs/api-reference/subcategories), [formats](/docs/api-reference/formats) |
-| Edit listing content | [Media](/docs/api-reference/media), [display settings](/docs/api-reference/display-settings), [structured content](/docs/api-reference/structured-content), [text overrides](/docs/api-reference/text-overrides) |
-| Track purchases and registrations | [Orders](/docs/api-reference/orders), [attendees](/docs/api-reference/attendees), [teams](/docs/api-reference/teams), [webhooks](/docs/api-reference/webhooks) |
-| Collect answers | [Questions](/docs/api-reference/questions), [default questions](/docs/api-reference/default-questions), [buyer settings](/docs/api-reference/ticket-buyer-settings) |
-| Manage tickets and availability | [Ticket classes](/docs/api-reference/ticket-classes), [ticket groups](/docs/api-reference/ticket-groups), [inventory tiers](/docs/api-reference/inventory-tiers), [capacity](/docs/api-reference/capacity), [seat maps](/docs/api-reference/seat-maps) |
-| Review costs and sales | [Discounts](/docs/api-reference/discounts), [pricing](/docs/api-reference/pricing), [balance](/docs/api-reference/balance), [reports](/docs/api-reference/reports) |
+<ServiceTable
+  rows={[
+    { service: "Accounts and integrations", methods: "users, organisations, members, roles, webhooks" },
+    { service: "Event setup", methods: "events, venues, categories, subcategories, formats, media" },
+    { service: "Registration and orders", methods: "attendees, teams, orders, questions, default questions" },
+    { service: "Tickets and inventory", methods: "ticket classes, ticket groups, buyer settings, inventory tiers, capacity, seat maps, discounts" },
+    { service: "Event content", methods: "display settings, structured content, text overrides" },
+    { service: "Finance and reports", methods: "balance, pricing, reports" },
+  ]}
+/>
 
-## Send a request
+## Request conventions
 
-The paths below already include `/v3`. Append them to `https://www.eventbriteapi.com` and keep any trailing slash. Replace path placeholders with your resource IDs. Use the private or connected account token in the `Authorization` header. Keep it out of the URL.
+<FieldTable
+  title="Request headers"
+  fields={[
+    { name: "Authorization", type: "Bearer token", description: "Private token or OAuth access token.", required: true },
+    { name: "Content-Type", type: "application/json", description: "Send for JSON request bodies." },
+  ]}
+/>
 
-```bash title="Read the current account"
-curl --fail-with-body --silent --show-error \
-  "https://www.eventbriteapi.com/v3/users/me/" \
-  -H "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN" \
-  -H "Accept: application/json"
-```
+<FieldTable
+  title="Common query parameters"
+  fields={[
+    { name: "expand", type: "string", description: "Comma-separated paths for related resources." },
+    { name: "page_size", type: "number", description: "Number of records per page on endpoints that accept a custom page size." },
+    { name: "page", type: "number", description: "Page number to request.", defaultValue: "1" },
+    { name: "continuation", type: "string", description: "Token for the next page on endpoints that support continuation." },
+  ]}
+/>
 
-This read returns account details. Use a private terminal and avoid sharing the output. For a JSON write include `Content-Type: application/json` and the documented request envelope. A typed service adds that envelope for you.
+<CautionNote>The examples use fictional IDs. POST and DELETE requests can change live data. Check the account and payload before running them.</CautionNote>
 
-## Compare HTTP and SDK shapes
+## Response envelope
 
-A successful list response contains a named collection and may include native pagination fields. This synthetic example shows an empty event attendee list.
+Most list endpoints return a pagination object alongside a named array of records.
 
-```json title="HTTP response for an empty list"
+```json title="Paginated response" lineNumbers
 {
-    "attendees": [],
-    "pagination": {
-        "page_number": 1,
-        "page_size": 50,
-        "object_count": 0,
-        "page_count": 0,
-        "has_more_items": false
-    }
+  "pagination": {
+    "object_count": 1,
+    "page_number": 1,
+    "page_size": 50,
+    "page_count": 1,
+    "has_more_items": false
+  },
+  "attendees": [
+    { "id": "3", "event_id": "2", "checked_in": false }
+  ]
 }
 ```
 
-The corresponding [`attendees.list`](/docs/sdk-reference/attendees#attendeeslist) result has `data: []`, `error: null`, `count: 0` and `meta.hasMore: false`. An absent total maps to `null`. A [raw request](/docs/sdk-reference/http) returns the native value.
-
-Some operations succeed with no body, including a refund with an empty HTTP 200 and ticket-group assignment with HTTP 204. A report can have its own `data` field inside the object returned by the service.
-
-## Errors and throttling
-
-Eventbrite can return `error`, `error_description` and `error_detail` on a failed request. Use the HTTP status and request ID when investigating a failure. On HTTP 429, check `Retry-After` before scheduling more work. The [retry reference](/docs/sdk-reference/http) describes the SDK's delay limits and eligible methods.
-
-## Coverage and provider differences
+Most entity endpoints return the entity directly. A successful response without a body
+returns `data: null` in the SDK. See [Errors](/docs/errors) for unsuccessful responses and rate limits.
 
 The contract covers 99 HTTP operations represented by 101 request examples. Three inventory-tier writes share one POST path. Subscription management uses the API, while incoming webhook notifications go to your callback. The OpenAPI document describes incoming deliveries separately.
 

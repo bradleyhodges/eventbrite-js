@@ -83,32 +83,9 @@ li {
     text-wrap: pretty;
 }
 
-#nd-page {
-    min-width: 0;
-    width: 100%;
-    max-width: none;
-    padding-inline: clamp(1rem, 7.5vw - 3.25rem, 3.5rem);
-    padding-block: clamp(1.5rem, 3vw, 2.5rem);
-    border-inline-end: 1px solid var(--color-fd-border);
-    overflow-wrap: anywhere;
-}
-
 #nd-page > .prose,
 [data-layout-main] {
     min-width: 0;
-}
-
-#nd-toc {
-    padding-inline-start: 1.5rem;
-    overflow-wrap: anywhere;
-}
-
-body {
-    background-color: #ffffff;
-}
-
-html.dark body {
-    background-color: #191919;
 }
 
 #nd-page section a {
@@ -118,7 +95,6 @@ html.dark body {
 #nd-page section a:hover {
     @apply text-[#193cb8] transition-colors font-bold underline;
 }
-
 
 /* ─── Sidebar: animated active indicator ───────────────────────────── */
 .nd-sidebar a,
@@ -161,6 +137,16 @@ html.dark body {
     }
 }
 
+/* ─── TOC: smooth active state ──────────────────────────────────────── */
+
+[class*="toc"] a,
+aside[aria-label*="contents"] a,
+aside[aria-label*="page"] a {
+    transition:
+        color 120ms ease,
+        opacity 120ms ease;
+}
+
 /* Hover state for sidebar items */
 .nd-sidebar a:hover,
 [data-fd-sidebar] a:hover {
@@ -168,407 +154,235 @@ html.dark body {
 }
 
 /* Preserve Fumadocs anchor links and reserve the sticky header's height. */
-.prose :is(h2, h3, h4) {
-    scroll-margin-block-start: calc(var(--fd-docs-row-3, 4rem) + 1.5rem);
+
+/* Scope the reference palette to documentation so the homepage retains its own theme. */
+:root:has(#nd-page) {
+    --color-fd-background: hsl(0, 0%, 96%);
+    --color-fd-foreground: hsl(0, 0%, 3.9%);
+    --color-fd-muted: hsl(0, 0%, 96.1%);
+    --color-fd-muted-foreground: hsl(0, 0%, 45.1%);
+    --color-fd-popover: hsl(0, 0%, 98%);
+    --color-fd-popover-foreground: hsl(0, 0%, 15.1%);
+    --color-fd-card: hsl(0, 0%, 94.7%);
+    --color-fd-card-foreground: hsl(0, 0%, 3.9%);
+    --color-fd-border: hsla(0, 0%, 80%, 50%);
+    --color-fd-primary: hsl(0, 0%, 9%);
+    --color-fd-primary-foreground: hsl(0, 0%, 98%);
+    --color-fd-secondary: hsl(0, 0%, 93.1%);
+    --color-fd-secondary-foreground: hsl(0, 0%, 9%);
+    --color-fd-accent: hsla(0, 0%, 82%, 50%);
+    --color-fd-accent-foreground: hsl(0, 0%, 9%);
+    --color-fd-ring: hsl(0, 0%, 63.9%);
 }
 
-.prose h2.group\/heading {
-    padding-block-start: clamp(1.5rem, 4vw, 4rem);
-    margin-block-start: clamp(2rem, 5vw, 5rem);
-    border-block-start: 1px solid var(--color-fd-border);
+:root.dark:has(#nd-page) {
+    --color-fd-background: hsl(0, 0%, 7.04%);
+    --color-fd-foreground: hsl(0, 0%, 92%);
+    --color-fd-muted: hsl(0, 0%, 12.9%);
+    --color-fd-muted-foreground: hsla(0, 0%, 70%, 0.8);
+    --color-fd-popover: hsl(0, 0%, 11.6%);
+    --color-fd-popover-foreground: hsl(0, 0%, 86.9%);
+    --color-fd-card: hsl(0, 0%, 9.8%);
+    --color-fd-card-foreground: hsl(0, 0%, 98%);
+    --color-fd-border: hsla(0, 0%, 40%, 20%);
+    --color-fd-primary: hsl(0, 0%, 98%);
+    --color-fd-primary-foreground: hsl(0, 0%, 9%);
+    --color-fd-secondary: hsl(0, 0%, 12.9%);
+    --color-fd-secondary-foreground: hsl(0, 0%, 92%);
+    --color-fd-accent: hsla(0, 0%, 40.9%, 30%);
+    --color-fd-accent-foreground: hsl(0, 0%, 90%);
+    --color-fd-ring: hsl(0, 0%, 54.9%);
 }
 
-.prose h2.group\/heading:first-child {
-    padding-block-start: clamp(1rem, 3.34vw, 3rem);
-    margin-block-start: 0;
-    border-block-start: 0;
-}
-
-.prose :where(h2, h3, h4) > a {
+#nd-page {
+    @apply py-10 px-14 border-r border-fd-border;
     min-width: 0;
+    overflow-wrap: anywhere;
+    width: 100%;
+    max-width: none;
 }
+
+#nd-toc {
+    overflow-wrap: anywhere;
+    @apply pl-6;
+}
+
+/* ─── Prose headings: scroll margin + hover anchor ──────────────────── */
+
+.prose h2,
+.prose h3,
+.prose h4 {
+    scroll-margin-top: 5rem;
+}
+
+article h2.group\/heading {
+    @apply pt-12 mt-16 before:content-[''] before:w-[calc(100%+112px)] before:h-px before:bg-fd-border before:absolute before:top-0 before:-left-14 relative lg:pt-24 lg:mt-30;
+}
+
+article h2.group\/heading:first-child {
+    @apply before:hidden mt-0 pt-12;
+}
+
+article .prose p ~ h2.group\/heading:first-of-type {
+    @apply mt-12 pt-12 lg:mt-16 lg:pt-16;
+}
+/* ─── Page content: fade-in on load ─────────────────────────────────── */
+
+#nd-page {
+    animation: page-in 250ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes page-in {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* ─── Reference section dividers ────────────────────────────────────── */
+
+.not-prose + .not-prose {
+    margin-top: 0;
+}
+
+/* ─── Tables in prose ────────────────────────────────────────────────── */
 
 .prose table {
-    font-size: 0.875rem;
+    font-size: 14px;
     border-collapse: collapse;
 }
 
 .prose table th {
-    font-size: 0.75rem;
     font-weight: 600;
-    letter-spacing: 0.05em;
+    font-size: 11px;
     text-transform: uppercase;
+    letter-spacing: 0.07em;
+    padding: 10px 14px;
 }
 
-.prose table :is(th, td) {
-    padding: 0.625rem 0.875rem;
+.prose table td {
+    padding: 10px 14px;
     vertical-align: top;
 }
 
-/* Measure the available main column after Fumadocs has placed both sidebars. */
-.reference-block {
-    container: reference / inline-size;
-    margin-block: clamp(1.5rem, 3.34vw, 3rem) 3rem;
-}
-
-.reference-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: start;
-    gap: 1.75rem;
-}
-
-.reference-grid > * {
+.install-tabs code {
     min-width: 0;
-}
-
-.reference-header {
-    display: grid;
-    gap: 0.9rem;
-}
-
-.reference-signatures {
-    display: flex;
-    align-items: start;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-}
-
-.reference-signatures code,
-.field-values code,
-.field-default code {
-    min-width: 0;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--color-fd-border);
-    border-radius: 0.375rem;
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    background: var(--color-fd-muted);
-    overflow-wrap: anywhere;
-    white-space: normal;
-}
-
-.reference-description {
-    max-width: 70ch;
-    color: var(--color-fd-muted-foreground);
-    font-size: 0.9375rem;
-    line-height: 1.75;
-}
-
-.reference-signatures code {
-    padding: 0.125rem 0.375rem;
-    line-height: 1.35;
-    font-size: 0.78125rem;
-}
-
-.reference-description > * + * {
-    margin-block-start: 0.8rem;
-}
-
-.reference-grid > div > p {
-    margin-block-start: 1.25rem;
-    font-size: 0.875rem;
-    line-height: 1.6;
-}
-
-.field-type a,
-.reference-description a,
-.reference-note a,
-.reference-grid > div > p a {
-    color: var(--link-color);
-    text-decoration: underline;
-    text-underline-offset: 0.15em;
-}
-
-.field-type a:hover,
-.reference-description a:hover,
-.reference-note a:hover,
-.reference-grid > div > p a:hover {
-    color: var(--link-color-hover);
-}
-
-.method-badge,
-.field-presence {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.25rem 0.45rem;
-    color: var(--color-fd-muted-foreground);
-    background: color-mix(in srgb, currentColor 7%, transparent);
-    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
-    border-radius: 0.3rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    line-height: 1.1;
-    letter-spacing: 0.025em;
-    text-transform: uppercase;
-}
-
-.method-badge {
-    font: 700 0.875rem / 1.2 var(--font-mono);
-}
-
-.method-badge[data-method="GET"] {
-    color: light-dark(#08734e, #53e2b0);
-}
-
-.method-badge[data-method="POST"] {
-    color: var(--link-color);
-}
-
-.method-badge[data-method="PUT"],
-.method-badge[data-method="SDK"] {
-    color: var(--note-important);
-}
-
-.method-badge[data-method="PATCH"] {
-    color: light-dark(#8e4d03, #fdcb75);
-}
-
-.method-badge[data-method="DELETE"],
-.field-presence[data-required="true"] {
-    color: var(--note-caution);
-}
-
-/* Explicit nested fields stay discoverable with native details controls. */
-.reference-fields {
-    margin-block-start: 1.75rem;
-}
-
-.field-list {
-    border: 1px solid var(--color-fd-border);
-    border-radius: 0.625rem;
-    overflow-wrap: anywhere;
-}
-
-.field-row {
-    padding: 0.875rem 1rem;
-}
-
-.field-row + .field-row {
-    border-block-start: 1px solid var(--color-fd-border);
-}
-
-.field-row dt {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 0.375rem 0.625rem;
-    font-size: 0.875rem;
-    font-weight: 600;
-}
-
-.field-copy {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.35rem;
-    min-width: 0;
-    min-height: 1.75rem;
-    text-align: start;
-    cursor: pointer;
-    border-radius: 0.25rem;
-}
-
-.field-copy svg,
-.field-type,
-.field-row dd {
-    color: var(--color-fd-muted-foreground);
-}
-
-.field-copy:hover,
-.field-copy:hover svg {
-    color: var(--link-color);
-}
-
-.field-type {
-    min-width: 0;
-    font-size: 0.8125rem;
-    font-weight: 500;
+    color: var(--color-fd-foreground);
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
-.field-row dd {
-    margin-block-start: 0.3rem;
-    font-size: 0.875rem;
-    line-height: 1.6;
+.prose table code {
+    font-size: 13px;
 }
 
-.field-default,
-.field-values,
-.field-children {
-    margin-block-start: 0.75rem;
+/* ─── Inline code in prose ───────────────────────────────────────────── */
+
+.prose :not(pre) > code {
+    border-radius: 4px;
+    padding: 2px 5px;
+    font-size: 0.875em;
 }
 
-.field-values {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem;
-    list-style: none;
-}
-
-.field-values code {
-    display: inline-block;
-    color: var(--color-fd-foreground);
-}
-
-.field-children {
-    border: 1px solid var(--color-fd-border);
-    border-radius: 0.5rem;
-    background: color-mix(in srgb, var(--color-fd-muted) 45%, transparent);
-}
-
-.field-children summary {
-    cursor: pointer;
-    padding: 0.625rem 0.75rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-fd-foreground);
-}
-
-.field-children > .field-values {
-    padding: 0 0.75rem 0.75rem;
-    margin-block-start: 0;
-}
-
-.field-children .field-list {
-    border-radius: 0;
-    border-width: 1px 0 0;
-}
-
-.field-children .field-row {
-    padding: 0.75rem clamp(0.4rem, 2cqi, 0.875rem);
-}
-
-.field-children .field-children .field-row {
-    padding-inline: 0.4rem;
-}
-
-/* Preserve Shiki's hues while keeping punctuation and comments readable on tinted panels. */
-#nd-page .shiki code span[style] {
-    color: light-dark(
-        color-mix(in srgb, var(--shiki-light, currentColor) 91%, black),
-        color-mix(in srgb, var(--shiki-dark, currentColor) 85%, white)
-    );
-}
-
-/* The default translucent line numbers disappear against the rail in both themes. */
-#nd-page .shiki[data-line-numbers] .line::after {
-    color: light-dark(#626a75, #9499a0);
-}
-
-/* Keep overflow on the focusable code viewport so the page can always scroll. */
+/* Match the original figure, caption and scrollable code surfaces with Fumadocs 17. */
 .reference-code-rail {
-    display: grid;
-    gap: 1rem;
-    grid-template-columns: minmax(0, 1fr);
-    --pane-height: min(62dvh, 36rem);
+    @apply space-y-6;
 }
 
 .reference-code-rail figure {
-    margin: 0;
-    min-width: 0;
-    border-radius: 0.625rem;
-    background: var(--code-surface);
-    border-color: var(--color-fd-border);
-}
-
-.reference-code-rail figure > div:has(figcaption) {
-    height: auto;
-    min-height: 2.5rem;
-    padding-block: 0.35rem;
-    background: var(--code-title);
-    font-size: 0.75rem;
-    letter-spacing: 0.03em;
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid rgb(255 255 255 / 6%);
+    background: #ecf1f6;
     font-weight: 600;
 }
 
 .reference-code-rail figcaption {
-    white-space: normal;
-    overflow-wrap: anywhere;
     min-width: 0;
     text-transform: uppercase;
 }
 
+.reference-code-rail .code-viewport,
+.reference-code-rail pre {
+    background: #f4f7fa;
+    color: #1a2c44;
+    font-weight: 400;
+}
+
 .reference-code-rail .code-viewport {
-    max-height: var(--pane-height);
+    max-height: min(72vh, 720px);
     overflow: auto;
 }
 
-.reference-code-rail button,
-.install-tabs button {
-    cursor: pointer;
+.example-response .response-content :is(figure, .code-viewport, pre) {
+    background: white;
+    border: none;
+    border-radius: 0;
 }
 
-@media (min-width: 60rem) {
-    @container reference (min-width: 39rem) {
-        .reference-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: clamp(1.75rem, 5vw - 1.5rem, 3rem);
-        }
+.example-response .response-content pre {
+    @apply m-0 px-6 py-4 font-mono text-[13px] leading-relaxed;
+}
 
-        @media (min-height: 42rem) {
-            .reference-code-rail {
-                --rail-top: max(5rem, var(--fd-docs-row-3, 3rem) + 1.5rem);
-                --panes: 1;
-                --pane-height: min(
-                    36rem,
-                    calc(
-                        (100dvh - var(--rail-top) - 1rem) /
-                        var(--panes) -
-                        4rem
-                    )
-                );
-                position: sticky;
-                top: var(--rail-top);
-            }
+html.dark .reference-code-rail :is(figure, .code-viewport, pre) {
+    background: black;
+    color: white;
+}
 
-            .reference-code-rail:has(figure:nth-of-type(2)) {
-                --panes: 2;
-            }
+.reference-code-rail button {
+    cursor: pointer;
+    transition: opacity 150ms ease;
+}
 
-            .reference-code-rail:has(figure:nth-of-type(3)) {
-                --panes: 3;
-            }
-
-            .reference-code-rail:has(figure:nth-of-type(4)) {
-                position: static;
-                --pane-height: min(50dvh, 30rem);
-            }
-        }
+@media (hover: hover) {
+    .reference-code-rail figure:not(:hover, :focus-within) button {
+        opacity: 0;
     }
 }
 
-/* Guide callouts share the reference palette in both themes. */
-.reference-note {
-    --note-color: var(--link-color);
-    padding: 0.25rem 1.25rem;
-    margin-block: 1.25rem;
-    border-inline-start: 0.25rem solid var(--note-color);
-    font-size: 0.9375rem;
-    line-height: 1.65;
+#nd-page .shiki[data-line-numbers] .line::after {
+    color: light-dark(#626a75, #9499a0);
 }
 
-.reference-note[data-kind="Important"] {
-    --note-color: var(--note-important);
+.field-default code {
+    @apply rounded bg-fd-muted px-1.5 py-0.75 font-mono text-[12px];
 }
 
-.reference-note[data-kind="Caution"] {
-    --note-color: var(--note-caution);
+.field-values summary {
+    @apply cursor-pointer select-none border-fd-border px-3 py-2 font-semibold text-[12px];
 }
 
-.reference-note > strong {
-    display: flex;
-    gap: 0.5rem;
-    align-items: center;
-    color: var(--note-color);
-    margin-block-end: 0.35rem;
+.field-values li {
+    @apply px-3 py-2.5;
 }
 
-.reference-note > div > :first-child {
-    margin-block-start: 0;
+.additional-fields > summary {
+    @apply flex cursor-pointer list-none items-center justify-center gap-1 bg-blue-300/20 px-3 py-1.5 font-semibold text-[12px] text-blue-600 transition-colors hover:bg-blue-300/30 hover:text-blue-800 dark:bg-blue-950/20 dark:hover:bg-blue-900/20;
 }
 
-.reference-note > div > :last-child {
-    margin-block-end: 0;
+.additional-fields > summary::before {
+    content: "+";
+}
+
+.additional-fields[open] > summary {
+    font-size: 0;
+}
+
+.additional-fields[open] > summary::after {
+    content: "− Hide additional fields";
+    font-size: 12px;
+}
+
+#nd-page .reference-links {
+    @apply text-sm text-fd-muted-foreground;
+}
+
+#nd-page .reference-links a {
+    @apply underline underline-offset-4;
 }
 
 /* Install commands wrap on phones and stay fully selectable. */
@@ -616,13 +430,6 @@ html.dark body {
     justify-content: space-between;
     gap: 0.75rem;
     padding: 0.75rem 1rem;
-}
-
-.install-tabs code {
-    min-width: 0;
-    color: var(--color-fd-foreground);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
 }
 
 .install-tabs [role="tabpanel"] button {
@@ -702,6 +509,7 @@ html.dark body {
         scroll-behavior: auto;
     }
 
+    #nd-page,
     #nd-page *,
     #nd-sidebar *,
     #nd-toc * {
@@ -710,12 +518,61 @@ html.dark body {
     }
 }
 
-/* ─── TOC: smooth active state ──────────────────────────────────────── */
+#nd-page .install-tabs {
+    @apply max-w-xl rounded-xl border-gray-300 bg-gray-100 shadow-xl dark:border-gray-700 dark:bg-black;
+    --code-title: #ecf1f6;
+    --code-surface: #f4f7fa;
+}
 
-[class*="toc"] a,
-aside[aria-label*="contents"] a,
-aside[aria-label*="page"] a {
-    transition:
-        color 120ms ease,
-        opacity 120ms ease;
+.dark #nd-page .install-tabs {
+    --code-title: black;
+    --code-surface: black;
+}
+
+#nd-page .install-tabs [role="tab"] {
+    @apply gap-2 text-sm text-gray-400;
+    min-height: 38px;
+}
+
+#nd-page .install-tabs [role="tab"][aria-selected="true"] {
+    @apply border-blue-600 bg-gray-200 text-blue-600 dark:border-indigo-500 dark:bg-gray-900 dark:text-indigo-400;
+}
+
+#nd-page .install-tabs [role="tabpanel"]:not([hidden]) {
+    background-color: var(--code-surface);
+    @apply px-4 py-2 font-mono text-sm;
+}
+
+#nd-page .install-tabs [role="tabpanel"] button {
+    @apply rounded-lg border-gray-200 bg-white text-gray-400 shadow-md dark:border-gray-800 dark:bg-black;
+}
+
+@media (max-width: 24rem) {
+    #nd-page .install-tabs [role="tab"] {
+        gap: 2px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 22rem) {
+    #nd-page {
+        padding-inline: 2rem;
+    }
+
+    article h2.group\/heading::before {
+        width: calc(100% + 4rem);
+        left: -2rem;
+    }
+}
+.example-response .response-content .code-viewport {
+    padding-block: 0;
+}
+
+.reference-code-rail > figure {
+    @apply shadow-sm;
+}
+
+#nd-toc a,
+#nd-page .group\/heading {
+    overflow-wrap: anywhere;
 }

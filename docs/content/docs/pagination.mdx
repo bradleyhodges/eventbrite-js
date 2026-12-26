@@ -1,5 +1,5 @@
 ---
-title: Pagination and checkpoints
+title: Pagination
 description: Read one page, collect a batch, stream rows or save your place between requests.
 ---
 
@@ -12,27 +12,37 @@ Choose a method based on how much data you want to keep in memory and where you 
 | `for await … of stream(options)` | One record at a time | Throws after any records already delivered |
 | `for await … of pages(options)` | One complete successful page at a time | Throws after any pages already delivered |
 
-## Read one page
+## One page
 
-`limit` requests a supported page size. It doesn't cap the total number of records across pages. When 123 attendees match, a full first page can have `data.length === 50` and `count === 123`.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="One page" hideTitle={true}>
+      `limit` requests a supported page size. It doesn't cap the total number of records across pages. When 123 attendees match, a full first page can have `data.length === 50` and `count === 123`.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Read the first 50 registrations" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
 const { data, error, count, meta } = await eventbrite.attendees.list({
-    event: "MY_EVENT_ID",
-    limit: 50,
+  event: "MY_EVENT_ID",
+  limit: 50,
 });
 
 if (error) throw error;
 
 console.log({
-    returned: data.length,
-    matching: count ?? "Unknown",
-    anotherPage: meta.hasMore,
+  returned: data.length,
+  matching: count ?? "Unknown",
+  anotherPage: meta.hasMore,
 });
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 `meta.total` and `count` refer to the provider's total. A known zero stays zero. Missing totals, page numbers, page sizes, page counts and continuation state can be `null`. Never infer that a full page guarantees another page.
 
@@ -49,31 +59,41 @@ For example, `attendees.list({ event: "123456789", limit: 20 })` returns `error.
 
 ## Follow a continuation
 
-Keep the filters and expansions unchanged when requesting the next page. Here the first call selects attendees changed since a UTC timestamp. If Eventbrite supplies a continuation, the second call passes it back exactly as received.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Follow a continuation" hideTitle={true}>
+      Keep the filters and expansions unchanged when requesting the next page. Here the first call selects attendees changed since a UTC timestamp. If Eventbrite supplies a continuation, the second call passes it back exactly as received.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Read a filtered page and follow its cursor" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
 const selection = {
-    event: "123456789",
-    limit: 50,
-    changed_since: "2026-01-01T00:00:00Z",
-    expand: ["order", "event.venue"],
+  event: "123456789",
+  limit: 50,
+  changed_since: "2026-01-01T00:00:00Z",
+  expand: ["order", "event.venue"],
 } as const;
 
 const first = await eventbrite.attendees.list(selection);
 if (first.error) throw first.error;
 
 if (first.meta.hasMore && first.meta.continuation) {
-    const second = await eventbrite.attendees.list({
-        ...selection,
-        continuation: first.meta.continuation,
-    });
-    if (second.error) throw second.error;
-    console.log("Rows on the second page", second.data.length);
+  const second = await eventbrite.attendees.list({
+    ...selection,
+    continuation: first.meta.continuation,
+  });
+  if (second.error) throw second.error;
+  console.log("Rows on the second page", second.data.length);
 }
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 The first GET uses the default page size. The SDK joins the two expansion paths and encodes the query string.
 
@@ -89,23 +109,33 @@ https://www.eventbriteapi.com/v3/events/123456789/attendees/?changed_since=2026-
 
 When `hasMore` is true but there is no token, use `page: meta.page + 1` if the page number is known. Never combine `page` and `continuation`.
 
-## Collect a batch
+## All pages with a result object
 
-Use `iterate` when the records will fit in memory. `maxPages` bounds the number of pages fetched from the starting position. The resulting metadata includes `pagesFetched` and the last page's position.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="All pages with a result object" hideTitle={true}>
+      Use `iterate` when the records will fit in memory. `maxPages` bounds the number of pages fetched from the starting position. The resulting metadata includes `pagesFetched` and the last page's position.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Collect up to three pages" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
 const batch = await eventbrite.orders.iterate({
-    organization: "MY_ORGANIZATION_ID",
-    changed_since: "2026-01-01T00:00:00Z",
-    maxPages: 3,
+  organization: "MY_ORGANIZATION_ID",
+  changed_since: "2026-01-01T00:00:00Z",
+  maxPages: 3,
 });
 
 if (batch.error) throw batch.error;
 console.log(batch.data.length, batch.meta.pagesFetched, batch.meta.hasMore);
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 ### If the second page fails
 
@@ -118,9 +148,16 @@ Suppose page one returned 50 rows and the next request failed with HTTP 403. Che
 | `stream` | The first 50 records have been yielded. The iterator then throws an `EventbriteError`. |
 | `pages` | The first page has been yielded. The iterator throws on the next read. Resume from the last committed checkpoint. |
 
-## Stream records
+## Lazy streaming
 
-`stream` fetches on demand. A `break` prevents another page request. Each record is available as soon as its page arrives.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Lazy streaming" hideTitle={true}>
+      `stream` fetches on demand. A `break` prevents another page request. Each record is available as soon as its page arrives.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Stop after ten checked-in attendees" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
@@ -129,21 +166,31 @@ const eventbrite = createClient();
 const checkedIn: string[] = [];
 
 for await (const attendee of eventbrite.attendees.stream({
-    event: "MY_EVENT_ID",
-    signal: AbortSignal.timeout(30_000),
+  event: "MY_EVENT_ID",
+  signal: AbortSignal.timeout(30_000),
 })) {
-    if (attendee.checked_in) checkedIn.push(attendee.id);
-    if (checkedIn.length === 10) break;
+  if (attendee.checked_in) checkedIn.push(attendee.id);
+  if (checkedIn.length === 10) break;
 }
 
 console.log("Selected", checkedIn.length);
 ```
 
+  </CodeRail>
+</ReferenceGrid>
+
 Pass the same filters as `list`. For paginated team searches use `teams.stream({ event, term })`. For buyer availability use `ticketClasses.stream({ event, forSale: true })`. The corresponding `search` and `forSale` methods return just one page.
 
 ## Resume an import
 
-Use `pages` to commit a batch of changes and its next position together. Save the event ID, filters and expansion selection alongside the position. Reuse the same selection when resuming. The position must contain either a continuation token or a page number.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Resume an import" hideTitle={true}>
+      Use `pages` to commit a batch of changes and its next position together. Save the event ID, filters and expansion selection alongside the position. Reuse the same selection when resuming. The position must contain either a continuation token or a page number.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Commit each page with its next position" lineNumbers
 import { type Attendee, createClient } from "@bradleyhodges/eventbrite-js";
@@ -153,26 +200,29 @@ type Checkpoint = Position | "complete" | "unknown";
 
 /** Commit rows and their checkpoint in one application transaction. */
 export const importAttendees = async (
-    event: string,
-    commit: (rows: Attendee[], next: Checkpoint) => Promise<void>,
-    start: Position = { page: 1 },
+  event: string,
+  commit: (rows: Attendee[], next: Checkpoint) => Promise<void>,
+  start: Position = { page: 1 },
 ): Promise<void> => {
-    const client = createClient();
-    for await (const { data, meta } of client.attendees.pages({
-        event,
-        ...start,
-        maxPages: 10,
-    })) {
-        let next: Checkpoint = "unknown";
-        if (meta.hasMore === false) next = "complete";
-        else if (meta.continuation) next = { continuation: meta.continuation };
-        else if (meta.hasMore && meta.page !== null)
-            next = { page: meta.page + 1 };
+  const client = createClient();
+  for await (const { data, meta } of client.attendees.pages({
+    event,
+    ...start,
+    maxPages: 10,
+  })) {
+    let next: Checkpoint = "unknown";
+    if (meta.hasMore === false) next = "complete";
+    else if (meta.continuation) next = { continuation: meta.continuation };
+    else if (meta.hasMore && meta.page !== null)
+      next = { page: meta.page + 1 };
 
-        await commit(data, next);
-    }
+    await commit(data, next);
+  }
 };
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 On restart, pass the last saved position as `start`. Stop at `"complete"`. Investigate `"unknown"` before marking the import complete. If processing fails, use the last committed checkpoint and make repeated rows safe to process by attendee ID.
 

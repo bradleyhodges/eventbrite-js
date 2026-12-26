@@ -7,31 +7,48 @@ An event can carry a `venue_id` without the venue's address. Request `venue` wit
 
 ## Read related objects
 
-Pass a field name or an array of fields to an expandable method. The TypeScript options offer the relationships available for that resource.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Read related objects" hideTitle={true}>
+      Pass a field name or an array of fields to an expandable method. The TypeScript options offer the relationships available for that resource.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Fetch an event and its relationships" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
 const { data, error } = await eventbrite.event.get({
-    event: "MY_EVENT_ID",
-    expand: ["logo", "venue", "organizer"],
+  event: "MY_EVENT_ID",
+  expand: ["logo", "venue", "organizer"],
 });
 
 if (error) throw error;
 console.log({
-    title: data.name.text,
-    venue: data.venue?.name ?? "No venue supplied",
-    organiser: data.organizer?.name,
-    logo: data.logo?.url,
+  title: data.name.text,
+  venue: data.venue?.name ?? "No venue supplied",
+  organiser: data.organizer?.name,
+  logo: data.logo?.url,
 });
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 A selected relationship can still be absent or `null`. An online event may have no physical venue. Keep the check in your rendering code.
 
 ## Follow a nested path
 
-Version 1 expansion paths use dots to follow relationships from the requested object. For example, `order.event.venue` starts at an attendee, follows the order to its event and requests that event's venue. Paths can contain up to four segments.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Follow a nested path" hideTitle={true}>
+      Version 1 expansion paths use dots to follow relationships from the requested object. For example, `order.event.venue` starts at an attendee, follows the order to its event and requests that event's venue. Paths can contain up to four segments.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Reuse a typed expansion across pages" lineNumbers
 import { createClient, type Expand } from "@bradleyhodges/eventbrite-js";
@@ -39,8 +56,8 @@ import { createClient, type Expand } from "@bradleyhodges/eventbrite-js";
 const eventbrite = createClient();
 const expand = ["order.event.venue"] as const satisfies Expand<"attendee">;
 const result = await eventbrite.attendees.list({
-    event: "MY_EVENT_ID",
-    expand,
+  event: "MY_EVENT_ID",
+  expand,
 });
 
 if (result.error) throw result.error;
@@ -49,27 +66,40 @@ venues.delete(undefined);
 console.log("Venues on this page", venues.size);
 ```
 
+  </CodeRail>
+</ReferenceGrid>
+
 The SDK sends a comma-separated `expand` parameter. `iterate`, `stream` and `pages` preserve the selection across requests. Limit expansions to relationships you use, particularly on large exports.
 
 ## Group fields by object type
 
-On compatible endpoints, version 2 names each related object type separately. Here the order requests the event and attendees. Any expanded event requests its venue and organiser.
+<ReferenceGrid>
+  <div>
+    <ReferenceHeader title="Group fields by object type" hideTitle={true}>
+      On compatible endpoints, version 2 names each related object type separately. Here the order requests the event and attendees. Any expanded event requests its venue and organiser.
+    </ReferenceHeader>
+  </div>
+
+  <CodeRail>
 
 ```ts title="Request fields by resource type" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const eventbrite = createClient();
 const result = await eventbrite.orders.get({
-    order: "MY_ORDER_ID",
-    expand: {
-        order: ["event", "attendees"],
-        event: ["venue", "organizer"],
-    },
+  order: "MY_ORDER_ID",
+  expand: {
+    order: ["event", "attendees"],
+    event: ["venue", "organizer"],
+  },
 });
 
 if (result.error) throw result.error;
 console.log(result.data.event?.venue?.name, result.data.attendees?.length);
 ```
+
+  </CodeRail>
+</ReferenceGrid>
 
 The HTTP query contains `expand.order=event,attendees` and `expand.event=venue,organizer`. Use direct field names inside each group. Choose either a map or a path list for the request.
 

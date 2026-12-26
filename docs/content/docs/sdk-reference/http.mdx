@@ -1,9 +1,11 @@
 ---
-title: Custom HTTP requests
-description: Send a relative v3 request with the client's credentials, choose a response format and control retries and cancellation.
+title: Raw HTTP
+description: Low-level request helpers, HTTP client options, retry policy, and response parsing.
 ---
 
-Use `client.request` for an endpoint or option that a typed service doesn't cover. It shares the client's authentication, timeout and retry settings. It resolves to the direct HTTP response value and throws on failure.
+Use raw HTTP when you need a tenant-specific or newly discovered endpoint that
+is not represented by a domain service yet. Raw requests use the same auth,
+timeout, and retry behaviour as service methods.
 
 ## client.request()
 
@@ -13,15 +15,14 @@ Use `client.request` for an endpoint or option that a typed service doesn't cove
 
 <ReferenceHeader title="Send an authenticated request" sdk="client.request(method, path, options)">
 
-`client.request(method, path, options)` takes an `HttpMethod`, a relative path string and an optional `RawOptions` object. The default root already includes `/v3`. For example, `"/users/me/"` resolves to `https://www.eventbriteapi.com/v3/users/me/`.
-
-The promise resolves to the parsed value or a successful `Response`. It rejects with `EventbriteError` for an invalid request, a transport failure, an unsuccessful HTTP status or a parsing error.
+Sends a raw request through the client's HTTP layer. The default API root already includes `/v3`.
+For example, `"/users/me/"` resolves to `https://www.eventbriteapi.com/v3/users/me/`.
 
 </ReferenceHeader>
 
 <FieldTable title="Input" fields={[
-    { name: "method", type: "HttpMethod", description: "HTTP verb for the operation.", required: true },
-    { name: "path", type: "string", description: "Relative path under the versioned API root.", required: true },
+    { name: "method", type: "HttpMethod", description: "GET, HEAD, OPTIONS, POST, PUT, PATCH, or DELETE.", required: true },
+    { name: "path", type: "string", description: "Relative path beginning with a slash. Keep the trailing slash where required.", required: true },
     { name: "options", type: "RawOptions", description: "Query, body, expansions, headers, deadline, cancellation and response format.", required: false },
 ]} />
 
@@ -39,8 +40,8 @@ import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const client = createClient();
 const profile = await client.request<{ id: string }>("GET", "/users/me/", {
-    timeoutMs: 5_000,
-    signal: AbortSignal.timeout(12_000),
+  timeoutMs: 5_000,
+  signal: AbortSignal.timeout(12_000),
 });
 
 console.log(profile.id);
@@ -52,19 +53,20 @@ console.log(profile.id);
 
 The generic describes the JSON shape you expect. It performs no runtime validation. Omit it to get `unknown` and validate unfamiliar responses before using their fields.
 
-### Request options
+## Request options
 
-| Argument | Accepted values and behaviour |
-| --- | --- |
-| `method` | `GET`, `HEAD`, `OPTIONS`, `POST`, `PUT`, `PATCH` or `DELETE` |
-| `path` | A relative API path beginning with one slash. Keep the trailing slash where the provider requires it. |
-| `options.params` | Strings, numbers, booleans and arrays of those values. Arrays become comma-separated values. Null and undefined entries are omitted. |
-| `options.expand` | A field name, array of paths or resource map. Raw calls rely on the caller to choose supported fields. |
-| `options.body` | A JSON value, string, FormData, URLSearchParams, Blob, ArrayBuffer or binary view. Omit it for GET and HEAD. |
-| `options.headers` | Additional HTTP headers. The SDK owns authentication. |
-| `options.signal` | Abort the active request or a pending retry delay. |
-| `options.timeoutMs` | Override the per-attempt timeout for this call. |
-| `options.responseType` | Select a parser or receive the original successful Response. Defaults to `"json"`. |
+<FieldTable
+  title="RawOptions"
+  fields={[
+    { name: "params", type: "object", description: "Strings, numbers, booleans and arrays of those values. Arrays become comma-separated values. Null and undefined entries are omitted.", required: false },
+    { name: "expand", type: "string | string[] | object", description: "A field name, array of paths or resource map. Raw calls rely on the caller to choose supported fields.", required: false },
+    { name: "body", type: "unknown", description: "A JSON value, string, FormData, URLSearchParams, Blob, ArrayBuffer or binary view. Omit it for GET and HEAD.", required: false },
+    { name: "headers", type: "HeadersInit", description: "Additional HTTP headers. The SDK owns authentication.", required: false },
+    { name: "signal", type: "AbortSignal | null", description: "Abort the active request or a pending retry delay.", required: false },
+    { name: "timeoutMs", type: "number", description: "Override the per-attempt timeout for this call.", required: false },
+    { name: "responseType", type: "ResponseType", description: "Select a parser or receive the original successful Response. Defaults to \"json\".", required: false },
+  ]}
+/>
 
 Explicit query values replace matching inline values. `false` and `0` survive serialisation. Use the provider's query and body field names. For example, the organisation event list uses `page_size` at the HTTP layer.
 
@@ -73,12 +75,12 @@ import { createClient, type Event, type Pagination } from "@bradleyhodges/eventb
 
 const client = createClient();
 const result = await client.request<{ events: Event[]; pagination?: Pagination }>(
-    "GET",
-    "/organizations/MY_ORGANIZATION_ID/events/",
-    {
-        params: { page_size: 10, time_filter: "current_future" },
-        expand: ["venue"],
-    },
+  "GET",
+  "/organizations/MY_ORGANIZATION_ID/events/",
+  {
+    params: { page_size: 10, time_filter: "current_future" },
+    expand: ["venue"],
+  },
 );
 
 console.log(result.events.length, result.pagination?.object_count);
@@ -103,13 +105,13 @@ import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const client = createClient();
 const response = await client.request("GET", "/users/me/", {
-    responseType: "raw",
+  responseType: "raw",
 });
 
 try {
-    console.log("Request ID", response.headers.get("x-request-id"));
+  console.log("Request ID", response.headers.get("x-request-id"));
 } finally {
-    await response.body?.cancel();
+  await response.body?.cancel();
 }
 ```
 
@@ -119,7 +121,7 @@ The client rejects absolute URLs, network paths beginning with two slashes, path
 
 <CautionNote>Choose a trusted route in application code. Never pass a URL from a webhook or end user directly to an authenticated client.</CautionNote>
 
-## Retries and deadlines
+## Retry policy
 
 The default client allows two extra attempts on repeatable GET, HEAD and OPTIONS requests. Set `retries` between `0` and `5` when [creating the client](/docs/sdk-reference). Each request has its own retry budget.
 

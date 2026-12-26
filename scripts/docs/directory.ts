@@ -52,7 +52,10 @@ export const services: Record<string, [title: string, description: string]> = {
         "Webhooks",
         "Register and remove subscriptions for an organisation.",
     ],
-    events: ["Events", "Read, schedule, copy, publish or cancel events."],
+    events: [
+        "Events",
+        "Event methods cover drafts, recurring events, publishing, and cancellations.",
+    ],
     venues: ["Venues", "Create or update a reusable location."],
     categories: ["Categories", "Find a broad subject for an event."],
     subcategories: ["Subcategories", "Choose a more specific subject."],
@@ -60,7 +63,7 @@ export const services: Record<string, [title: string, description: string]> = {
     media: ["Media", "Upload an image or look up a media ID."],
     attendees: [
         "Attendees",
-        "Track registrations and check-ins by event, organisation or team.",
+        "Attendee methods cover registrations and check-ins for events, organisations, and teams.",
     ],
     orders: [
         "Orders",
@@ -233,8 +236,7 @@ const guidance: Record<string, string> = {
         "Pass a venue ID alone. Organisation-only filters are unavailable here.",
     "events.list.series":
         "Pass a series ID alone to read individual occurrences.",
-    "attendees.list.event":
-        "Use an event ID for its registrations. If 123 registrations match, the first full page holds 50 attendees and the SDK reports `count: 123`. Supply `changed_since` whenever you pass `last_item_seen`.",
+    "attendees.list.event": "Loads one page of attendees for an event.",
     "attendees.list.organization":
         "Pass an organisation ID without an event or team to read registrations across events.",
     "attendees.list.team":
@@ -266,36 +268,33 @@ const guidance: Record<string, string> = {
 };
 
 /** Describe scope constraints beside the actual request that enforces them. */
-export const describe = (contract: Contract): string => {
-    const { id, operationId, method, route, summary, parameters, group } =
-        contract;
-    const notes: string[] = [];
-    if (
-        method !== "get" &&
-        !["pricing.calculate", "teams.checkPassword"].includes(id)
-    )
-        notes.push(
-            "**This request changes live data.** Check the account, identifiers and payload before running it.",
-        );
-    notes.push(
+export const describe = (contract: Contract, api = false): string => {
+    const { id, operationId, route, summary, group } = contract;
+    const title = services[group]?.[0].toLowerCase() ?? group;
+    const list = api
+        ? `Returns a paginated list of ${title}.`
+        : `Loads one page of ${title}.`;
+    const description =
         guidance[operationId] ??
-            (id.endsWith(".list")
-                ? (services[group]?.[1] ?? summary)
-                : summary.replaceAll("\n", " ")),
-    );
-    if (route.collection && !["roles", "seatMaps"].includes(group)) {
-        notes.push(
-            parameters.some((p) => p.name === "page_size")
-                ? "A positive SDK `limit` sets `page_size`."
-                : "Omit `limit` or use 50. The SDK sends no `page_size` and rejects other sizes before Fetch.",
-        );
-    }
+        (id.endsWith(".list") ? list : summary.replaceAll("\n", " "));
+    const notes = [
+        api
+            ? description.replace(
+                  "Loads one page of",
+                  "Returns a paginated list of",
+              )
+            : description,
+    ];
     if (route.note) notes.push(route.note);
     if (id === "balance.get" || id === "orders.refund")
         notes.push(
             "Confirm access with Eventbrite before relying on this operation.",
         );
-    if (id.startsWith("defaultQuestions.") && method !== "get" && route.note)
+    if (
+        id.startsWith("defaultQuestions.") &&
+        contract.method !== "get" &&
+        route.note
+    )
         notes.push("Do not retry a write against an alternate URL.");
     return notes.join(" ");
 };

@@ -1,5 +1,5 @@
 ---
-title: Results and utilities
+title: Utilities
 description: Narrow service results, unwrap data or pages, and inspect typed Eventbrite errors.
 ---
 
@@ -15,7 +15,7 @@ The SDK exports guards and unwrap helpers for applications that share error hand
 
 All three include `error: null` on success. The failure branch, `EventbriteFailure`, has an `EventbriteError` in `error` and `null` in each other field. A check such as `if (result.error) throw result.error` narrows the remaining code to the success branch.
 
-## isEventbriteFailure()
+## Check whether a result failed
 
 <ReferenceGrid>
 
@@ -46,9 +46,9 @@ const client = createClient();
 const result = await client.organizations.list();
 
 if (isEventbriteFailure(result)) {
-    console.error(result.error.code, result.error.requestId);
+  console.error(result.error.code, result.error.requestId);
 } else {
-    console.log("Organisations on this page", result.data.length);
+  console.log("Organisations on this page", result.data.length);
 }
 ```
 
@@ -58,7 +58,7 @@ if (isEventbriteFailure(result)) {
 
 This check works for actions that return `null` on success, including a refund accepted with an empty response body.
 
-## unwrapEventbriteResult()
+## Unwrap a result
 
 <ReferenceGrid>
 
@@ -88,7 +88,7 @@ import { createClient, unwrapEventbriteResult } from "@bradleyhodges/eventbrite-
 
 const client = createClient();
 const event = unwrapEventbriteResult(
-    await client.events.get({ event: "MY_EVENT_ID" }),
+  await client.events.get({ event: "MY_EVENT_ID" }),
 );
 
 console.log(event.name.text);
@@ -98,7 +98,7 @@ console.log(event.name.text);
 
 </ReferenceGrid>
 
-## unwrapEventbritePageResult()
+## Unwrap a page result
 
 <ReferenceGrid>
 
@@ -125,19 +125,19 @@ console.log(event.name.text);
 
 ```ts title="Preserve page metadata" lineNumbers
 import {
-    createClient,
-    unwrapEventbritePageResult,
+  createClient,
+  unwrapEventbritePageResult,
 } from "@bradleyhodges/eventbrite-js";
 
 const client = createClient();
 const page = unwrapEventbritePageResult(
-    await client.attendees.list({ event: "MY_EVENT_ID" }),
+  await client.attendees.list({ event: "MY_EVENT_ID" }),
 );
 
 console.log({
-    rows: page.data.length,
-    matching: page.count,
-    hasMore: page.meta.hasMore,
+  rows: page.data.length,
+  matching: page.count,
+  hasMore: page.meta.hasMore,
 });
 ```
 
@@ -151,14 +151,17 @@ The page metadata includes `page`, `limit`, `total`, `pageCount`, `hasMore` and 
 
 Use `instanceof EventbriteError` to narrow an exception from an iterator, unwrap helper, OAuth operation or [custom HTTP call](/docs/sdk-reference/http). A service result already has a typed `error` field.
 
-| Property | Type | Meaning |
-| --- | --- | --- |
-| `code` | `string` | Provider identifier or SDK failure code |
-| `status` | Optional number | HTTP status, when a response was received |
-| `requestId` | Optional string | Request identifier supplied by Eventbrite |
-| `attempts` | Optional number | Requests sent, including the first attempt |
-| `retryAfterMs` | Optional number | Provider delay in milliseconds |
-| `argumentErrors` | Optional `ArgumentErrors` | Field names mapped to arrays of validation messages |
-| `description` | Optional string | Provider description, which may contain sensitive details |
+<FieldTable
+  title="Fields"
+  fields={[
+    { name: "code", type: "string", description: "Provider identifier or SDK failure code.", required: true },
+    { name: "status", type: "number", description: "HTTP status, when a response was received.", required: false },
+    { name: "requestId", type: "string", description: "Request identifier supplied by Eventbrite.", required: false },
+    { name: "attempts", type: "number", description: "Requests sent, including the first attempt.", required: false },
+    { name: "retryAfterMs", type: "number", description: "Provider delay in milliseconds.", required: false },
+    { name: "argumentErrors", type: "ArgumentErrors", description: "Field names mapped to arrays of validation messages.", required: false },
+    { name: "description", type: "string", description: "Provider description, which may contain sensitive details.", required: false },
+  ]}
+/>
 
 Use `code` and `status` for program logic. See [errors and recovery](/docs/errors) for decisions about retries, cancellations and uncertain writes.
