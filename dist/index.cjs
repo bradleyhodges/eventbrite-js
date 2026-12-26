@@ -486,6 +486,11 @@ var CollectionService = class extends ResourceApi {
 
 // src/transport.ts
 var import_promises = require("timers/promises");
+
+// src/version.ts
+var EVENTBRITE_SDK_VERSION = "1.2.0";
+
+// src/transport.ts
 var TRANSIENT = /* @__PURE__ */ new Set([408, 429, 500, 502, 503, 504]);
 var READ_METHODS = /* @__PURE__ */ new Set(["GET", "HEAD", "OPTIONS"]);
 var MAX_BACKOFF_MS = 1e4;
@@ -507,6 +512,10 @@ var createTransport = (config, retries = 0, timing = SYSTEM_TIMING) => {
     if (request.timeoutMs !== void 0) validateTimeout(duration);
     const repeatable = !request.singleAttempt && READ_METHODS.has(request.method) && !(request.body instanceof ReadableStream);
     const budget = repeatable ? retries : 0;
+    request.headers.set(
+      "User-Agent",
+      buildUserAgent(config.userAgentSuffix)
+    );
     for (let index = 0; ; index++) {
       if (request.signal?.aborted)
         throw new EventbriteError("ABORTED", { attempts: index });
@@ -538,6 +547,35 @@ var createTransport = (config, retries = 0, timing = SYSTEM_TIMING) => {
 var validateTimeout = (duration) => {
   if (!Number.isSafeInteger(duration) || duration < 1 || duration > 2147483647)
     throw new RangeError("Invalid Eventbrite timeout.");
+};
+var getRuntimeToken = () => {
+  if (typeof globalThis !== "undefined") {
+    if ("Bun" in globalThis)
+      return `bun/${globalThis.Bun.version}`;
+    if ("Deno" in globalThis)
+      return `deno/${globalThis.Deno.version.deno}`;
+  }
+  if (typeof process !== "undefined" && process.versions?.node)
+    return `node/${process.versions.node}`;
+  if (typeof navigator !== "undefined" && navigator.userAgent)
+    return "browser";
+  return "unknown";
+};
+var getCommentBlock = () => {
+  const parts = [`+https://docs.eventbrite.oss.bhodges.me`];
+  if (typeof process !== "undefined" && process.platform && process.arch) {
+    parts.push(process.platform, process.arch);
+  }
+  return `(${parts.join("; ")})`;
+};
+var EVENTBRITE_USER_AGENT = [
+  `eventbrite-js/${EVENTBRITE_SDK_VERSION}`,
+  getCommentBlock(),
+  getRuntimeToken()
+].join(" ");
+var buildUserAgent = (userAgentSuffix) => {
+  const suffix = userAgentSuffix?.trim();
+  return suffix ? `${EVENTBRITE_USER_AGENT} ${suffix}` : EVENTBRITE_USER_AGENT;
 };
 var attempt = async (fetch, request, duration, attempts, timing) => {
   const deadline = new AbortController();
