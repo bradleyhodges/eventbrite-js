@@ -1,4 +1,4 @@
-import { toEventbriteError } from "./errors";
+import { isRecord, toEventbriteError } from "./errors";
 import { createTransport } from "./transport";
 import type {
     HttpMethod,
@@ -54,18 +54,10 @@ export const createRequest = (config: SdkConfig): JSONRequest => {
     if (base.username || base.password || !isSecure(base))
         throw new TypeError("Expected a secure Eventbrite API root.");
 
-    // Never forward the owner's environment token to a custom host
-    if (config.baseUrl && !("token" in config))
-        throw new TypeError("A custom API root requires an explicit token.");
-
-    // An explicit but missing token must fail closed for a disconnected account
-    const token =
-        "token" in config
-            ? config.token
-            : process.env.EVENTBRITE_PRIVATE_TOKEN?.trim();
+    const token = accountToken(config);
     if (!isAccessToken(token))
         throw new TypeError(
-            "Provide an Eventbrite access token or set EVENTBRITE_PRIVATE_TOKEN.",
+            "Provide an Eventbrite private or access token, or set EVENTBRITE_PRIVATE_TOKEN.",
         );
 
     // Reuse the validated transport and join each route with a single slash
@@ -127,6 +119,35 @@ export const createRequest = (config: SdkConfig): JSONRequest => {
             throw toEventbriteError(error);
         }
     };
+};
+
+/**
+ * Resolve credentials once at construction. Presence matters even when a
+ * caller passes undefined, so a disconnected user cannot become the owner.
+ *
+ * @throws {TypeError} For conflicting credentials or an implicit token on a custom host.
+ */
+const accountToken = (config: SdkConfig): string | undefined => {
+    if ("auth" in config) {
+        const { auth } = config;
+        if ("token" in config)
+            throw new TypeError("Supply either auth or token.");
+        if (!isRecord(auth))
+            throw new TypeError("Expected an Eventbrite auth object.");
+        const hasPrivateToken = Object.hasOwn(auth, "privateToken");
+        const hasAccessToken = Object.hasOwn(auth, "accessToken");
+        if (hasPrivateToken === hasAccessToken)
+            throw new TypeError(
+                "Supply exactly one of auth.privateToken or auth.accessToken.",
+            );
+        return hasPrivateToken ? auth.privateToken : auth.accessToken;
+    }
+    if ("token" in config) return config.token;
+
+    // Never forward the owner's environment token to a custom host
+    if (config.baseUrl)
+        throw new TypeError("A custom API root requires an explicit token.");
+    return process.env.EVENTBRITE_PRIVATE_TOKEN?.trim();
 };
 
 /**

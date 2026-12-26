@@ -1,11 +1,15 @@
 import type { TransportOptions } from "./http";
 
-/**
- * Settings for one account. An explicit `token` bypasses all environment
- * defaults.
- */
+/** A private token for your own account or an OAuth grant for a connected account. */
+export type EventbriteAuth =
+    | { privateToken: string; accessToken?: never }
+    | { accessToken: string; privateToken?: never };
+
+/** Settings for one account. Omit both credential options to read EVENTBRITE_PRIVATE_TOKEN. */
 export interface SdkConfig extends TransportOptions {
-    /** Explicit account token. Omit to read EVENTBRITE_PRIVATE_TOKEN. */
+    /** Explicit credentials. Supply exactly one token and omit the top-level `token`. */
+    auth?: EventbriteAuth;
+    /** Shorthand for a private or OAuth access token. Omit when using `auth`. */
     token?: string;
     /** Trusted API root including the version. Requires an explicit token. */
     baseUrl?: string;

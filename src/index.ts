@@ -66,8 +66,8 @@ export interface EventbriteClient {
 /**
  * Create an Eventbrite client for one account.
  *
- * @param config - Supply a private token or a connected user's access token. Omit
- *     `token` to read `EVENTBRITE_PRIVATE_TOKEN` on the server.
+ * @param config - Supply `auth.privateToken` or `auth.accessToken`, or use the
+ *     `token` shorthand. Omit both options to read `EVENTBRITE_PRIVATE_TOKEN`.
  *
  * @returns A client whose resource methods share the same bearer token.
  *
@@ -75,11 +75,11 @@ export interface EventbriteClient {
  * @throws {RangeError} If the timeout or retry count is out of range.
  *
  * @example
- * const client = createClient({ token: connection.access_token });
+ * const client = createClient({ auth: { accessToken: connection.access_token } });
  * const { data, error } = await client.organizations.list();
  *
- * @remarks Pass `token` explicitly for connected accounts. An empty or undefined
- *     token then fails instead of selecting the owner's credentials.
+ * @remarks Explicit credentials bypass environment defaults. Blank, missing,
+ *     or conflicting credentials throw during client creation.
  */
 export const createClient = (config: SdkConfig = {}): EventbriteClient => {
     // Bind the account once so every resource uses the same credentials and retry policy

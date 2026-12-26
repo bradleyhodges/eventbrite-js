@@ -7,14 +7,23 @@ Use one client per account. A private token connects your own account. OAuth let
 
 | Credential | Where it belongs |
 | --- | --- |
-| Private token | `EVENTBRITE_PRIVATE_TOKEN` for server-side jobs on your own account |
-| App API key | `EVENTBRITE_API_KEY` identifies the app when requesting consent |
-| Client secret | `EVENTBRITE_CLIENT_SECRET` redeems an authorisation code on the server |
-| Connected account's access token | `createClient({ token: grant.access_token })` for that account only |
+| Private token | `auth.privateToken` or `EVENTBRITE_PRIVATE_TOKEN` for your own account |
+| App API key | `clientId` or `EVENTBRITE_API_KEY` identifies the app when requesting consent |
+| Client secret | `clientSecret` or `EVENTBRITE_CLIENT_SECRET` redeems an authorisation code on the server |
+| Connected account's access token | `auth.accessToken` for the account that granted access |
 
 ## Private Token
 
-Once the server environment contains `EVENTBRITE_PRIVATE_TOKEN`, `createClient()` can make requests without an app key. Check the account identity before accessing organisation data.
+Pass your private token directly to `createClient()`. This is useful when your server reads credentials from a secret manager. You don't need an app key or any environment variables.
+
+```ts title="Pass a private token" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+export const clientForAccount = (privateToken: string) =>
+  createClient({ auth: { privateToken } });
+```
+
+If you've set `EVENTBRITE_PRIVATE_TOKEN` on the server, call `createClient()` without credentials. Check the account identity before accessing organisation data.
 
 ```ts title="Check the connected account" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
@@ -26,9 +35,18 @@ if (account.error) throw account.error;
 console.log("Connected user", account.data.id);
 ```
 
-<ImportantNote>When you pass a `token` property explicitly, a missing or blank value fails during client creation. Keep this protection in connected-account code. Falling back to the owner's token could select the wrong account.</ImportantNote>
+<ImportantNote>Supply exactly one of `auth.privateToken`, `auth.accessToken`, or the `token` shorthand. If you pass `auth` or `token`, the client skips environment defaults. Missing, blank, and conflicting credentials throw a `TypeError` during client creation.</ImportantNote>
 
 ## OAuth
+
+You can pass application credentials directly to `createOAuth()` too. Supply the matching client secret with the client ID for the authorisation code flow.
+
+```ts title="Configure an OAuth app" lineNumbers
+import { createOAuth } from "@bradleyhodges/eventbrite-js";
+
+export const oauthForApp = (clientId: string, clientSecret: string) =>
+  createOAuth({ clientId, clientSecret });
+```
 
 Register an HTTPS callback URL with your Eventbrite application. Configure the app key and secret on your server. The default authorisation code flow has two requests to your application, often handled by different processes.
 
@@ -103,7 +121,7 @@ import { createClient, type OAuthToken } from "@bradleyhodges/eventbrite-js";
 export const connectedOrganizations = async (
   grant: OAuthToken,
 ): Promise<string[]> => {
-  const client = createClient({ token: grant.access_token });
+  const client = createClient({ auth: { accessToken: grant.access_token } });
   const result = await client.organizations.iterate();
   if (result.error) throw result.error;
   return result.data.map((organization) => organization.id);

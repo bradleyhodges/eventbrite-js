@@ -12,6 +12,83 @@ import {
 
 const event = "MY_EVENT_ID";
 
+test("explicit credentials stay with the client for service and raw requests", async () => {
+    const original = process.env.EVENTBRITE_PRIVATE_TOKEN;
+    const requests: Request[] = [];
+    const fetch: typeof globalThis.fetch = async (url, init) => {
+        requests.push(new Request(url, init));
+        return Response.json({ id: "123" });
+    };
+    try {
+        delete process.env.EVENTBRITE_PRIVATE_TOKEN;
+        const auth = { privateToken: "test-owner" };
+        const owner = createClient({ auth, fetch });
+        auth.privateToken = "changed";
+
+        // Bind a second account while the server has its own default credential
+        process.env.EVENTBRITE_PRIVATE_TOKEN = "server-default";
+        const connected = createClient({
+            auth: { accessToken: "connected-user" },
+            baseUrl: "https://example.org/v3",
+            fetch,
+        });
+        const user = await owner.users.me();
+        assert.equal(user.error, null);
+        assert.equal(user.data.id, "123");
+        await connected.request("GET", "/users/me/");
+        await owner.request("GET", "/users/me/");
+        await connected.users.me();
+
+        assert.deepEqual(
+            requests.map((request) => [
+                request.url,
+                request.headers.get("authorization"),
+            ]),
+            [
+                [
+                    "https://www.eventbriteapi.com/v3/users/me/",
+                    "Bearer test-owner",
+                ],
+                ["https://example.org/v3/users/me/", "Bearer connected-user"],
+                [
+                    "https://www.eventbriteapi.com/v3/users/me/",
+                    "Bearer test-owner",
+                ],
+                ["https://example.org/v3/users/me/", "Bearer connected-user"],
+            ],
+        );
+    } finally {
+        if (original === undefined) delete process.env.EVENTBRITE_PRIVATE_TOKEN;
+        else process.env.EVENTBRITE_PRIVATE_TOKEN = original;
+    }
+});
+
+test("an invalid or ambiguous auth option never selects the server account", () => {
+    const original = process.env.EVENTBRITE_PRIVATE_TOKEN;
+    try {
+        process.env.EVENTBRITE_PRIVATE_TOKEN = "server-default";
+        // Exercise plain JavaScript callers that bypass the credential union
+        for (const config of [
+            { auth: undefined },
+            { auth: null },
+            { auth: {} },
+            { auth: { apiKey: "app-id" } },
+            { auth: { privateToken: " " } },
+            { auth: { accessToken: undefined } },
+            { auth: { accessToken: "bad token" } },
+            { auth: { privateToken: "owner", accessToken: "user" } },
+            { token: "owner", auth: { accessToken: "user" } },
+        ])
+            assert.throws(
+                () => Reflect.apply(createClient, undefined, [config]),
+                TypeError,
+            );
+    } finally {
+        if (original === undefined) delete process.env.EVENTBRITE_PRIVATE_TOKEN;
+        else process.env.EVENTBRITE_PRIVATE_TOKEN = original;
+    }
+});
+
 test("one authenticated request returns the native attendee, nested expansion and custom keys", async () => {
     const row = {
         id: "7000000000000000023",

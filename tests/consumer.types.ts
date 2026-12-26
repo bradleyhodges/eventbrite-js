@@ -2,6 +2,7 @@ import type {
     Attendee,
     AttendeeListOptions,
     Event,
+    EventbriteAuth,
     EventbriteClient,
     EventbriteError,
     EventbritePage,
@@ -19,6 +20,11 @@ type Assert<T extends true> = T;
 type Rejects<T, Invalid> = Invalid extends T ? false : true;
 
 export type InvalidCalls = [
+    Assert<Rejects<EventbriteAuth, Record<string, never>>>,
+    Assert<Rejects<EventbriteAuth, { apiKey: string }>>,
+    Assert<
+        Rejects<EventbriteAuth, { privateToken: string; accessToken: string }>
+    >,
     Assert<Rejects<AttendeeListOptions, { team: string }>>,
     Assert<
         Rejects<AttendeeListOptions, { event: string; organization: string }>

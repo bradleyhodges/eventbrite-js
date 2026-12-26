@@ -45,10 +45,10 @@ const eventbrite = createClient();
   <div>
     <ReferenceHeader title="Authenticate" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()" hideTitle={true}>
       To authenticate with your own Eventbrite account, copy your private token from the
-      [API keys page](https://www.eventbrite.com/account-settings/apps) and set
-      `EVENTBRITE_PRIVATE_TOKEN` in your server environment.
+      [API keys page](https://www.eventbrite.com/account-settings/apps). You can pass it directly to
+      `createClient()` or set `EVENTBRITE_PRIVATE_TOKEN` in your server environment.
 
-      `createClient()` reads this value automatically. Call `users.me()` to check which account you're connected to.
+      Call `users.me()` to check which account you're connected to.
     </ReferenceHeader>
 
     <CautionNote>Keep private tokens out of browser bundles, source control and logs.</CautionNote>
@@ -57,6 +57,14 @@ const eventbrite = createClient();
   </div>
 
   <CodeRail>
+
+```ts title="Pass a private token"
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient({
+  auth: { privateToken: "YOUR_PRIVATE_TOKEN" },
+});
+```
 
 ```ts title="Get the current user"
 const { data, error } = await eventbrite.users.me();
