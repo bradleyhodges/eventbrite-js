@@ -14,7 +14,7 @@ alt="eventbrite-js" height="50"/>
     <a href="https://github.com/bradleyhodges/eventbrite-js/blob/stable/LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey.svg" alt="License: MIT" /></a>
 </p>
 
-<p align="center"><b>eventbrite-js</b> is a high-performance REST-based API client for working with the Eventbrite API. It provides complete, first-class support for all of the API methods documented in the [Eventbrite API reference](https://www.eventbrite.com/platform/new/api).</p>
+<p align="center"><b>eventbrite-js</b> is a high-performance REST-based API client for working with the Eventbrite API. It provides complete, first-class support for all of the API methods documented in the <a href="https://www.eventbrite.com/platform/new/api">Eventbrite API reference</a>.</p>
 
 <p align="center">
   <a href="https://docs.fuelwatch.oss.bhodges.me">📃 Documentation</a>
