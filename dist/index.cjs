@@ -577,7 +577,7 @@ var copyLists = (options) => {
 };
 
 // src/transport.ts
-var import_promises = require("timers/promises");
+var import_promises = require("node:timers/promises");
 
 // src/version.ts
 var EVENTBRITE_SDK_VERSION = "1.2.0";

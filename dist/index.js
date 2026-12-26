@@ -545,7 +545,7 @@ var copyLists = (options) => {
 };
 
 // src/transport.ts
-import { setTimeout as sleep } from "timers/promises";
+import { setTimeout as sleep } from "node:timers/promises";
 
 // src/version.ts
 var EVENTBRITE_SDK_VERSION = "1.2.0";

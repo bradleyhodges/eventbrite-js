@@ -15,12 +15,14 @@ const runtime = {
 } satisfies Record<keyof typeof sdk, unknown>;
 
 test("the public values match the package declarations", () => {
-    // Check require directly because transpiling a namespace import can add a default key
-    const loaded: typeof sdk =
-        typeof require === "function"
-            ? require("@bradleyhodges/eventbrite-js")
-            : sdk;
-    assert.deepEqual(Object.keys(loaded).sort(), Object.keys(runtime).sort());
+    // A transpiled namespace import can acquire a default export absent from require()
+    const expected = Object.keys(runtime).sort();
+    assert.deepEqual(Object.keys(sdk).sort(), expected);
+    if (typeof require === "function") {
+        const loaded: typeof sdk = require("@bradleyhodges/eventbrite-js");
+        assert.deepEqual(Object.keys(loaded).sort(), expected);
+    }
+
     for (const value of Object.values(runtime))
         assert.equal(typeof value, "function");
 });
