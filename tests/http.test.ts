@@ -33,7 +33,7 @@ test("owner and connected accounts cannot select each other's credentials", asyn
             owner("GET", "/users/me/", { headers }),
             connected("GET", "/users/me/"),
         ]);
-        const userAgent = `eventbrite-js/${EVENTBRITE_SDK_VERSION} (+https://docs.eventbrite.oss.bhodges.me) node/${process.versions.node}`;
+        const userAgent = `eventbrite-js/${EVENTBRITE_SDK_VERSION} (+https://docs.eventbrite.oss.bhodges.me; ${process.platform}; ${process.arch}) node/${process.versions.node}`;
         assert.deepEqual(one, {
             accept: "application/json",
             authorization: "Bearer owner",
