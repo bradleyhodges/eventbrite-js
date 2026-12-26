@@ -4,8 +4,7 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import EventbriteLogoColour from "@/app/assets/img/brand/eventbrite-logo@colour.svg";
 import EventbriteLogoWhite from "@/app/assets/img/brand/eventbrite-logo@white.svg";
-import { MultiPackageManager } from "@/components/package-manager-install";
-import { appName, docsImageRoute, packageName } from "@/lib/shared";
+import { appName, docsImageRoute } from "@/lib/shared";
 
 const TITLE = "eventbrite-js - TypeScript SDK for the Eventbrite v3 API";
 const DESCRIPTION =

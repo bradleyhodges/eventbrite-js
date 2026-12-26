@@ -88,10 +88,7 @@ export const createReporter = ({
     verbose,
     stream = process.stdout,
 }) => {
-    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone formatter reads the calling terminal type outside Turbo.
     const terminalType = process.env.TERM;
-
-    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone formatter honours the user's terminal colour preference outside Turbo.
     const noColorSetting = process.env.NO_COLOR;
 
     // Treat zero-width terminals like pipes to avoid an endless spinner redraw loop

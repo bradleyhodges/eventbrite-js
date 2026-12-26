@@ -121,8 +121,6 @@ export const resolveBiome = async (root) => {
 
     const { version } = JSON.parse(await fs.readFile(manifestPath, "utf8"));
     const biomeRequire = createRequire(manifestPath);
-
-    // biome-ignore lint/suspicious/noUndeclaredEnvVars: The standalone formatter honours Biome's executable override outside Turbo.
     const biomeBinary = process.env.BIOME_BINARY;
     if (biomeBinary) return { command: biomeBinary, prefix: [], version };
 

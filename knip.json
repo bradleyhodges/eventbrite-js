@@ -14,22 +14,31 @@
         },
         "docs": {
             "entry": [
-                "src/proxy.ts",
-                "src/app/global.css",
-                "source.config.ts",
-                "vitest.config.ts",
+                "src/proxy.ts!",
+                "src/app/global.css!",
+                "src/app/**/{layout,page,route}.{tsx,ts}!",
+                "src/app/api/search/index.ts!",
+                "src/app/docs/**/{layout,page}.tsx!",
+                "src/app/{robots,sitemap}.ts!",
+                "src/app/search-dialog.tsx!",
+                "source.config.ts!",
+                "vitest.config.ts!",
                 "scripts/**/*.ts"
             ],
             "project": [
-                "src/**/*.{ts,tsx,css}",
+                "src/**/*.{ts,tsx,css}!",
+                "content/docs/**/*.{md,mdx}",
                 "scripts/**/*.ts",
-                "*.{mjs,ts,json}"
+                "*.{mjs,ts,json}!"
             ]
         }
     },
     "ignoreIssues": {
-        "src/**/*.ts": ["exports", "types", "nsExports", "nsTypes"]
+        "src/**/*.ts": ["exports", "types", "nsExports", "nsTypes"],
+        "docs/src/components/*.tsx": ["exports", "nsExports"],
+        "docs/src/lib/*.ts": ["exports", "nsExports"]
     },
+    "ignoreDependencies": ["prettier-plugin-tailwindcss-canonical-classes"],
     "ignoreBinaries": ["dev"],
     "ignore": ["dist/**/*"]
 }

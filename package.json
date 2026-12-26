@@ -45,8 +45,8 @@
         "version:select": "node scripts/prebuild.mjs",
         "verify:sdk": "pnpm lint:sdk && pnpm typecheck && pnpm test && pnpm build && pnpm openapi",
         "tsc:native": "node node_modules/typescript-compiler/bin/tsc",
-        "docs:generate": "pnpm --dir docs generate",
-        "docs:test": "pnpm --dir docs test",
+        "docs:generate": "pnpm run --dir docs generate",
+        "docs:test": "pnpm run --dir docs test",
         "docs:examples": "tsx scripts/docs/check-examples.ts",
         "verify:docs": "pnpm tsc:native -p tsconfig.docs.json && pnpm --dir docs verify"
     },

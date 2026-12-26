@@ -6,7 +6,7 @@ import { ROOT } from "./contracts";
 import { generateOpenApi } from "./openapi";
 
 // Keep the reference and optional preview out of the published package
-export const OUTPUT = join(ROOT, "build");
+export const OUTPUT = join(ROOT, "docs/public");
 
 const CONFIG = {
     url: "./openapi.json",
