@@ -1,0 +1,143 @@
+---
+title: Workflows
+description: Create a draft, configure tickets, upload a logo, read sales totals and reconcile incoming notifications.
+---
+
+These examples use a server-side client for the account that owns the event. Retrieve your [organisation ID](/docs/getting-started) first. A method’s `input` contains the native fields to save. The SDK adds the appropriate request wrapper.
+
+<CautionNote>Creating an event, adding a ticket class, uploading an image and registering a webhook change the connected account. The write examples define functions so you can review the inputs before calling them.</CautionNote>
+
+## Create an unlisted draft
+
+Set the timezone and UTC instant for both ends of the event. In this example, `00:00Z` is 8 am in Perth. Choose future dates appropriate for your event.
+
+```ts title="Create a workshop draft" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+/** Return the new ID for the next step without publishing the event. */
+export const createWorkshop = async (organization: string): Promise<string> => {
+    const eventbrite = createClient();
+    const draft = await eventbrite.events.create({
+        organization,
+        input: {
+            name: { html: "First aid workshop" },
+            start: { timezone: "Australia/Perth", utc: "2030-03-01T00:00:00Z" },
+            end: { timezone: "Australia/Perth", utc: "2030-03-01T02:00:00Z" },
+            currency: "AUD",
+            online_event: true,
+            listed: false,
+        },
+    });
+
+    if (draft.error) throw draft.error;
+    return draft.data.id;
+};
+```
+
+Save the returned ID before the next step. You can edit the existing draft with `events.update` if a later step fails. Use [structured content](/docs/sdk-reference/structured-content) for a detailed event description.
+
+## Add a ticket class
+
+The ticket class belongs to the event. `cost` combines the currency and the amount in minor units. For Australian dollars, `"AUD,2500"` represents $25.00.
+
+```ts title="Add 20 admission tickets" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+/** Create one paid ticket class on the saved draft. */
+export const addAdmission = async (event: string): Promise<string> => {
+    const client = createClient();
+    const ticket = await client.ticketClasses.create({
+        event,
+        input: { name: "Admission", cost: "AUD,2500", quantity_total: 20 },
+    });
+
+    if (ticket.error) throw ticket.error;
+    return ticket.data.id;
+};
+```
+
+Review inventory with `ticketClasses.list({ event })`. To see what a buyer can purchase, use `ticketClasses.forSale({ event })`. Availability can depend on publication, sale dates and access codes.
+
+## Attach a logo
+
+`media.upload` accepts a Blob or File. It obtains a signed grant, sends the file separately and registers the image. Keep the image ID so you can retry the event edit independently.
+
+```ts title="Upload an image for a listing" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+/** Return the registered image ID for storage alongside the draft. */
+export const uploadLogo = async (file: Blob): Promise<string> => {
+    const client = createClient();
+    const image = await client.media.upload({
+        type: "image-event-logo",
+        file,
+        filename: "workshop.png",
+    });
+
+    if (image.error) throw image.error;
+    return image.data.id;
+};
+```
+
+Pass the saved ID to `events.update({ event, input: { logo_id } })`. For an existing upload integration, the [media reference](/docs/sdk-reference/media) also covers `prepareUpload` and `completeUpload`. Preserve signed fields exactly and keep the bearer token out of the file transfer.
+
+## Review before publishing
+
+Read the draft again. Check the dates, ticket configuration, venue or online access, and the intended visibility. When you’re ready to put the event on sale, call [`events.publish`](/docs/sdk-reference/events) explicitly and check both `error` and `data.published`.
+
+If a request times out, inspect the event and existing ticket classes before repeating a write. Each step is independent. A failed ticket request leaves a successfully created draft in place.
+
+## Read sales by currency
+
+Reports return a single object with its own `data` array. The outer `data` is the SDK result. The inner `data` holds the provider’s reporting rows. Keep different currencies separate when reconciling sales.
+
+```ts title="Inspect report rows" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const { data: report, error } = await eventbrite.reports.sales({
+    event_ids: ["MY_EVENT_ID"],
+    group_by: "currency",
+});
+
+if (error) throw error;
+for (const { date, totals } of report.data) {
+    console.log(date, totals.currency, totals.quantity, totals.gross);
+}
+```
+
+For individual purchases, use [orders](/docs/sdk-reference/orders). For check-ins and registration details, use [attendees](/docs/sdk-reference/attendees). A single order may contain several registrations.
+
+## Reconcile a webhook delivery
+
+Register a subscription against the organisation that owns the events. Scope it to one event with `input.event_id` when appropriate.
+
+```ts title="Subscribe to registration changes" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+/** Register a trusted callback and return the subscription ID. */
+export const subscribe = async (
+    organization: string,
+    event: string,
+    endpoint: string,
+): Promise<string> => {
+    const client = createClient();
+    const result = await client.webhooks.create({
+        organization,
+        input: {
+            endpoint_url: endpoint,
+            event_id: event,
+            actions: ["attendee.updated", "attendee.checked_in"],
+        },
+    });
+
+    if (result.error) throw result.error;
+    return result.data.id;
+};
+```
+
+Save the subscription ID, account and expected event together. When a delivery arrives, validate the incoming body and match its action and subscription to that saved record. Check the resource belongs to the expected event before applying any change.
+
+<ImportantNote>`WebhookNotification` describes the JSON shape. It doesn’t authenticate the sender. Treat `api_url` as untrusted. Never forward the account’s token to a URL from a notification.</ImportantNote>
+
+Use trusted resource IDs and the corresponding service to fetch current state. Save attendance by registration ID so repeated deliveries update the same record. Use [incremental attendee reads](/docs/pagination) to reconcile missed changes.

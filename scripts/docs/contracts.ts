@@ -1,4 +1,4 @@
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import ts from "typescript";
 import type { EventbriteClient } from "../../src";
 import { ROUTES, type Route } from "./examples";
@@ -105,6 +105,9 @@ export interface Contract {
     request?: Schema;
     response?: Schema;
     route: Route;
+    /** Public arguments before the request layer adds envelopes and serialises filters. */
+    options?: Record<string, unknown>;
+    sdkParameters: Parameter[];
 }
 
 interface Method {
@@ -123,6 +126,9 @@ export const readContracts = async (): Promise<{
     contracts: Contract[];
     schemas: Record<string, Schema>;
     notification: Schema;
+    publicMethods: string[];
+    exports: Record<string, string>;
+    sdkSchemas: Record<string, Schema>;
 }> => {
     // Compile the same typed examples executed by the offline route suite
     const entry = join(ROOT, "src", "index.ts");
@@ -147,8 +153,10 @@ export const readContracts = async (): Promise<{
         );
     const checker = program.getTypeChecker();
     const registry = createRegistry(checker);
+    const sdkRegistry = createRegistry(checker);
     const client = exportedType(program, entry, "EventbriteClient");
     const methods = new Map<string, Method>();
+    const publicMethods: string[] = [];
 
     // The singular alias, raw transport and composed upload do not add provider routes
     for (const resource of client.getProperties()) {
@@ -165,7 +173,11 @@ export const readContracts = async (): Promise<{
                 !signature ||
                 member.declarations?.some((node: ts.Declaration) =>
                     Boolean(ts.getCombinedModifierFlags(node) & NON_PUBLIC),
-                ) ||
+                )
+            )
+                continue;
+            publicMethods.push(id);
+            if (
                 HELPERS.has(member.getName()) ||
                 id === "media.upload" ||
                 id === "pricing.feeRates"
@@ -206,6 +218,7 @@ export const readContracts = async (): Promise<{
             readMethod(
                 checker,
                 registry,
+                sdkRegistry,
                 method,
                 route,
                 id,
@@ -217,7 +230,31 @@ export const readContracts = async (): Promise<{
     }
     if (missing.size)
         throw new Error(`Missing examples for ${[...missing].join(", ")}`);
-    return { contracts, schemas: registry.components, notification };
+    // Preserve the public export names, including aliases and SDK-only helpers.
+    const index = program.getSourceFile(entry);
+    const root = index && checker.getSymbolAtLocation(index);
+    if (!root) throw new Error("Missing SDK entry point.");
+    const exports: Record<string, string> = {};
+    for (const member of checker.getExportsOfModule(root)) {
+        const symbol =
+            member.flags & ts.SymbolFlags.Alias
+                ? checker.getAliasedSymbol(member)
+                : member;
+        const file = symbol.declarations?.[0]?.getSourceFile();
+        if (!file) throw new Error(`Missing declaration for ${member.name}`);
+        exports[member.name] = relative(ROOT, file.fileName).replaceAll(
+            "\\",
+            "/",
+        );
+    }
+    return {
+        contracts,
+        schemas: registry.components,
+        notification,
+        publicMethods,
+        exports,
+        sdkSchemas: sdkRegistry.components,
+    };
 };
 
 /**
@@ -287,6 +324,7 @@ const capture = async (route: Route): Promise<Call> => {
  *
  * @param checker - Compiler for the public client.
  * @param registry - Shared native model registry.
+ * @param sdkRegistry - Inputs used by TypeScript callers, isolated from the HTTP schemas.
  * @param method - Resolved public method.
  * @param route - Independently asserted HTTP fixture.
  * @param id - Service and method name.
@@ -299,6 +337,7 @@ const capture = async (route: Route): Promise<Call> => {
 const readMethod = (
     checker: ts.TypeChecker,
     registry: Registry,
+    sdkRegistry: Registry,
     method: Method,
     route: Route,
     id: string,
@@ -390,6 +429,14 @@ const readMethod = (
 
     return {
         id,
+        options,
+        sdkParameters: sdkParameters(
+            checker,
+            sdkRegistry,
+            matching,
+            parameters,
+            id,
+        ),
         operationId,
         group,
         summary,
@@ -406,6 +453,72 @@ const readMethod = (
                 ? pageSchema(registry, route.collection, schema, pagination)
                 : schema,
     };
+};
+
+/**
+ * Retain SDK names, input objects and scalar-or-array unions before HTTP encoding.
+ * The matching HTTP operation limits the fields visible on each scoped list.
+ */
+const sdkParameters = (
+    checker: ts.TypeChecker,
+    registry: Registry,
+    branches: ts.Type[],
+    wire: Parameter[],
+    id: string,
+): Parameter[] => {
+    const inputs = new Map<string, Parameter>();
+    for (const branch of branches) {
+        for (const field of branch.getProperties()) {
+            const key = field.name;
+            if (
+                inputs.has(key) ||
+                [
+                    "headers",
+                    "signal",
+                    "timeoutMs",
+                    "maxPages",
+                    "forSale",
+                ].includes(key)
+            )
+                continue;
+            const path = isIdentifier(id, key);
+            const query = wire.find((p) => p.in === "query" && p.name === key);
+            if (
+                !path &&
+                !query &&
+                ![
+                    "input",
+                    "limit",
+                    "password",
+                    "crop_mask",
+                    "upload_token",
+                ].includes(key)
+            )
+                continue;
+            const type = checker.getNonNullableType(
+                checker.getTypeOfSymbol(field),
+            );
+            if (type.flags & ts.TypeFlags.Never) continue;
+            // Expansion paths come from a generic constraint and scope choices span union members
+            const shape =
+                (key === "expand" || key === "scope") && query
+                    ? query.schema
+                    : registry.describe(type);
+            inputs.set(key, {
+                name: key,
+                in: path ? "path" : "query",
+                schema: shape,
+                required:
+                    query?.required ?? !(field.flags & ts.SymbolFlags.Optional),
+                description:
+                    query?.description ||
+                    ts.displayPartsToString(
+                        field.getDocumentationComment(checker),
+                    ),
+            });
+        }
+    }
+    return [...inputs.values()];
 };
 
 /**

@@ -1,0 +1,260 @@
+---
+title: Authentication helpers
+description: Read server credentials and use createOAuth to request consent, verify a callback or exchange a code.
+---
+
+Use [`createClient`](/docs/sdk-reference) for authenticated API calls. The helpers below configure the application and obtain access to another account. For a complete server-side flow, see [authentication](/docs/authentication).
+
+## keys()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Read app credentials" sdk="keys()">
+
+`keys()` reads and trims the server’s environment values when called. It returns an `EventbriteKeys` object. The app key is required for this helper. An ordinary private-token client can skip `keys()`.
+
+</ReferenceHeader>
+
+<FieldTable title="Returns" fields={[
+    { name: "credentials", type: "EventbriteKeys", description: "App key and any configured optional credentials." },
+    { name: "throws", type: "TypeError", description: "The app key is missing or blank." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Check the server’s OAuth configuration" lineNumbers
+import { keys } from "@bradleyhodges/eventbrite-js";
+
+const credentials = keys();
+if (!credentials.EVENTBRITE_CLIENT_SECRET)
+    throw new Error("Configure a client secret before exchanging a code");
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+| Property | Meaning |
+| --- | --- |
+| `EVENTBRITE_API_KEY` | OAuth client ID. A missing or blank value throws `TypeError`. |
+| `EVENTBRITE_CLIENT_SECRET` | Optional client secret, required for code exchange. |
+| `EVENTBRITE_PRIVATE_TOKEN` | Optional bearer token for the owner account. |
+| `NEXT_PUBLIC_EVENTBRITE_PUBLIC_TOKEN` | Optional public token setting. It cannot replace a private bearer token. |
+
+Optional values become `undefined` when blank. Keep the entire result on the server.
+
+## createOAuth()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Configure an OAuth application" sdk="createOAuth(config)">
+
+`createOAuth(config)` takes an optional `OAuthConfig` and returns an `OAuthClient`. With no arguments, it reads the app key and secret using `keys()`. Supplying a `clientId` string turns off environment defaults for both credentials. Supply the matching `clientSecret` string explicitly when using the code flow.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "clientId", type: "string", description: "Application API key. Defaults to EVENTBRITE_API_KEY.", required: false },
+    { name: "clientSecret", type: "string", description: "Server-side secret used to redeem a code.", required: false },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "oauth", type: "OAuthClient", description: "Methods to request consent and handle grants." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Choose the application credentials explicitly" lineNumbers
+import { createOAuth, keys } from "@bradleyhodges/eventbrite-js";
+
+const app = keys();
+if (!app.EVENTBRITE_CLIENT_SECRET) throw new Error("Missing OAuth secret");
+
+export const oauth = createOAuth({
+    clientId: app.EVENTBRITE_API_KEY,
+    clientSecret: app.EVENTBRITE_CLIENT_SECRET,
+    timeoutMs: 10_000,
+});
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+`OAuthConfig` also accepts a trusted `fetch` and per-attempt `timeoutMs`. The default timeout is 15 seconds. A missing client ID or an unsupported timeout fails during setup. The secret is required when redeeming a code.
+
+## oauth.authorize()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Request consent" sdk="oauth.authorize(redirectUri, responseType)">
+
+`oauth.authorize(redirectUri, responseType)` returns an `Authorization` synchronously. The default response type is `"code"`. Use the exact registered callback URL, including any fixed query parameters. The SDK rejects an insecure non-local URL, embedded credentials, a fragment and reserved response parameters.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "redirectUri", type: "string", description: "The registered callback URL.", required: true },
+    { name: "responseType", type: "\"code\" | \"token\"", description: "Request a code by default or choose an implicit grant.", required: false },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "attempt", type: "Authorization", description: "Save this object in the initiating user’s session." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Save a consent attempt before redirecting" lineNumbers
+import { type Authorization, createOAuth } from "@bradleyhodges/eventbrite-js";
+
+/** Bind the consent request to the initiating user's session. */
+export const requestConsent = async (
+    save: (attempt: Authorization) => Promise<void>,
+): Promise<Response> => {
+    const oauth = createOAuth();
+    const attempt = oauth.authorize("https://example.org/oauth/eventbrite");
+    await save(attempt);
+    return Response.redirect(attempt.url);
+};
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+| Returned field | What to do with it |
+| --- | --- |
+| `url` | Redirect the user here after saving the attempt. |
+| `state` | Bind this fresh value to the initiating user’s session. |
+| `redirectUri` | Preserve the exact destination for verification and exchange. |
+| `responseType` | Preserve the requested grant type, `"code"` or `"token"`. |
+
+Store the entire attempt, expire it promptly and consume it once. The SDK creates fresh state for each attempt. Your application is responsible for session storage and replay prevention.
+
+## oauth.complete()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Validate the callback" sdk="oauth.complete(callback, expected, signal)">
+
+`await oauth.complete(callback, expected, signal)` accepts a full callback URL as a `string` or `URL`, the saved `Authorization` and an optional `AbortSignal`. It checks the origin, path, registered query values and state, then verifies the response matches the requested flow. For a code grant, it also performs the exchange.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "callback", type: "string | URL", description: "Full callback URL returned by Eventbrite.", required: true },
+    { name: "expected", type: "Authorization", description: "One-time attempt from the initiating user’s session.", required: true },
+    { name: "signal", type: "AbortSignal", description: "Cancel a pending token exchange.", required: false },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "grant", type: "Promise<OAuthToken>", description: "The account credential and any lifetime supplied." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Handle consent or denial" lineNumbers
+import {
+    type Authorization,
+    createOAuth,
+    EventbriteError,
+    type OAuthToken,
+} from "@bradleyhodges/eventbrite-js";
+
+/** Accept a callback only against the attempt consumed from this user's session. */
+export const acceptConsent = async (
+    callback: URL,
+    saved: Authorization,
+    signal?: AbortSignal,
+): Promise<OAuthToken | null> => {
+    const oauth = createOAuth();
+    try {
+        return await oauth.complete(callback, saved, signal);
+    } catch (error) {
+        if (error instanceof EventbriteError && error.code === "ACCESS_DENIED")
+            return null;
+        throw error;
+    }
+};
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+The resolved `OAuthToken` includes `access_token` and may include `token_type` and `expires_in`. The lifetime is in seconds. Pass `grant.access_token` to `createClient({ token: grant.access_token })`.
+
+| Error code | Meaning |
+| --- | --- |
+| `ACCESS_DENIED` | The user declined consent on a verified callback. |
+| `INVALID_REDIRECT` | The destination differs from the saved redirect. |
+| `INVALID_STATE` | State is missing, repeated or mismatched. |
+| `INVALID_OAUTH_RESPONSE` | The grant is malformed, ambiguous or inconsistent with the chosen flow. |
+| `OAUTH_ERROR` | The verified callback reported another provider error. |
+
+A malformed URL or missing exchange secret can throw `TypeError`. HTTP and transport failures also propagate as exceptions. Never log the callback or full grant.
+
+### Implicit grants
+
+For integrations that already use an implicit grant, `oauth.authorize(redirectUri, "token")` requests one. Only the app ID is required. Pass the complete returned URL, including any fragment, to `complete`. Browser fragments are absent from server request URLs. For new server integrations, use the authorisation code flow.
+
+## oauth.exchangeCode()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Redeem a verified code" sdk="oauth.exchangeCode(code, redirectUri, signal)">
+
+`await oauth.exchangeCode(code, redirectUri, signal)` sends a one-time code and the client secret to Eventbrite’s token endpoint. It resolves to an `OAuthToken`. Use this method only after independently verifying the callback destination and state. Supply the exact `redirectUri` from the saved attempt. An optional `AbortSignal` cancels the exchange.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "code", type: "string", description: "Verified, unused authorisation code.", required: true },
+    { name: "redirectUri", type: "string", description: "Exact destination sent during consent.", required: true },
+    { name: "signal", type: "AbortSignal", description: "Cancel the exchange.", required: false },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "grant", type: "Promise<OAuthToken>", description: "The account credential and optional token metadata." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Redeem an independently verified code" lineNumbers
+import { createOAuth, type OAuthToken } from "@bradleyhodges/eventbrite-js";
+
+/** Call only after validating the callback against the stored attempt. */
+export const redeemVerifiedCode = async (
+    verifiedCode: string,
+    savedRedirectUri: string,
+): Promise<OAuthToken> => {
+    const oauth = createOAuth();
+    return oauth.exchangeCode(verifiedCode, savedRedirectUri);
+};
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+<CautionNote>`complete` already redeems the code. Calling `exchangeCode` again would try to reuse it. After an uncertain exchange, start a fresh authorisation attempt.</CautionNote>

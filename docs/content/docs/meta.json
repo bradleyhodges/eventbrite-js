@@ -1,0 +1,17 @@
+{
+    "title": "Eventbrite.js",
+    "pages": [
+        "index",
+        "getting-started",
+        "authentication",
+        "sdk-reference",
+        "api-reference",
+        "services",
+        "pagination",
+        "expansions",
+        "errors",
+        "workflows",
+        "migration",
+        "endpoint-catalogue"
+    ]
+}

@@ -1,0 +1,81 @@
+---
+title: Errors and recovery
+description: Narrow a service result, catch a thrown EventbriteError and decide when to retry or reconcile a request.
+---
+
+Check `error` before reading `data`. A successful refund can have `data: null`, and an empty list is a successful page with `data: []`.
+
+## Read a service result
+
+Each service request returns `{ data, error, count, meta }`. TypeScript narrows the remaining fields once you check `error`.
+
+```ts title="Handle an event lookup" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const { data, error } = await eventbrite.events.get({ event: "MY_EVENT_ID" });
+
+if (error?.status === 404) {
+    console.warn("Check the event ID and account access.");
+} else if (error) {
+    console.error(error.code, error.status, error.requestId);
+} else {
+    console.log(data.name.text);
+}
+```
+
+On failure, `data`, `count` and `meta` are all `null`. For reusable handling, see [result guards and unwrap helpers](/docs/sdk-reference/utilities).
+
+## Catch exceptions
+
+`client.request`, OAuth operations, `stream`, `pages` and the unwrap helpers throw on failure. Client configuration can also throw a `TypeError` or `RangeError` before any request.
+
+```ts title="Cancel a long read" lineNumbers
+import { createClient, EventbriteError } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+let processed = 0;
+
+try {
+    for await (const page of eventbrite.attendees.pages({
+        event: "MY_EVENT_ID",
+        signal: AbortSignal.timeout(30_000),
+    })) {
+        processed += page.data.length;
+    }
+    console.log("Completed", processed);
+} catch (error) {
+    if (!(error instanceof EventbriteError) || error.code !== "ABORTED")
+        throw error;
+    console.warn("Stopped after", processed, "registrations");
+}
+```
+
+An iterator can fail after you’ve already processed rows. Use [checkpoints](/docs/pagination) for a durable import. An `iterate` failure discards the partial array.
+
+## Decide what to do next
+
+| Signal | Next step |
+| --- | --- |
+| `VALIDATION_ERROR` or `INVALID_FILTER` | Check the ID, scope and allowed filters. For example, an event attendee’s `last_item_seen` requires `changed_since`. |
+| `UNSUPPORTED_PAGE_SIZE` or `INVALID_PAGINATION` | Check the supported page controls. If a provider cursor repeats, stop and inspect the last saved position. |
+| `INVALID_EXPANSION` | Check the root object and requested relationship path. |
+| HTTP 400 | Inspect `argumentErrors` for field-level validation failures. Keep provider field names intact. |
+| HTTP 401 or 403 | Check the token’s account, organisation membership and required permissions. |
+| HTTP 404 | Verify the resource ID and its parent scope using the same account. |
+| HTTP 429 | Honour `retryAfterMs` when available. Reduce concurrent requests sharing the account. |
+| `TIMEOUT`, `NETWORK_ERROR` or a server error | For a read, check attempts already made. For a write, verify current state before resubmitting. |
+| `ABORTED` | The caller’s signal ended the operation. Resume only if the caller still needs the work. |
+| `INVALID_RESPONSE` | Check the expected response type and endpoint. Record a request ID for investigation. |
+
+For repeatable reads, the SDK already applies [bounded retries](/docs/sdk-reference/http). A second retry loop can multiply the number of requests.
+
+## Keep useful diagnostics
+
+An `EventbriteError` always has a `code`. When available, it also carries `status`, `requestId`, `attempts` including the first request, and `retryAfterMs` in milliseconds. A local failure can occur before Eventbrite assigns a request ID.
+
+<CautionNote>Provider descriptions and field-level messages can include personal data. Log an allowlist of diagnostic fields. Keep full errors, request bodies, tokens and signed upload fields out of logs.</CautionNote>
+
+## Recover an uncertain write
+
+A timeout can occur after Eventbrite accepted a change. For a publication, read the event and inspect `status`. For a refund, confirm the order’s refund state in the connected account. Where a creation request returned no ID, look for the resource under its parent before creating another. Escalate ambiguous outcomes for review.

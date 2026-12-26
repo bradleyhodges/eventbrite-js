@@ -29,22 +29,26 @@
         "build": "tsup",
         "openapi": "tsx scripts/docs/build.ts --spec-only",
         "docs:build": "pnpm --dir docs build",
-        "docs:check": "pnpm --dir docs types:check",
+        "docs:check": "pnpm tsc:native -p tsconfig.docs.json && pnpm --dir docs types:check",
         "docs:dev": "pnpm --dir docs dev",
         "format": "pnpm format:sdk && pnpm --dir docs format",
         "format:biome": "pnpm format:sdk",
-        "format:sdk": "biome check src scripts tests tsconfig.test.json package.json tsconfig.json tsup.config.ts pnpm-workspace.yaml --write --config-path ./biome.json",
+        "format:sdk": "biome check src scripts tests tsconfig.test.json tsconfig.docs.json package.json tsconfig.json tsup.config.ts pnpm-workspace.yaml --write --config-path ./biome.json",
         "lint": "pnpm lint:sdk && pnpm --dir docs lint",
-        "lint:sdk": "biome check src scripts tests tsconfig.test.json package.json tsconfig.json tsup.config.ts pnpm-workspace.yaml --config-path ./biome.json",
+        "lint:sdk": "biome check src scripts tests tsconfig.test.json tsconfig.docs.json package.json tsconfig.json tsup.config.ts pnpm-workspace.yaml --config-path ./biome.json",
         "prepack": "pnpm build",
         "test": "pnpm tsc:native -p tsconfig.test.json && tsx --test tests/*.test.ts",
-        "verify": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm docs:check",
+        "verify": "pnpm verify:sdk && pnpm verify:docs",
         "pub": "pnpm prepack && npm publish --access public",
         "bump-deps": "npx npm-check-updates --deep -u -x @biomejs/biome",
         "typecheck": "pnpm tsc:native --noEmit --emitDeclarationOnly false",
         "version:select": "node scripts/prebuild.mjs",
         "verify:sdk": "pnpm lint:sdk && pnpm typecheck && pnpm test && pnpm build && pnpm openapi",
-        "tsc:native": "node node_modules/typescript-compiler/bin/tsc"
+        "tsc:native": "node node_modules/typescript-compiler/bin/tsc",
+        "docs:generate": "pnpm --dir docs generate",
+        "docs:test": "pnpm --dir docs test",
+        "docs:examples": "tsx scripts/docs/check-examples.ts",
+        "verify:docs": "pnpm tsc:native -p tsconfig.docs.json && pnpm --dir docs verify"
     },
     "keywords": [
         "eventbrite",
@@ -58,10 +62,10 @@
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/bradleyhodges/eventbrite-js.git"
+        "url": "git+https://github.com/bradleyhodges/eventbrite.git"
     },
     "bugs": {
-        "url": "https://github.com/bradleyhodges/eventbrite-js/issues"
+        "url": "https://github.com/bradleyhodges/eventbrite/issues"
     },
     "homepage": "https://eventbrite-js.oss.bhodges.me",
     "engines": {

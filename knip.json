@@ -14,16 +14,16 @@
         },
         "docs": {
             "entry": [
-                "docs/proxy.ts",
-                "docs/source.config.ts",
-                "docs/vitest.config.ts",
-                "docs/scripts/**/*.{js,cjs,mjs,ts,cts,mts}"
+                "src/proxy.ts",
+                "src/app/global.css",
+                "source.config.ts",
+                "vitest.config.ts",
+                "scripts/**/*.ts"
             ],
             "project": [
-                "docs/src/**/*.{js,cjs,mjs,ts,cts,mts}",
-                "docs/scripts/**/*.{js,cjs,mjs,ts,cts,mts}",
-                "docs/content/docs/**/*.{js,cjs,mjs,ts,cts,mts}",
-                "docs/*.{js,cjs,mjs,ts,cts,mts,json}"
+                "src/**/*.{ts,tsx,css}",
+                "scripts/**/*.ts",
+                "*.{mjs,ts,json}"
             ]
         }
     },

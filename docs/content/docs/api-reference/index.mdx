@@ -1,0 +1,70 @@
+---
+title: API reference
+description: Browse Eventbrite v3 HTTP operations, native query parameters, request envelopes and response schemas.
+---
+
+The [endpoint catalogue](/docs/endpoint-catalogue) lists HTTP methods and paths. Each operation links to the TypeScript call that sends it. If you’re working with service options such as `limit` and `expand`, start with the [SDK reference](/docs/sdk-reference).
+
+[Download the OpenAPI 3.1 document](/openapi.json) to inspect request schemas, response models, authentication schemes and examples in your API tooling.
+
+## Find an operation
+
+| Task | HTTP reference |
+| --- | --- |
+| Identify the account and its permissions | [Users](/docs/api-reference/users), [organisations](/docs/api-reference/organizations), [members](/docs/api-reference/members), [roles](/docs/api-reference/roles) |
+| Configure an event | [Events](/docs/api-reference/events), [venues](/docs/api-reference/venues), [categories](/docs/api-reference/categories), [subcategories](/docs/api-reference/subcategories), [formats](/docs/api-reference/formats) |
+| Edit listing content | [Media](/docs/api-reference/media), [display settings](/docs/api-reference/display-settings), [structured content](/docs/api-reference/structured-content), [text overrides](/docs/api-reference/text-overrides) |
+| Track purchases and registrations | [Orders](/docs/api-reference/orders), [attendees](/docs/api-reference/attendees), [teams](/docs/api-reference/teams), [webhooks](/docs/api-reference/webhooks) |
+| Collect answers | [Questions](/docs/api-reference/questions), [default questions](/docs/api-reference/default-questions), [buyer settings](/docs/api-reference/ticket-buyer-settings) |
+| Manage tickets and availability | [Ticket classes](/docs/api-reference/ticket-classes), [ticket groups](/docs/api-reference/ticket-groups), [inventory tiers](/docs/api-reference/inventory-tiers), [capacity](/docs/api-reference/capacity), [seat maps](/docs/api-reference/seat-maps) |
+| Review costs and sales | [Discounts](/docs/api-reference/discounts), [pricing](/docs/api-reference/pricing), [balance](/docs/api-reference/balance), [reports](/docs/api-reference/reports) |
+
+## Send a request
+
+The paths below already include `/v3`. Append them to `https://www.eventbriteapi.com` and keep any trailing slash. Replace path placeholders with your resource IDs. Use the private or connected account token in the `Authorization` header. Keep it out of the URL.
+
+```bash title="Read the current account"
+curl --fail-with-body --silent --show-error \
+  "https://www.eventbriteapi.com/v3/users/me/" \
+  -H "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN" \
+  -H "Accept: application/json"
+```
+
+This read returns account details. Use a private terminal and avoid sharing the output. For a JSON write include `Content-Type: application/json` and the documented request envelope. A typed service adds that envelope for you.
+
+## Compare HTTP and SDK shapes
+
+A successful list response contains a named collection and may include native pagination fields. This synthetic example shows an empty event attendee list.
+
+```json title="HTTP response for an empty list"
+{
+    "attendees": [],
+    "pagination": {
+        "page_number": 1,
+        "page_size": 50,
+        "object_count": 0,
+        "page_count": 0,
+        "has_more_items": false
+    }
+}
+```
+
+The corresponding [`attendees.list`](/docs/sdk-reference/attendees#attendeeslist) result has `data: []`, `error: null`, `count: 0` and `meta.hasMore: false`. An absent total maps to `null`. A [raw request](/docs/sdk-reference/http) returns the native value.
+
+Some operations succeed with no body, including a refund with an empty HTTP 200 and ticket-group assignment with HTTP 204. A report can have its own `data` field inside the object returned by the service.
+
+## Errors and throttling
+
+Eventbrite can return `error`, `error_description` and `error_detail` on a failed request. Use the HTTP status and request ID when investigating a failure. On HTTP 429, check `Retry-After` before scheduling more work. The [retry reference](/docs/sdk-reference/http) describes the SDK’s delay limits and eligible methods.
+
+## Coverage and provider differences
+
+The contract covers 99 HTTP operations represented by 101 request examples. Three inventory-tier writes share one POST path. Subscription management uses the API, while incoming webhook notifications go to your callback. The OpenAPI document describes incoming deliveries separately.
+
+The examples use synthetic data checked locally. Availability and permissions depend on the connected account. Compare the [Eventbrite reference](https://www.eventbrite.com/platform/new/api) and [published API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib) when confirming provider behaviour.
+
+- Individual [default-question operations](/docs/api-reference/default-questions) retain the plural `/events/` path and a trailing slash. The provider’s published form differs. Check whether `include_all` is required when listing questions.
+- [Pricing](/docs/api-reference/pricing) uses `/pricing/fee_rates/` with a trailing slash. The published reference omits it.
+- Confirm the [member response](/docs/api-reference/members) and access to restricted [balances](/docs/api-reference/balance) and [refunds](/docs/api-reference/orders) with an authorised account before relying on them.
+
+The SDK never tries a second write path to resolve a discrepancy. See the [migration guide](/docs/migration) for replacements for retired routes.

@@ -245,9 +245,6 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
-      tailwind-merge:
-        specifier: ^3.7.3
-        version: 3.7.3
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.9

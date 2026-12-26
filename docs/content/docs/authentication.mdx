@@ -1,0 +1,115 @@
+---
+title: Authentication
+description: Choose the credentials for each account, request consent and handle an OAuth callback on the server.
+---
+
+Use one client per account. A private token connects your own account. OAuth lets an organiser grant your application access to theirs.
+
+| Credential | Where it belongs |
+| --- | --- |
+| Private token | `EVENTBRITE_PRIVATE_TOKEN` for server-side jobs on your own account |
+| App API key | `EVENTBRITE_API_KEY` identifies the app when requesting consent |
+| Client secret | `EVENTBRITE_CLIENT_SECRET` redeems an authorisation code on the server |
+| Connected account’s access token | `createClient({ token: grant.access_token })` for that account only |
+
+## Use a private token
+
+Once the server environment contains `EVENTBRITE_PRIVATE_TOKEN`, `createClient()` can make requests without an app key. Check the account identity before accessing organisation data.
+
+```ts title="Check the connected account" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const account = await eventbrite.users.me();
+
+if (account.error) throw account.error;
+console.log("Connected user", account.data.id);
+```
+
+<ImportantNote>When you pass a `token` property explicitly, a missing or blank value fails during client creation. Keep this protection in connected-account code. Falling back to the owner’s token could select the wrong account.</ImportantNote>
+
+## Connect another organiser
+
+Register an HTTPS callback URL with your Eventbrite application. Configure the app key and secret on your server. The default authorisation code flow has two requests to your application, often handled by different processes.
+
+1. Start consent with `oauth.authorize(redirectUri)`. Save the entire returned attempt in the initiating user’s session before redirecting them to `attempt.url`.
+2. On return, retrieve and remove the saved attempt in one operation. Pass the full callback URL and the original attempt to `oauth.complete`. It checks the destination and state before exchanging a code.
+3. Store the grant securely against the correct account. Create a client with its `access_token` for subsequent work.
+
+### Start consent
+
+Your application supplies the `save` function. Give each attempt a short expiry. If you support concurrent sign-ins, store each attempt separately under its state within that same user’s session.
+
+```ts title="Start the connection" lineNumbers
+import { type Authorization, createOAuth } from "@bradleyhodges/eventbrite-js";
+
+const oauth = createOAuth();
+
+/** Save the one-time attempt before redirecting the signed-in user. */
+export const startConnection = async (
+    save: (attempt: Authorization) => Promise<void>,
+): Promise<Response> => {
+    const attempt = oauth.authorize("https://example.org/oauth/eventbrite");
+    await save(attempt);
+    return Response.redirect(attempt.url);
+};
+```
+
+Replace the example URL with your registered destination. Keep any fixed query parameters identical throughout the flow.
+
+### Handle the callback
+
+Pass a `take` function bound to the current session. It must return the matching, unexpired attempt at most once. The callback’s state can identify a stored attempt, but only the server’s saved record can establish the expected state.
+
+```ts title="Finish the connection" lineNumbers
+import {
+    type Authorization,
+    createOAuth,
+    EventbriteError,
+    type OAuthToken,
+} from "@bradleyhodges/eventbrite-js";
+
+const oauth = createOAuth();
+
+/** Return null when the organiser declines a verified consent request. */
+export const finishConnection = async (
+    callback: URL,
+    take: (state: string) => Promise<Authorization | undefined>,
+): Promise<OAuthToken | null> => {
+    const state = callback.searchParams.get("state");
+    const attempt = state ? await take(state) : undefined;
+    if (!attempt) throw new Error("Missing or expired connection attempt");
+
+    try {
+        return await oauth.complete(callback, attempt);
+    } catch (error) {
+        if (error instanceof EventbriteError && error.code === "ACCESS_DENIED")
+            return null;
+        throw error;
+    }
+};
+```
+
+On denial, return the organiser to your connection screen with their account unchanged. Reject state or redirect errors. Start a fresh consent attempt after an expired or uncertain exchange. The SDK sends a code only once.
+
+### Use the grant
+
+Keep the token on the server. The SDK preserves Eventbrite’s `access_token`, optional `token_type` and optional `expires_in` in seconds. Your application owns storage, expiry and reconnection.
+
+```ts title="Read organisations for a connected account" lineNumbers
+import { createClient, type OAuthToken } from "@bradleyhodges/eventbrite-js";
+
+/** Restrict this lookup to the account that granted access. */
+export const connectedOrganizations = async (
+    grant: OAuthToken,
+): Promise<string[]> => {
+    const client = createClient({ token: grant.access_token });
+    const result = await client.organizations.iterate();
+    if (result.error) throw result.error;
+    return result.data.map((organization) => organization.id);
+};
+```
+
+<CautionNote>Keep callback URLs, codes, saved attempts and grant objects out of analytics and logs. Return only the account details your interface needs.</CautionNote>
+
+See the [authentication reference](/docs/sdk-reference/auth) for explicit credentials, the implicit flow, direct code exchange and validation errors.

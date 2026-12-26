@@ -90,12 +90,17 @@ interface Reference {
 /**
  * Generate and validate the complete Eventbrite wire contract without API access.
  *
+ * @param snapshot - Reuse the site generator's checked contracts when available.
+ *
  * @returns An OpenAPI document with SDK examples and the package's integration guide.
  *
  * @throws {Error} If coverage, schema resolution or OpenAPI validation fails.
  */
-export const generateOpenApi = async (): Promise<Reference> => {
-    const { contracts, schemas, notification } = await readContracts();
+export const generateOpenApi = async (
+    snapshot?: Awaited<ReturnType<typeof readContracts>>,
+): Promise<Reference> => {
+    const { contracts, schemas, notification } =
+        snapshot ?? (await readContracts());
 
     // OpenAPI permits only one operation per HTTP verb at each path
     const routes = new Map<string, Contract[]>();

@@ -1,0 +1,255 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import type { Field } from "@/lib/reference-types";
+import {
+    CodeRail,
+    FieldTable,
+    getMDXComponents,
+    ImportantNote,
+    ReferenceGrid,
+    ReferenceHeader,
+} from "./mdx";
+import { MultiPackageManager } from "./package-manager-install";
+
+describe("FieldTable", () => {
+    it.each([12, 13])(
+        "only folds lists longer than twelve values (%i values)",
+        (count) => {
+            const values = Array.from(
+                { length: count },
+                (_, index) => `value_${index}`,
+            );
+            const html = renderToStaticMarkup(
+                <FieldTable
+                    fields={[
+                        {
+                            name: "type",
+                            type: "string",
+                            description: "Type.",
+                            values,
+                        },
+                    ]}
+                />,
+            );
+
+            expect(html.includes("<details")).toBe(count > 12);
+            expect(html.match(/<li>/g)).toHaveLength(count);
+        },
+    );
+
+    it("keeps long expansion lists in a disclosure with every authored value", () => {
+        const values = Array.from(
+            { length: 89 },
+            (_, index) => `event.field_${index}`,
+        );
+        const html = renderToStaticMarkup(
+            <FieldTable
+                fields={[
+                    {
+                        name: "expand",
+                        type: "string[]",
+                        description: "Relationships.",
+                        values,
+                    },
+                ]}
+            />,
+        );
+
+        expect(html).toContain("<summary>Allowed values (89)</summary>");
+        expect(html.match(/<li>/g)).toHaveLength(89);
+        expect(html).toContain("event.field_88");
+    });
+
+    it("retains every field beyond the first 30 in a native disclosure", () => {
+        const children: Field[] = Array.from({ length: 35 }, (_, index) => ({
+            name: `field_${index + 1}`,
+            type: "string | null",
+            description: `Child field ${index + 1}.`,
+        }));
+        const html = renderToStaticMarkup(
+            <FieldTable
+                title="Returns"
+                fields={[
+                    {
+                        name: "data",
+                        type: "object",
+                        description: "Response data.",
+                        children,
+                    },
+                ]}
+            />,
+        );
+
+        expect(html).toContain("<summary>Show 5 more</summary>");
+        expect(html).toContain("Child field 35.");
+        expect(html.match(/data-copy-text=/g)).toHaveLength(36);
+    });
+
+    it("preserves explicit metadata, literal dotted keys and deeply nested fields", () => {
+        const html = renderToStaticMarkup(
+            <FieldTable
+                title="Input"
+                fields={[
+                    {
+                        name: "start_date.range_start",
+                        type: "string",
+                        required: false,
+                        description: "Start time.",
+                    },
+                    {
+                        name: "input",
+                        type: "EventInput",
+                        typeHref: "/docs/sdk-reference/events#event-input",
+                        required: true,
+                        description: "Draft event.",
+                        children: [
+                            {
+                                name: "start",
+                                type: "EventTime",
+                                description: "Local date and time.",
+                                children: [
+                                    {
+                                        name: "timezone",
+                                        type: "string",
+                                        description: "Time zone.",
+                                        defaultValue: "UTC",
+                                        values: ["UTC", "Australia/Perth"],
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ]}
+            />,
+        );
+
+        expect(html).toContain('data-copy-text="start_date.range_start"');
+        expect(html).not.toContain('data-copy-text="start_date"');
+        expect(html).toContain('aria-label="Copy timezone"');
+        expect(html).toContain(
+            '<a href="/docs/sdk-reference/events#event-input">EventInput</a>',
+        );
+        expect(html).toContain("Australia/Perth");
+        expect(html).toContain("Default <code>UTC</code>");
+        expect(html.match(/<details/g)).toHaveLength(2);
+        expect(html.match(/data-required=/g)).toHaveLength(2);
+    });
+
+    it("does not invent examples, type links, nested metadata or requiredness", () => {
+        const html = renderToStaticMarkup(
+            <FieldTable
+                title="Returns"
+                fields={[
+                    {
+                        name: "meta",
+                        type: "{ page: number; limit: number; total: number } | null",
+                        description: "Pagination metadata.",
+                    },
+                ]}
+            />,
+        );
+
+        expect(html).toContain(
+            "{ page: number; limit: number; total: number } | null",
+        );
+        expect(html).not.toContain("data-required");
+        expect(html).not.toContain("<details");
+        expect(html).not.toContain("<pre");
+        expect(html).not.toContain("href=");
+    });
+});
+
+describe("Reference pages", () => {
+    it("retains exactly the supplied examples and helper labels", () => {
+        const html = renderToStaticMarkup(
+            <ReferenceGrid>
+                <div>
+                    <ReferenceHeader
+                        title="Read attendees"
+                        method="GET"
+                        path="/events/{event_id}/attendees/"
+                        sdk="attendees.list"
+                    >
+                        <p>One page.</p>
+                    </ReferenceHeader>
+                </div>
+
+                <CodeRail>
+                    <pre>Explicit example</pre>
+                </CodeRail>
+            </ReferenceGrid>,
+        );
+        const helper = renderToStaticMarkup(
+            <ReferenceHeader title="Read every page" method="SDK" />,
+        );
+
+        expect(html).toContain("reference-code-rail");
+        expect(html).toContain("attendees.list");
+        expect(html).toContain("/events/{event_id}/attendees/");
+        expect(html.match(/Explicit example/g)).toHaveLength(1);
+        expect(helper).toContain('data-method="SDK"');
+        expect(helper).not.toContain("reference-signatures");
+    });
+
+    it("preserves highlighted JSON, titles and accessible copy controls", () => {
+        const Code = getMDXComponents().pre;
+        const html = renderToStaticMarkup(
+            <Code title="Response">
+                <code>
+                    <span className="line">
+                        {'{"data":null,"count":0,"active":false}'}
+                    </span>
+                </code>
+            </Code>,
+        );
+
+        expect(html).toContain('aria-label="Response"');
+        expect(html).toContain('class="line"');
+        expect(html).toContain(
+            "{&quot;data&quot;:null,&quot;count&quot;:0,&quot;active&quot;:false}",
+        );
+        expect(html).toContain("Copy Text");
+    });
+
+    it("allows MDX paragraphs inside a callout without nesting paragraph tags", () => {
+        const html = renderToStaticMarkup(
+            <ImportantNote>
+                <p>Store the token securely.</p>
+            </ImportantNote>,
+        );
+
+        expect(html).toContain("<div><p>Store the token securely.</p></div>");
+    });
+});
+
+describe("Install tabs", () => {
+    it("pairs each install command with one tab and an identical copy value", () => {
+        const html = renderToStaticMarkup(
+            <MultiPackageManager packageName="@bradleyhodges/eventbrite-js" />,
+        );
+
+        expect(html.match(/role="tab"/g)).toHaveLength(4);
+        expect(html.match(/role="tabpanel"/g)).toHaveLength(4);
+        expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
+        expect(html.match(/tabindex="-1"/gi)).toHaveLength(3);
+        for (const action of [
+            "pnpm add",
+            "npm install",
+            "yarn add",
+            "bun add",
+        ]) {
+            const command = `${action} @bradleyhodges/eventbrite-js`;
+            expect(html).toContain(`<code>${command}</code>`);
+            expect(html).toContain(`data-copy-text="${command}"`);
+        }
+    });
+
+    it("keeps the optional dev flag separated from the package", () => {
+        const html = renderToStaticMarkup(
+            <MultiPackageManager packageName=" example " isDev />,
+        );
+
+        expect(html).toContain('data-copy-text="npm install -D example"');
+        expect(html).toContain("<code>pnpm add -D example</code>");
+    });
+});

@@ -123,7 +123,7 @@
             "!!apps/server/out",
             "!!**/.source",
             "!!**/.generated",
-            "!!**/docs/public/openapi.json",
+            "!!**/public/openapi.json",
             "!!**/.next",
             "!!**/.next-*",
             "!**/.basehub",

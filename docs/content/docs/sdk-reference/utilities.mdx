@@ -1,0 +1,164 @@
+---
+title: Results and utilities
+description: Narrow service results, unwrap data or pages, and inspect typed Eventbrite errors.
+---
+
+The SDK exports guards and unwrap helpers for applications that share error handling across services. Each helper accepts a resolved result, so await the service call first.
+
+## Result types
+
+| Type | Successful value |
+| --- | --- |
+| `EventbriteResult<T>` | `data` is `T`. Both `count` and `meta` are `null`. |
+| `EventbritePageResult<T>` | `data` is `T[]`. `count` is a matching total or `null`. `meta` describes this page. |
+| `EventbriteCollectionResult<T>` | `data` is the collected array. `meta` includes the final position and `pagesFetched`. |
+
+All three include `error: null` on success. The failure branch, `EventbriteFailure`, has an `EventbriteError` in `error` and `null` in each other field. A check such as `if (result.error) throw result.error` narrows the remaining code to the success branch.
+
+## isEventbriteFailure()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Check for a service failure" sdk="isEventbriteFailure(result)">
+
+`isEventbriteFailure(result)` is a type guard. It returns `true` for a failed result, including failures before the first HTTP request.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "result", type: "EventbriteResult<T> | EventbritePageResult<T>", description: "An awaited service result.", required: true },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "failure", type: "result is EventbriteFailure", description: "A true result narrows the error to EventbriteError." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Handle failures without throwing" lineNumbers
+import { createClient, isEventbriteFailure } from "@bradleyhodges/eventbrite-js";
+
+const client = createClient();
+const result = await client.organizations.list();
+
+if (isEventbriteFailure(result)) {
+    console.error(result.error.code, result.error.requestId);
+} else {
+    console.log("Organisations on this page", result.data.length);
+}
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+This check works for actions that return `null` on success, including a refund accepted with an empty response body.
+
+## unwrapEventbriteResult()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Keep the successful data" sdk="unwrapEventbriteResult(result)">
+
+`unwrapEventbriteResult(result)` returns the successful `data` value or throws the original `EventbriteError`. A successful `null` passes through unchanged. Using this helper on a page gives you only the rows.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "result", type: "EventbriteResult<T>", description: "The service result to unwrap.", required: true },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "value", type: "T", description: "The original data, including a successful null." },
+    { name: "throws", type: "EventbriteError", description: "The service’s original failure." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Read a single resource" lineNumbers
+import { createClient, unwrapEventbriteResult } from "@bradleyhodges/eventbrite-js";
+
+const client = createClient();
+const event = unwrapEventbriteResult(
+    await client.events.get({ event: "MY_EVENT_ID" }),
+);
+
+console.log(event.name.text);
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+## unwrapEventbritePageResult()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Keep the successful page" sdk="unwrapEventbritePageResult(result)">
+
+`unwrapEventbritePageResult(result)` returns the complete successful page, including `count` and `meta`. It throws the original error on failure. Use this helper when you need a continuation or page number.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "result", type: "EventbritePageResult<T>", description: "An awaited list result.", required: true },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "page", type: "EventbritePage<T>", description: "Rows, count and page metadata." },
+    { name: "throws", type: "EventbriteError", description: "The service’s original failure." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Preserve page metadata" lineNumbers
+import {
+    createClient,
+    unwrapEventbritePageResult,
+} from "@bradleyhodges/eventbrite-js";
+
+const client = createClient();
+const page = unwrapEventbritePageResult(
+    await client.attendees.list({ event: "MY_EVENT_ID" }),
+);
+
+console.log({
+    rows: page.data.length,
+    matching: page.count,
+    hasMore: page.meta.hasMore,
+});
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+The page metadata includes `page`, `limit`, `total`, `pageCount`, `hasMore` and `continuation`. Each can be `null`. Some collections also return `locale`. See [pagination and checkpoints](/docs/pagination) for resuming a read.
+
+## EventbriteError
+
+Use `instanceof EventbriteError` to narrow an exception from an iterator, unwrap helper, OAuth operation or [custom HTTP call](/docs/sdk-reference/http). A service result already has a typed `error` field.
+
+| Property | Type | Meaning |
+| --- | --- | --- |
+| `code` | `string` | Provider identifier or SDK failure code |
+| `status` | Optional number | HTTP status, when a response was received |
+| `requestId` | Optional string | Request identifier supplied by Eventbrite |
+| `attempts` | Optional number | Requests sent, including the first attempt |
+| `retryAfterMs` | Optional number | Provider delay in milliseconds |
+| `argumentErrors` | Optional `ArgumentErrors` | Field names mapped to arrays of validation messages |
+| `description` | Optional string | Provider description, which may contain sensitive details |
+
+Use `code` and `status` for program logic. See [errors and recovery](/docs/errors) for decisions about retries, cancellations and uncertain writes.

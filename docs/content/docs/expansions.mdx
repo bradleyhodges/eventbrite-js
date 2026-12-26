@@ -1,0 +1,90 @@
+---
+title: Expansions
+description: Request related Eventbrite objects in the same call and handle missing relationships safely.
+---
+
+An event can carry a `venue_id` without the venue’s address. Request `venue` with the event when you need the address. This avoids a second lookup for every event on a page.
+
+## Read related objects
+
+Pass a field name or an array of fields to an expandable method. The TypeScript options offer the relationships available for that resource.
+
+```ts title="Fetch an event and its relationships" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const { data, error } = await eventbrite.event.get({
+    event: "MY_EVENT_ID",
+    expand: ["logo", "venue", "organizer"],
+});
+
+if (error) throw error;
+console.log({
+    title: data.name.text,
+    venue: data.venue?.name ?? "No venue supplied",
+    organiser: data.organizer?.name,
+    logo: data.logo?.url,
+});
+```
+
+A selected relationship can still be absent or `null`. An online event may have no physical venue. Keep the check in your rendering code.
+
+## Follow a nested path
+
+Version 1 expansion paths use dots to follow relationships from the requested object. For example, `order.event.venue` starts at an attendee, follows the order to its event and requests that event’s venue. Paths can contain up to four segments.
+
+```ts title="Reuse a typed expansion across pages" lineNumbers
+import { createClient, type Expand } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const expand = ["order.event.venue"] as const satisfies Expand<"attendee">;
+const result = await eventbrite.attendees.list({
+    event: "MY_EVENT_ID",
+    expand,
+});
+
+if (result.error) throw result.error;
+const venues = new Set(result.data.map((row) => row.order?.event?.venue?.id));
+venues.delete(undefined);
+console.log("Venues on this page", venues.size);
+```
+
+The SDK sends a comma-separated `expand` parameter. `iterate`, `stream` and `pages` preserve the selection across requests. Limit expansions to relationships you use, particularly on large exports.
+
+## Group fields by object type
+
+On compatible endpoints, version 2 names each related object type separately. Here the order requests the event and attendees. Any expanded event requests its venue and organiser.
+
+```ts title="Request fields by resource type" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const result = await eventbrite.orders.get({
+    order: "MY_ORDER_ID",
+    expand: {
+        order: ["event", "attendees"],
+        event: ["venue", "organizer"],
+    },
+});
+
+if (result.error) throw result.error;
+console.log(result.data.event?.venue?.name, result.data.attendees?.length);
+```
+
+The HTTP query contains `expand.order=event,attendees` and `expand.event=venue,organizer`. Use direct field names inside each group. Choose either a map or a path list for the request.
+
+## Find supported fields
+
+The map key follows Eventbrite’s object name. It can differ from the SDK’s service name.
+
+| Service | Root key | Example fields |
+| --- | --- | --- |
+| [events](/docs/sdk-reference/events#eventsget) | `event` | `logo`, `venue`, `organizer`, `ticket_availability` |
+| [attendees](/docs/sdk-reference/attendees) | `attendee` | `event`, `order`, `answers` |
+| [orders](/docs/sdk-reference/orders) | `order` | `event`, `attendees`, `refund_requests` |
+| [ticketClasses](/docs/sdk-reference/ticket-classes) | `ticket_class` | `event`, `image` |
+| [discounts](/docs/sdk-reference/discounts) | `discount` | `event`, `ticket_group` |
+| [inventoryTiers](/docs/sdk-reference/inventory-tiers) | `inventory_tier` | `image` |
+| [seatMaps](/docs/sdk-reference/seat-maps) | `seatmap` | `event`, `venue` |
+
+An invalid service selection produces `INVALID_EXPANSION` before the request. Eventbrite may also reject a valid selection for a particular account or endpoint. The SDK preserves the failure. Check the method’s options and [error details](/docs/errors) before changing the selection.

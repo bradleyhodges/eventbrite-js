@@ -1,0 +1,111 @@
+---
+title: SDK reference
+description: Configure a Node.js client, choose a service and understand how method options and results fit together.
+---
+
+Start with [the service directory](/docs/services) to find a method, or use the [type reference](/docs/sdk-reference/types) to look up a model. Each service page includes the supported scopes, example calls and links to the underlying HTTP operations.
+
+## createClient()
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Configure one account" sdk="createClient(options)">
+
+Import `createClient` from `@bradleyhodges/eventbrite-js`. An optional `EventbriteClientOptions` object configures one account. Calling `createClient()` returns an `EventbriteClient` synchronously. It validates local configuration. The first service request checks access with Eventbrite.
+
+</ReferenceHeader>
+
+<FieldTable title="Input" fields={[
+    { name: "options", type: "EventbriteClientOptions", description: "Account credentials and transport settings.", required: false },
+]} />
+
+<FieldTable title="Returns" fields={[
+    { name: "client", type: "EventbriteClient", description: "Services and authenticated HTTP requests bound to one account." },
+    { name: "throws", type: "TypeError | RangeError", description: "Invalid client configuration." },
+]} />
+
+</div>
+
+<CodeRail>
+
+```ts title="Configure a server-side client" lineNumbers
+import {
+    createClient,
+    type EventbriteClientOptions,
+} from "@bradleyhodges/eventbrite-js";
+
+const options: EventbriteClientOptions = {
+    timeoutMs: 8_000,
+    retries: 1,
+};
+
+const eventbrite = createClient(options);
+const result = await eventbrite.users.me();
+if (result.error) throw result.error;
+console.log(result.data.id);
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+| Option | Type | Behaviour |
+| --- | --- | --- |
+| `token` | `string` | Private token or connected account’s access token. Omit the property to read `EVENTBRITE_PRIVATE_TOKEN`. |
+| `timeoutMs` | `number` | Per-attempt deadline in milliseconds, default `15000`. Supply an integer from 1 to 2147483647. |
+| `retries` | `number` | Extra attempts for repeatable reads, default `2`. Accepts integers from 0 to 5. |
+| `baseUrl` | `string` | Trusted API root including the version. Defaults to `https://www.eventbriteapi.com/v3`. A custom root requires an explicit token. |
+| `fetch` | `typeof globalThis.fetch` | Trusted Fetch implementation. Defaults to Node’s built-in Fetch. |
+
+Use HTTPS for a custom API root. Local development also supports HTTP on `localhost`, `127.0.0.1` and `[::1]`. A root cannot contain credentials, a query or a fragment. Invalid credentials or a malformed root cause a `TypeError`. Invalid retry or timeout values cause a `RangeError`.
+
+<ImportantNote>Each client holds one account’s bearer token. Keep the client and its configuration on the server. Use only trusted Fetch implementations and destinations.</ImportantNote>
+
+## Find a service
+
+| Area | Client services |
+| --- | --- |
+| Accounts and integrations | [`users`](/docs/sdk-reference/users), [`organizations`](/docs/sdk-reference/organizations), [`members`](/docs/sdk-reference/members), [`roles`](/docs/sdk-reference/roles), [`webhooks`](/docs/sdk-reference/webhooks) |
+| Event setup | [`events`](/docs/sdk-reference/events), [`venues`](/docs/sdk-reference/venues), [`categories`](/docs/sdk-reference/categories), [`subcategories`](/docs/sdk-reference/subcategories), [`formats`](/docs/sdk-reference/formats), [`media`](/docs/sdk-reference/media) |
+| Registration and orders | [`attendees`](/docs/sdk-reference/attendees), [`teams`](/docs/sdk-reference/teams), [`orders`](/docs/sdk-reference/orders), [`questions`](/docs/sdk-reference/questions), [`defaultQuestions`](/docs/sdk-reference/default-questions) |
+| Tickets and inventory | [`ticketClasses`](/docs/sdk-reference/ticket-classes), [`ticketGroups`](/docs/sdk-reference/ticket-groups), [`ticketBuyerSettings`](/docs/sdk-reference/ticket-buyer-settings), [`inventoryTiers`](/docs/sdk-reference/inventory-tiers), [`capacity`](/docs/sdk-reference/capacity), [`seatMaps`](/docs/sdk-reference/seat-maps), [`discounts`](/docs/sdk-reference/discounts) |
+| Event content | [`displaySettings`](/docs/sdk-reference/display-settings), [`structuredContent`](/docs/sdk-reference/structured-content), [`textOverrides`](/docs/sdk-reference/text-overrides) |
+| Finance and reports | [`balance`](/docs/sdk-reference/balance), [`pricing`](/docs/sdk-reference/pricing), [`reports`](/docs/sdk-reference/reports) |
+
+## Choose a method
+
+| Task | Example |
+| --- | --- |
+| Identify the current account | [`users.me()`](/docs/sdk-reference/users) |
+| Read one resource | [`events.get({ event })`](/docs/sdk-reference/events#eventsget) |
+| List one page | [`attendees.list({ event })`](/docs/sdk-reference/attendees#attendeeslist) |
+| Collect a bounded batch | [`orders.iterate({ organization, maxPages: 2 })`](/docs/sdk-reference/orders) |
+| Process records or checkpoint pages | [`stream` and `pages`](/docs/pagination) |
+| Create or edit a resource | [`events.create({ organization, input })`](/docs/workflows) |
+| Call an advanced endpoint | [`client.request(method, path, options)`](/docs/sdk-reference/http) |
+
+`event` and `events` refer to the same service. Where a method accepts multiple scopes, choose one supported combination. For instance, `attendees.list` can take `event`, `organization`, or both `event` and `team`.
+
+## Pass options
+
+IDs are strings. SDK controls such as `timeoutMs` and `maxPages` use camelCase. Eventbrite filters, request fields and returned properties keep their provider names, including `changed_since`, `online_event` and `profile.first_name`.
+
+Most service methods accept `signal`, `headers` and `timeoutMs` with their other options. Use `expand` only on [methods that support relationships](/docs/expansions). The SDK constructs the native request body for an `input` object.
+
+## Read the result
+
+| Method | `data` on success | `count` | `meta` |
+| --- | --- | --- | --- |
+| A single-resource method or action | Resource, acknowledgement or `null` | `null` | `null` |
+| `list` | Rows on the requested page | Matching total, when supplied | Page position and totals |
+| `iterate` | All rows collected in order | Matching total, when supplied | Final page and `pagesFetched` |
+
+A failed service call returns an `EventbriteError` in `error` and `null` in the other fields. Async iterators, raw HTTP and OAuth use exceptions. See [results and utilities](/docs/sdk-reference/utilities) for guards and unwrapping.
+
+## Related references
+
+- [Authentication helpers](/docs/sdk-reference/auth) cover environment credentials and OAuth consent.
+- [Custom HTTP](/docs/sdk-reference/http) covers parsing, request restrictions and retries.
+- [API reference](/docs/api-reference) shows native HTTP requests, responses and provider field names.

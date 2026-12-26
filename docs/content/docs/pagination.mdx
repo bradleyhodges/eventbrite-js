@@ -1,0 +1,181 @@
+---
+title: Pagination and checkpoints
+description: Read one page, collect a batch, stream rows or save your place between requests.
+---
+
+Choose a method based on how much data you want to keep in memory and where you can safely resume.
+
+| Method | What you receive | What happens on failure |
+| --- | --- | --- |
+| `await list(options)` | A result for one page | `error` is set |
+| `await iterate(options)` | One result containing all collected records | `error` is set and the partial array is discarded |
+| `for await … of stream(options)` | One record at a time | Throws after any records already delivered |
+| `for await … of pages(options)` | One complete successful page at a time | Throws after any pages already delivered |
+
+## Read one page
+
+`limit` requests a supported page size. It doesn’t cap the total number of records across pages. When 123 attendees match, a full first page can have `data.length === 50` and `count === 123`.
+
+```ts title="Read the first 50 registrations" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const { data, error, count, meta } = await eventbrite.attendees.list({
+    event: "MY_EVENT_ID",
+    limit: 50,
+});
+
+if (error) throw error;
+
+console.log({
+    returned: data.length,
+    matching: count ?? "Unknown",
+    anotherPage: meta.hasMore,
+});
+```
+
+`meta.total` and `count` refer to the provider’s total. A known zero stays zero. Missing totals, page numbers, page sizes, page counts and continuation state can be `null`. Never infer that a full page guarantees another page.
+
+### Choose a supported size
+
+| Collection | Accepted page controls |
+| --- | --- |
+| [Organisation events](/docs/sdk-reference/events) and [discount search](/docs/sdk-reference/discounts) | A positive integer `limit` becomes `page_size`. Eventbrite can apply its own limits. |
+| [Roles](/docs/sdk-reference/roles) | Use `continuation` only. Omit `page` and `limit`. |
+| [Seat maps](/docs/sdk-reference/seat-maps) | One response contains all matches. Omit all three controls. |
+| Other standard collections | Omit `limit` or pass `50` to use the fixed default. The SDK omits `page_size`. |
+
+For example, `attendees.list({ event: "123456789", limit: 20 })` returns `error.code === "UNSUPPORTED_PAGE_SIZE"` before a network call. To take just 20 rows, stop a stream after the twentieth record.
+
+## Follow a continuation
+
+Keep the filters and expansions unchanged when requesting the next page. Here the first call selects attendees changed since a UTC timestamp. If Eventbrite supplies a continuation, the second call passes it back exactly as received.
+
+```ts title="Read a filtered page and follow its cursor" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const selection = {
+    event: "123456789",
+    limit: 50,
+    changed_since: "2026-01-01T00:00:00Z",
+    expand: ["order", "event.venue"],
+} as const;
+
+const first = await eventbrite.attendees.list(selection);
+if (first.error) throw first.error;
+
+if (first.meta.hasMore && first.meta.continuation) {
+    const second = await eventbrite.attendees.list({
+        ...selection,
+        continuation: first.meta.continuation,
+    });
+    if (second.error) throw second.error;
+    console.log("Rows on the second page", second.data.length);
+}
+```
+
+The first GET uses the default page size. The SDK joins the two expansion paths and encodes the query string.
+
+```text title="First request URL"
+https://www.eventbriteapi.com/v3/events/123456789/attendees/?changed_since=2026-01-01T00%3A00%3A00Z&expand=order%2Cevent.venue
+```
+
+Suppose the first response contains the synthetic token `next/2+sample=`. Pass that string directly. The SDK handles the escaping once.
+
+```text title="Resumed request URL"
+https://www.eventbriteapi.com/v3/events/123456789/attendees/?changed_since=2026-01-01T00%3A00%3A00Z&continuation=next%2F2%2Bsample%3D&expand=order%2Cevent.venue
+```
+
+When `hasMore` is true but there is no token, use `page: meta.page + 1` if the page number is known. Never combine `page` and `continuation`.
+
+## Collect a batch
+
+Use `iterate` when the records will fit in memory. `maxPages` bounds the number of pages fetched from the starting position. The resulting metadata includes `pagesFetched` and the last page’s position.
+
+```ts title="Collect up to three pages" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const batch = await eventbrite.orders.iterate({
+    organization: "MY_ORGANIZATION_ID",
+    changed_since: "2026-01-01T00:00:00Z",
+    maxPages: 3,
+});
+
+if (batch.error) throw batch.error;
+console.log(batch.data.length, batch.meta.pagesFetched, batch.meta.hasMore);
+```
+
+### If the second page fails
+
+Suppose page one returned 50 rows and the next request failed with HTTP 403. Check the connected account’s permissions before resuming.
+
+| Method | What the caller keeps |
+| --- | --- |
+| Two `list` calls | The first result still holds 50 rows. The second has `data: null` and `error.status === 403`. |
+| `iterate` | The result has `error.status === 403`. Its `data`, `count` and `meta` are `null`. |
+| `stream` | The first 50 records have been yielded. The iterator then throws an `EventbriteError`. |
+| `pages` | The first page has been yielded. The iterator throws on the next read. Resume from the last committed checkpoint. |
+
+## Stream records
+
+`stream` fetches on demand. A `break` prevents another page request. Each record is available as soon as its page arrives.
+
+```ts title="Stop after ten checked-in attendees" lineNumbers
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient();
+const checkedIn: string[] = [];
+
+for await (const attendee of eventbrite.attendees.stream({
+    event: "MY_EVENT_ID",
+    signal: AbortSignal.timeout(30_000),
+})) {
+    if (attendee.checked_in) checkedIn.push(attendee.id);
+    if (checkedIn.length === 10) break;
+}
+
+console.log("Selected", checkedIn.length);
+```
+
+Pass the same filters as `list`. For paginated team searches use `teams.stream({ event, term })`. For buyer availability use `ticketClasses.stream({ event, forSale: true })`. The corresponding `search` and `forSale` methods return just one page.
+
+## Resume an import
+
+Use `pages` to commit a batch of changes and its next position together. Save the event ID, filters and expansion selection alongside the position. Reuse the same selection when resuming. The position must contain either a continuation token or a page number.
+
+```ts title="Commit each page with its next position" lineNumbers
+import { type Attendee, createClient } from "@bradleyhodges/eventbrite-js";
+
+type Position = { continuation: string } | { page: number };
+type Checkpoint = Position | "complete" | "unknown";
+
+/** Commit rows and their checkpoint in one application transaction. */
+export const importAttendees = async (
+    event: string,
+    commit: (rows: Attendee[], next: Checkpoint) => Promise<void>,
+    start: Position = { page: 1 },
+): Promise<void> => {
+    const client = createClient();
+    for await (const { data, meta } of client.attendees.pages({
+        event,
+        ...start,
+        maxPages: 10,
+    })) {
+        let next: Checkpoint = "unknown";
+        if (meta.hasMore === false) next = "complete";
+        else if (meta.continuation) next = { continuation: meta.continuation };
+        else if (meta.hasMore && meta.page !== null)
+            next = { page: meta.page + 1 };
+
+        await commit(data, next);
+    }
+};
+```
+
+On restart, pass the last saved position as `start`. Stop at `"complete"`. Investigate `"unknown"` before marking the import complete. If processing fails, use the last committed checkpoint and make repeated rows safe to process by attendee ID.
+
+<Note>Continuation tokens are opaque. The SDK follows a returned token before numeric pagination and rejects repeated positions. An explicit end flag wins over an old token.</Note>
+
+For incremental reads of one event, `last_item_seen` requires `changed_since`. These are [attendee filters](/docs/sdk-reference/attendees#attendeeslist). Keep them separate from the pagination token.

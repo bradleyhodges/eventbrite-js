@@ -1,0 +1,652 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+@theme {
+    --font-sans: "Inter Variable", system-ui, sans-serif;
+    --color-fd-background: #f6f6f6;
+    --color-fd-foreground: #161616;
+    --color-fd-muted: #f5f5f5;
+    --color-fd-muted-foreground: #595f68;
+    --color-fd-popover: #fafafa;
+    --color-fd-popover-foreground: #262626;
+    --color-fd-card: #f1f1f1;
+    --color-fd-card-foreground: #131313;
+    --color-fd-border: #e2e3e6;
+    --color-fd-primary: #171717;
+    --color-fd-primary-foreground: #fafafa;
+    --color-fd-secondary: #ededed;
+    --color-fd-secondary-foreground: #171717;
+    --color-fd-accent: #e7e7e7;
+    --color-fd-accent-foreground: #171717;
+    --color-fd-ring: #2563eb;
+}
+
+:root {
+    color-scheme: light;
+    --fd-layout-width: 2140px;
+    --page-surface: white;
+    --code-surface: #f4f7fa;
+    --code-title: #ecf1f6;
+    --link-color: #165fc1;
+    --note-important: #7e22ce;
+    --note-caution: #b51a2b;
+}
+
+.dark {
+    color-scheme: dark;
+    --color-fd-background: #121212;
+    --color-fd-foreground: #ededed;
+    --color-fd-muted: #222;
+    --color-fd-muted-foreground: #b4b7bd;
+    --color-fd-popover: #1e1e1e;
+    --color-fd-popover-foreground: #dedede;
+    --color-fd-card: #191919;
+    --color-fd-card-foreground: #fafafa;
+    --color-fd-border: #363739;
+    --color-fd-primary: #fafafa;
+    --color-fd-primary-foreground: #171717;
+    --color-fd-secondary: #222;
+    --color-fd-secondary-foreground: #ebebeb;
+    --color-fd-accent: #313131;
+    --color-fd-accent-foreground: #ededed;
+    --color-fd-ring: #93c5fd;
+    --page-surface: #191919;
+    --code-surface: #000;
+    --code-title: #000;
+    --link-color: #8dbdff;
+    --note-important: #d8b4fe;
+    --note-caution: #fda4af;
+}
+
+html {
+    scrollbar-gutter: stable;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+    background-color: var(--page-surface);
+}
+
+h1,
+h2,
+h3 {
+    text-wrap: balance;
+}
+
+p,
+li {
+    text-wrap: pretty;
+}
+
+#nd-page {
+    min-width: 0;
+    width: 100%;
+    max-width: none;
+    padding-inline: clamp(1rem, 7.5vw - 3.25rem, 3.5rem);
+    padding-block: clamp(1.5rem, 3vw, 2.5rem);
+    border-inline-end: 1px solid var(--color-fd-border);
+    overflow-wrap: anywhere;
+}
+
+#nd-page > .prose,
+[data-layout-main] {
+    min-width: 0;
+}
+
+#nd-toc {
+    padding-inline-start: 1.5rem;
+    overflow-wrap: anywhere;
+}
+
+#nd-sidebar [data-active="true"] {
+    position: relative;
+}
+
+#nd-sidebar [data-active="true"]::before {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    top: 22%;
+    height: 56%;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--color-fd-primary);
+}
+
+/* Preserve Fumadocs anchor links and reserve the sticky header's height. */
+.prose :is(h2, h3, h4) {
+    scroll-margin-block-start: calc(var(--fd-docs-row-3, 4rem) + 1.5rem);
+}
+
+.prose h2.group\/heading {
+    padding-block-start: clamp(1.5rem, 4vw, 4rem);
+    margin-block-start: clamp(2rem, 5vw, 5rem);
+    border-block-start: 1px solid var(--color-fd-border);
+}
+
+.prose h2.group\/heading:first-child {
+    padding-block-start: clamp(1rem, 3.34vw, 3rem);
+    margin-block-start: 0;
+    border-block-start: 0;
+}
+
+.prose :where(h2, h3, h4) > a {
+    min-width: 0;
+}
+
+.prose table {
+    font-size: 0.875rem;
+    border-collapse: collapse;
+}
+
+.prose table th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.prose table :is(th, td) {
+    padding: 0.625rem 0.875rem;
+    vertical-align: top;
+}
+
+/* Measure the available main column after Fumadocs has placed both sidebars. */
+.reference-block {
+    container: reference / inline-size;
+    margin-block: clamp(1.5rem, 3.34vw, 3rem) 3rem;
+}
+
+.reference-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: 1.75rem;
+}
+
+.reference-grid > * {
+    min-width: 0;
+}
+
+.reference-header {
+    display: grid;
+    gap: 0.9rem;
+}
+
+.reference-signatures {
+    display: flex;
+    align-items: start;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.reference-signatures code,
+.field-values code,
+.field-default code {
+    min-width: 0;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--color-fd-border);
+    border-radius: 0.375rem;
+    font-size: 0.8125rem;
+    line-height: 1.5;
+    background: var(--color-fd-muted);
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.reference-description {
+    max-width: 70ch;
+    color: var(--color-fd-muted-foreground);
+    font-size: 0.9375rem;
+    line-height: 1.75;
+}
+
+.reference-signatures code {
+    padding: 0.125rem 0.375rem;
+    line-height: 1.35;
+    font-size: 0.78125rem;
+}
+
+.reference-description > * + * {
+    margin-block-start: 0.8rem;
+}
+
+.reference-grid > div > p {
+    margin-block-start: 1.25rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.field-type a,
+.reference-description a,
+.reference-note a,
+.reference-grid > div > p a {
+    color: var(--link-color);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
+.method-badge,
+.field-presence {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.25rem 0.45rem;
+    color: var(--color-fd-muted-foreground);
+    background: color-mix(in srgb, currentColor 7%, transparent);
+    border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+    border-radius: 0.3rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+}
+
+.method-badge {
+    font: 700 0.875rem / 1.2 var(--font-mono);
+}
+
+.method-badge[data-method="GET"] {
+    color: light-dark(#08734e, #53e2b0);
+}
+
+.method-badge[data-method="POST"] {
+    color: var(--link-color);
+}
+
+.method-badge[data-method="PUT"],
+.method-badge[data-method="SDK"] {
+    color: var(--note-important);
+}
+
+.method-badge[data-method="PATCH"] {
+    color: light-dark(#8e4d03, #fdcb75);
+}
+
+.method-badge[data-method="DELETE"],
+.field-presence[data-required="true"] {
+    color: var(--note-caution);
+}
+
+/* Explicit nested fields stay discoverable with native details controls. */
+.reference-fields {
+    margin-block-start: 1.75rem;
+}
+
+.field-list {
+    border: 1px solid var(--color-fd-border);
+    border-radius: 0.625rem;
+    overflow-wrap: anywhere;
+}
+
+.field-row {
+    padding: 0.875rem 1rem;
+}
+
+.field-row + .field-row {
+    border-block-start: 1px solid var(--color-fd-border);
+}
+
+.field-row dt {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.375rem 0.625rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+
+.field-copy {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+    min-height: 1.75rem;
+    text-align: start;
+    cursor: pointer;
+    border-radius: 0.25rem;
+}
+
+.field-copy svg,
+.field-type,
+.field-row dd {
+    color: var(--color-fd-muted-foreground);
+}
+
+.field-copy:hover,
+.field-copy:hover svg {
+    color: var(--link-color);
+}
+
+.field-type {
+    min-width: 0;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: pre-wrap;
+}
+
+.field-row dd {
+    margin-block-start: 0.3rem;
+    font-size: 0.875rem;
+    line-height: 1.6;
+}
+
+.field-default,
+.field-values,
+.field-children {
+    margin-block-start: 0.75rem;
+}
+
+.field-values {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    list-style: none;
+}
+
+.field-values code {
+    display: inline-block;
+    color: var(--color-fd-foreground);
+}
+
+.field-children {
+    border: 1px solid var(--color-fd-border);
+    border-radius: 0.5rem;
+    background: color-mix(in srgb, var(--color-fd-muted) 45%, transparent);
+}
+
+.field-children summary {
+    cursor: pointer;
+    padding: 0.625rem 0.75rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-fd-foreground);
+}
+
+.field-children > .field-values {
+    padding: 0 0.75rem 0.75rem;
+    margin-block-start: 0;
+}
+
+.field-children .field-list {
+    border-radius: 0;
+    border-width: 1px 0 0;
+}
+
+.field-children .field-row {
+    padding: 0.75rem clamp(0.4rem, 2cqi, 0.875rem);
+}
+
+.field-children .field-children .field-row {
+    padding-inline: 0.4rem;
+}
+
+/* Preserve Shiki's hues while keeping punctuation and comments readable on tinted panels. */
+#nd-page .shiki code span[style] {
+    color: light-dark(
+        color-mix(in srgb, var(--shiki-light, currentColor) 91%, black),
+        color-mix(in srgb, var(--shiki-dark, currentColor) 85%, white)
+    );
+}
+
+/* The default translucent line numbers disappear against the rail in both themes. */
+#nd-page .shiki[data-line-numbers] .line::after {
+    color: light-dark(#626a75, #9499a0);
+}
+
+/* Keep overflow on the focusable code viewport so the page can always scroll. */
+.reference-code-rail {
+    display: grid;
+    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr);
+    --pane-height: min(62dvh, 36rem);
+}
+
+.reference-code-rail figure {
+    margin: 0;
+    min-width: 0;
+    border-radius: 0.625rem;
+    background: var(--code-surface);
+    border-color: var(--color-fd-border);
+}
+
+.reference-code-rail figure > div:has(figcaption) {
+    height: auto;
+    min-height: 2.5rem;
+    padding-block: 0.35rem;
+    background: var(--code-title);
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    font-weight: 600;
+}
+
+.reference-code-rail figcaption {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    min-width: 0;
+    text-transform: uppercase;
+}
+
+.reference-code-rail .code-viewport {
+    max-height: var(--pane-height);
+    overflow: auto;
+}
+
+.reference-code-rail button,
+.install-tabs button {
+    cursor: pointer;
+}
+
+@media (min-width: 60rem) {
+    @container reference (min-width: 39rem) {
+        .reference-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: clamp(1.75rem, 5vw - 1.5rem, 3rem);
+        }
+
+        @media (min-height: 42rem) {
+            .reference-code-rail {
+                --rail-top: max(5rem, var(--fd-docs-row-3, 3rem) + 1.5rem);
+                --panes: 1;
+                --pane-height: min(
+                    36rem,
+                    calc(
+                        (100dvh - var(--rail-top) - 1rem) /
+                        var(--panes) -
+                        4rem
+                    )
+                );
+                position: sticky;
+                top: var(--rail-top);
+            }
+
+            .reference-code-rail:has(figure:nth-of-type(2)) {
+                --panes: 2;
+            }
+
+            .reference-code-rail:has(figure:nth-of-type(3)) {
+                --panes: 3;
+            }
+
+            .reference-code-rail:has(figure:nth-of-type(4)) {
+                position: static;
+                --pane-height: min(50dvh, 30rem);
+            }
+        }
+    }
+}
+
+/* Guide callouts share the reference palette in both themes. */
+.reference-note {
+    --note-color: var(--link-color);
+    padding: 0.25rem 1.25rem;
+    margin-block: 1.25rem;
+    border-inline-start: 0.25rem solid var(--note-color);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+}
+
+.reference-note[data-kind="Important"] {
+    --note-color: var(--note-important);
+}
+
+.reference-note[data-kind="Caution"] {
+    --note-color: var(--note-caution);
+}
+
+.reference-note > strong {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    color: var(--note-color);
+    margin-block-end: 0.35rem;
+}
+
+.reference-note > div > :first-child {
+    margin-block-start: 0;
+}
+
+.reference-note > div > :last-child {
+    margin-block-end: 0;
+}
+
+/* Install commands wrap on phones and stay fully selectable. */
+.install-tabs {
+    width: 100%;
+    max-width: 36rem;
+    overflow: hidden;
+    border: 1px solid var(--color-fd-border);
+    border-radius: 0.75rem;
+    background: var(--code-surface);
+    font-size: 0.875rem;
+}
+
+.install-tabs [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-block-end: 1px solid var(--color-fd-border);
+    background: var(--code-title);
+}
+
+.install-tabs [role="tab"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    min-height: 2.75rem;
+    font-weight: 600;
+    color: var(--color-fd-muted-foreground);
+    border-block-end: 2px solid transparent;
+}
+
+.install-tabs [role="tab"]:hover,
+.install-tabs [role="tab"][aria-selected="true"] {
+    color: var(--link-color);
+    background: color-mix(in srgb, var(--link-color) 6%, transparent);
+}
+
+.install-tabs [role="tab"][aria-selected="true"] {
+    border-color: currentColor;
+}
+
+.install-tabs [role="tabpanel"]:not([hidden]) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+}
+
+.install-tabs code {
+    min-width: 0;
+    color: var(--color-fd-foreground);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.install-tabs [role="tabpanel"] button {
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: none;
+    border-radius: 0.4rem;
+    color: var(--color-fd-muted-foreground);
+    border: 1px solid var(--color-fd-border);
+    background: var(--page-surface);
+}
+
+.install-tabs [role="tabpanel"] button:hover {
+    color: var(--link-color);
+}
+
+.copy-feedback:not(:empty) {
+    position: fixed;
+    inset-inline-end: 1rem;
+    inset-block-end: 1rem;
+    z-index: 60;
+    max-width: min(24rem, 90vw);
+    padding: 0.75rem 1rem;
+    border-radius: 0.5rem;
+    color: var(--color-fd-primary-foreground);
+    background: var(--color-fd-primary);
+    font-size: 0.875rem;
+}
+
+:is(
+    .field-copy,
+    .field-children summary,
+    .reference-code-rail button,
+    .install-tabs button,
+    .code-viewport
+):focus-visible {
+    outline: 2px solid var(--color-fd-ring);
+    outline-offset: 2px;
+}
+
+.install-tabs [role="tab"]:focus-visible,
+.code-viewport:focus-visible {
+    outline-offset: -3px;
+}
+
+@media (max-width: 24rem) {
+    .install-tabs [role="tab"] svg {
+        display: none;
+    }
+}
+
+@media (hover: none) {
+    .prose :is(h2, h3, h4) > button {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        scroll-behavior: smooth;
+    }
+
+    #nd-sidebar a,
+    #nd-toc a,
+    .install-tabs button,
+    .field-copy {
+        transition:
+            color 120ms ease,
+            background-color 120ms ease;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html {
+        scroll-behavior: auto;
+    }
+
+    #nd-page *,
+    #nd-sidebar *,
+    #nd-toc * {
+        animation-duration: 0s;
+        transition-duration: 0s;
+    }
+}
