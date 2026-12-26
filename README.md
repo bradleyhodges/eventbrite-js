@@ -1,291 +1,190 @@
-<div align="center">
-<br /><br />
-<img src="https://upload.wikimedia.org/wikipedia/commons/5/5d/Eventbrite_logo_2018.png?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=original" 
-alt="eventbrite-js" height="50"/>  
-<br /><br />
+# Eventbrite.js
 
-<h1>Eventbrite JS</h1>
-<h3>A comprehensive TypeScript SDK for working with the <a href="https://www.eventbrite.com/platform/new/api">Eventbrite API v3</a> in Node.js projects</h3>
+A TypeScript client for the [Eventbrite v3 API](https://www.eventbrite.com/platform/new/api) on Node.js 20.11 or later. The package includes ESM, CommonJS and declarations for both. It uses Node’s built-in Fetch and has no runtime dependencies.
 
-<p align="center">
-    <a href="https://docs.eventbrite.oss.bhodges.me"><img alt="Documentation site" src="https://img.shields.io/badge/eventbrite--js-docs-513384.svg" /></a> 
-    <a href="https://github.com/bradleyhodges/eventbrite-js/tree/main/api"><img alt="API version" src="https://img.shields.io/github/package-json/v/bradleyhodges/eventbrite-js?filename=api%2Fpackage.json&color=007f84" /></a> 
-    <a href="https://github.com/bradleyhodges/eventbrite-js"><img src="https://img.shields.io/badge/github-repo-blue?logo=github" alt="GitHub repo" /></a> 
-    <a href="https://github.com/bradleyhodges/eventbrite-js/blob/stable/LICENSE"><img src="https://img.shields.io/badge/license-MIT-lightgrey.svg" alt="License: MIT" /></a>
-</p>
-
-<p align="center"><b>eventbrite-js</b> is a high-performance REST-based API client for working with the Eventbrite API. It provides complete, first-class support for all of the API methods documented in the [Eventbrite API reference](https://www.eventbrite.com/platform/new/api).</p>
-
-<p align="center">
-  <a href="https://docs.fuelwatch.oss.bhodges.me">📃 Documentation</a>
-  • <a href="#-getting-started">🚀 Getting started</a>
-  • <a href="https://github.com/bradleyhodges/fuelwatch-api/issues">Issues</a>
-  • <a href="https://github.com/bradleyhodges/fuelwatch-api/pulls">Pull Requests</a>
-</p>
-</div>
-
-<p align="center"><a href="https://www.buymeacoffee.com/bradleyhodges" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/white_img.png" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;" ></a></p>
-
-
-## 👏 Key Features
-
-- Fully typed TypeScript API.
-- Service methods return `{ data, error }` results for straightforward script ergonomics.
-
-## 🚀 Getting started
-
-Install the package:
-
-```bash
+```sh
 pnpm add @bradleyhodges/eventbrite-js
 ```
 
-```ts
-import eventbrite from "@repo/eventbrite";
+## Read an event and its attendees
 
-const client = eventbrite();
-const account = await client.users.me();
-const { organizations } = await client.organizations.mine();
+Create one server-side client per account. Supply the account’s private or OAuth token. Keep tokens out of browser bundles and logs.
+
+```ts
+import { createClient } from "@bradleyhodges/eventbrite-js";
+
+const eventbrite = createClient({ token: process.env.EVENTBRITE_PRIVATE_TOKEN });
+
+const { data, error, count, meta } = await eventbrite.attendees.list({
+    event: "MY_EVENT_ID",
+    limit: 50,
+});
+
+if (error) throw error;
+
+const firstName = data[0]?.profile.first_name;
+const totalMatching = count;
+const moreAvailable = meta.hasMore;
+
+const event = await eventbrite.event.get({
+    event: "MY_EVENT_ID",
+    expand: ["logo", "venue", "organizer"],
+});
+
+if (event.error) throw event.error;
+const venueName = event.data.venue?.name;
 ```
 
-The operation examples use this `client` and synthetic values. Replace example IDs
-and payloads with your own. Calls that create, update, cancel, delete or refund
-take effect on the selected account. For a connected account, create a separate
-client with `eventbrite({ token: grant.accessToken })`.
+`eventbrite.event` and `eventbrite.events` refer to the same service. Use camelCase for SDK methods and options such as `ticketClasses`, `maxPages` and `timeoutMs`. Eventbrite filters, payloads and returned fields retain their original names, including `changed_since`, `online_event`, `ticket_class_id` and `profile.first_name`. IDs are strings.
 
-## Choose credentials
+### Service results
 
-Eventbrite's [authentication guide](https://www.eventbrite.com/platform/docs/authentication#authenticate-api-requests)
-distinguishes the app's API key (OAuth client ID) from the private token (bearer
-credential). The SDK sends the bearer in the authorization header.
+Check `error` first. TypeScript then narrows the other fields. A successful write can have null data.
 
-| Operation | Required when using environment defaults |
+| Call | `data` | `count` | `meta` |
+| --- | --- | --- | --- |
+| `get`, `create`, `update` or an action | Native resource, acknowledgement or null for an empty success | null | null |
+| `list` | One page of records, possibly empty | Total matches when supplied | Page position and totals |
+| `iterate` | All collected records in order | Total matches when supplied | Last position and `pagesFetched` |
+| Any failed service request | null | null | null |
+
+On failure, `error` is an `EventbriteError`. Inspect `code` and, when available, `status`, `requestId`, `argumentErrors`, `retryAfterMs` and `attempts`. Provider descriptions and field messages may contain personal data. Avoid logging whole errors, request bodies, signed form data or attendee records.
+
+Use `isEventbriteFailure(result)` to narrow a result, `unwrapEventbriteResult(result)` to return its data or throw, and `unwrapEventbritePageResult(result)` to keep a successful page intact. Invalid client configuration throws immediately. Raw requests, OAuth operations and async iterators also use exceptions.
+
+## Working with collections
+
+Choose a scope in the options object. Each route accepts its own filters.
+
+| Service | Example scopes |
 | --- | --- |
-| Read server configuration with `keys()` | `EVENTBRITE_API_KEY` |
-| Call the API as the owner with `eventbrite()` | `EVENTBRITE_API_KEY` and `EVENTBRITE_PRIVATE_TOKEN` |
-| Start an authorization with `createOAuth()` | `EVENTBRITE_API_KEY` |
-| Exchange a code with `createOAuth()` | `EVENTBRITE_API_KEY` and `EVENTBRITE_CLIENT_SECRET` |
-| Call the API with `eventbrite({ token })` | None. Supply the account's bearer token directly. |
-| Start OAuth with `createOAuth({ clientId })` | None. Supply `clientSecret` explicitly on the server for code exchange. |
+| `organizations` | `list()` for the current account or `list({ user })` |
+| `members`, `roles`, `webhooks` | `list({ organization })` |
+| `events` | `list({ organization })`, `list({ venue })`, `list({ series })` |
+| `attendees` | `list({ event })`, `list({ organization })`, `list({ event, team })` |
+| `orders` | `list({ event })`, `list({ organization })`, `list({ user })` |
+| `ticketClasses` | `list({ event })` for inventory or `list({ event, forSale: true })` for buyers |
+| `discounts` | `list({ organization, scope: "event", event_id })` |
 
-Only [keys.ts](./keys.ts) reads environment variables. Imports are safe without
-configuration. `NEXT_PUBLIC_EVENTBRITE_PUBLIC_TOKEN` is optional and never used for
-private API calls. Keep owner tokens, app secrets and stored user tokens on the server.
-An explicitly missing or blank `token` fails closed even when owner credentials exist.
+The package also includes users, venues, categories, subcategories, formats, teams, ticket groups, buyer settings, capacity, inventory tiers, seat maps, registration questions, display settings, structured content, text overrides, media, balance, pricing and reports. Use the exported types and method JSDoc for each operation’s exact inputs.
 
-## Read events and attendees
+### Read one page, collect pages or stream records
 
 ```ts
-import eventbrite, { iterate } from "@repo/eventbrite";
+const selection = {
+    event: "MY_EVENT_ID",
+    changed_since: "2026-01-01T00:00:00Z",
+    expand: ["order.event.venue"],
+} as const;
 
-const client = eventbrite();
-const user = await client.users.me();
+const batch = await eventbrite.attendees.iterate({ ...selection, maxPages: 3 });
+if (batch.error) throw batch.error;
 
-for await (const organization of iterate("organizations", (query) =>
-    client.organizations.mine({ query }),
-)) {
-    const events = iterate("events", (page) =>
-        client.events.listByOrganization(organization.id, {
-            query: { ...page, time_filter: "current_future", order_by: "start_asc" },
-            expand: ["venue", "organizer"],
-        }),
-    );
+const rowsRead = batch.data.length;
+const pagesRead = batch.meta.pagesFetched;
+const nextCursor = batch.meta.continuation;
 
-    for await (const event of events) {
-        const attendees = iterate("attendees", (page) =>
-            client.attendees.listByEvent(event.id, {
-                query: { ...page, status: "attending" },
-                expand: ["order"],
-            }),
-        );
-
-        for await (const attendee of attendees) {
-            // Persist only the fields needed by the consuming application
-            await saveAttendance(user.id, event.id, attendee.id, attendee.checkedIn);
-        }
-    }
+// A separate export reads only as far as the consumer needs.
+let checkedIn = 0;
+for await (const attendee of eventbrite.attendees.stream(selection)) {
+    if (attendee.checked_in) checkedIn++;
+    if (checkedIn === 10) break;
 }
 ```
 
-`saveAttendance` represents application code. For incremental imports use
-`changed_since` and, where supported, `last_item_seen`. Upsert by account and
-resource ID. Eventbrite can return stale reads shortly after a write. Use the
-mutation response and allow overlap between sync windows.
+- `list` makes one logical request. For 50 rows out of 123 matches, `data.length` is 50 and `count` and `meta.total` are 123. An absent total stays null. A known zero stays zero.
+- `iterate` collects the full result unless bounded by `maxPages`. A later failure returns an error with no partial array. Use `stream` for large exports.
+- `stream` yields one record at a time. `pages` yields complete pages for checkpointing. Both fetch on demand, stop on break and throw on failure. Already delivered records remain with the caller.
+- Check `meta.hasMore` before resuming. Prefer `continuation: meta.continuation` when present. For numbered pages use `page: meta.page + 1` when the page is known. Pass only one position and keep the original filters. Fields such as `meta.pageCount` and `meta.limit` can be null.
+- `limit` selects a supported page size. On ordinary fixed-size lists, 50 uses the provider default. Another size returns `UNSUPPORTED_PAGE_SIZE` before Fetch. Organisation events and discount search accept variable sizes through `page_size`. Cursor-only roles and unpaged seat maps do not take a size.
+- For incremental attendee reads, supply `changed_since` with `last_item_seen`. Save a checkpoint only after processing the corresponding records.
 
-Named methods take Eventbrite's documented snake_case filters and input objects.
-The SDK adds the endpoint's JSON envelope. Responses use camelCase recursively,
-including inside arrays. IDs stay strings, dates stay in their original time zones,
-and `Money.value` is in minor currency units. Expanded properties are optional.
-Only request expansions you use. A v2 expansion map such as
-`expand: { order: ["event"], event: ["venue"] }` targets specific resource types.
+### Expansions
 
-Use a list method directly for a single page. `paginate` yields whole pages.
-`iterate` yields rows in provider order. Both load on demand, prefer continuation
-tokens and fall back to page numbers. Pass an initial `continuation` or `page` and
-an optional `maxPages` as the last argument. Set `page_size` only where supported.
-For example, user orders reject a custom page size.
+Use a field name or readonly array on supported resources. A dotted path such as `order.event.venue` requests nested data in one call. V1 paths can be up to four levels deep. V2 uses a map keyed by object type on compatible endpoints.
 
 ```ts
-import { paginate } from "@repo/eventbrite";
+const order = await eventbrite.orders.get({
+    order: "ORDER_ID",
+    expand: { order: ["event", "attendees"], event: ["venue", "organizer"] },
+});
+```
 
-const pages = paginate(
-    (query) => client.orders.listByUser("me", { query }),
-    { maxPages: 5 },
+Expansions carry through every page. Relationships may be absent or null. An unsupported expansion fails visibly. The client never drops it and repeats the request.
+
+## Create a draft
+
+Put the resource fields in `input`. The service adds the required wire envelope. Publish separately with `events.publish({ event })` when ready.
+
+```ts
+const draft = await eventbrite.events.create({
+    organization: "ORGANIZATION_ID",
+    input: {
+        name: { html: "First aid workshop" },
+        start: { timezone: "Australia/Perth", utc: "2030-03-01T00:00:00Z" },
+        end: { timezone: "Australia/Perth", utc: "2030-03-01T02:00:00Z" },
+        currency: "AUD",
+        online_event: true,
+        listed: false,
+    },
+});
+
+if (draft.error) throw draft.error;
+const eventId = draft.data.id;
+```
+
+Use `events.update({ event: eventId, input: { listed: true } })` for a partial update. Numeric money values use the currency’s minor units. Keep explicit false, zero and null values when the field supports them.
+
+## Accounts and OAuth
+
+`createClient()` reads `EVENTBRITE_PRIVATE_TOKEN`. Explicitly passing a missing or blank token fails closed. A custom `baseUrl` requires an explicit token and a trusted HTTPS API root including the version. Local HTTP is supported on loopback for development.
+
+For a connected account, call `createOAuth({ clientId, clientSecret })` on the server. With no arguments the defaults are `EVENTBRITE_API_KEY` and `EVENTBRITE_CLIENT_SECRET`. The secret is required for code exchange. Keep it on the server.
+
+1. Call `oauth.authorize(redirectUri)`. Save the returned attempt in the initiating user’s session and redirect to `attempt.url`.
+2. Retrieve and consume the saved attempt once. Pass the full callback URL and the saved attempt to `await oauth.complete(callbackUrl, attempt)` to check the redirect and state before exchanging the code.
+3. Store the grant securely. Use `createClient({ token: grant.access_token })` for this account. A supplied `expires_in` is in seconds.
+
+For images, `media.upload({ type: "image-event-logo", file })` accepts a Blob or File and handles the signed transfer separately from bearer authentication. Manual uploads use `prepareUpload` and `completeUpload`. Preserve every signed field exactly. Treat incoming webhook `api_url` values as untrusted and verify the account and resource before making any follow-up request.
+
+## Custom requests and retries
+
+```ts
+const profile = await eventbrite.request<{ id: string; first_name?: string }>(
+    "GET",
+    "/users/me/",
+    { timeoutMs: 5_000, signal: AbortSignal.timeout(12_000) },
 );
-for await (const page of pages) {
-    await saveOrders(page.orders, page.pagination?.continuation);
-}
 ```
 
-## Connect another account
+Supply a relative path under the configured v3 root. Options include `params`, `body`, `expand`, `headers`, `signal`, `timeoutMs` and `responseType`. The generic describes unchecked JSON. This method returns the wire value directly and throws on failure. Select `"text"`, `"blob"`, `"arrayBuffer"` or `"raw"` for other response formats. In raw mode the caller owns the Response, sensitive headers and body consumption. The SDK refuses redirects, credential query parameters and authorization overrides.
 
-Use the [server-side authorization code flow](https://www.eventbrite.com/platform/docs/app-oauth-flow)
-for a server application. Configure an exact redirect URI on the Eventbrite app.
-Use a short-lived, single-use authorization record bound to the signed-in user.
-The following examples leave session storage and token encryption to the application.
+The default timeout is 15 seconds per attempt. Set `retries` from 0 to 5 on the client. The default is two additional attempts for repeatable GET, HEAD and OPTIONS requests. Network failures, timeouts and HTTP 408, 429, 500, 502, 503 and 504 use exponential backoff with jitter from a 250 ms base. The client honours `Retry-After` and exhausted rate-limit resets. Delays over 10 seconds are returned to the caller. An abort signal cancels a pending delay or active request.
 
-```ts
-import { createOAuth } from "@repo/eventbrite";
+Writes, upload grants, file transfers and OAuth exchanges run once. After an uncertain write, check the current resource state before resubmitting. This matters especially for publication and refunds.
 
-const oauth = createOAuth();
-const flow = oauth.authorize("https://app.example.com/eventbrite/callback");
-await session.saveAuthorization(flow);
-return Response.redirect(flow.url);
-```
+## Migration from the monorepo
 
-In the callback handler, consume the saved record before exchanging the code.
-Never construct the expected state or redirect URI from callback input.
+This is a breaking release. Remove positional calls and the old default import.
 
-```ts
-import eventbrite, { createOAuth } from "@repo/eventbrite";
-
-const flow = await session.takeAuthorization();
-const grant = await createOAuth().complete(request.url, flow);
-const connected = eventbrite({ token: grant.accessToken });
-const owner = await connected.users.me();
-await connections.saveEncrypted(session.userId, owner.id, grant.accessToken);
-```
-
-`complete` checks the callback destination, state, denial and grant type.
-`exchangeCode(code, redirectUri)` is for servers that already verified the callback.
-Eventbrite documents reauthorization when a grant becomes invalid. Reconnect the
-affected account and never fall back to the developer's private token.
-
-For Eventbrite's client-side token flow use `createOAuth({ clientId })` from
-`@repo/eventbrite/oauth` and call `authorize(redirectUri, "token")`. Keep the flow
-in the initiating browser session. Pass the full callback URL, including the hash,
-to `complete`. The SDK accepts a query or fragment token. Remove the grant from
-the address bar immediately and keep the callback free of logging and third-party
-scripts. A client secret is never needed in this flow.
-
-## Writes and extensions
-
-```ts
-const draft = await client.events.create(organizationId, {
-    name: { html: "Community workshop" },
-    currency: "AUD",
-    start: { timezone: "Australia/Perth", utc: "2027-03-01T01:00:00Z" },
-    end: { timezone: "Australia/Perth", utc: "2027-03-01T03:00:00Z" },
-    listed: false,
-});
-await client.ticketClasses.create(draft.id, {
-    name: "General admission",
-    quantity_total: 50,
-    free: true,
-});
-```
-
-`client.media.upload(type, blob, { filename })` prepares the upload, sends a
-signed multipart form to `https://www.eventbrite.com` without the bearer, and
-completes the upload. Use `prepareUpload` and `completeUpload` separately for
-other trusted transfer arrangements.
-
-For additional v3 endpoints use `client.request<T>("/resource/", options)`. It
-accepts a relative path and returns the original wire format. Supply `method` and
-a serialized `body` for writes. The caller is responsible for checking the
-generic result. Never forward an untrusted webhook URL to an authenticated client.
-Read the expected resource through the appropriate method after checking the
-notification and the account's permissions.
-
-## API groups
-
-| Group | Operations |
+| Previous use | Replacement |
 | --- | --- |
-| `users`, `organizations` | Current or specified user, memberships, roles and organizations |
-| `events` | Retrieve, create, update, copy, publish, unpublish, cancel, delete, description, series, schedules and listing by organization, venue or series |
-| `attendees`, `teams` | Individual attendees, lists by event, organization or team, team creation, password check and search |
-| `orders`, `balance`, `reports` | Orders by user, event or organization, refund policy, full refund, remaining balance, sales and attendee reports |
-| `ticketClasses`, `ticketGroups`, `ticketBuyerSettings` | Inventory for sale, ticket and group changes, class assignment and checkout settings |
-| `capacity`, `inventoryTiers`, `seatMaps` | Holds, capacity, single and bulk tier changes, seat map listing and creation |
-| `discounts`, `pricing` | Discount search and management, fee rates and item pricing |
-| `venues`, `categories`, `formats` | Venue management, categories, subcategories and formats |
-| `questions`, `defaultQuestions` | Custom and canned registration questions |
-| `structuredContent`, `textOverrides`, `displaySettings`, `media` | Published and working content, versioned edits, localization, display and images |
-| `webhooks` | Create, list and delete subscriptions |
+| `import eventbrite from "@repo/eventbrite"` | `import { createClient } from "@bradleyhodges/eventbrite-js"` |
+| `eventbrite({ token })` | `createClient({ token })` |
+| `client.organizations.mine()` | `client.organizations.list()` |
+| `client.attendees.listByEvent(id, { query })` | `client.attendees.list({ event: id, ...filters })` |
+| `page.attendees` | Check `page.error`, then read `page.data` |
+| `client.events.create(orgId, event)` | `client.events.create({ organization: orgId, input: event })` |
+| `checkedIn`, `profile.firstName`, `grant.accessToken` | `checked_in`, `profile.first_name`, `grant.access_token` |
+| Row-by-row `iterate` and page-by-page `paginate` | `service.stream(options)` and `service.pages(options)` |
+| `client.request(path, { method, query })` | `client.request(method, path, { params: query })` |
+| Global event search | Use an organisation, venue or series list. Global search has closed. |
+| Account-wide webhook creation and listing | Supply `organization` to `webhooks.create` and `webhooks.list`. |
 
-Access depends on the token owner's permissions and Eventbrite product access.
-The reference still lists the retired `events.search` and legacy webhook routes.
-Use organization-scoped listing and webhook methods. Individual canned questions
-use the live plural `/events/` route and pricing uses `/pricing/fee_rates/` with
-a trailing slash.
+## Development and coverage
 
-## Failures and cancellation
+Use the pinned pnpm version, then run `pnpm install --frozen-lockfile` and `pnpm verify:sdk`. The checks cover Biome, strict types, offline transport and route tests, the package build and OpenAPI generation. `pnpm openapi` writes `build/openapi.json` outside the published files.
 
-- `EventbriteError` exposes `code`, optional HTTP `status`, `description`,
-  `argumentErrors`, `requestId` and `retryAfterMs`. Use codes for control flow.
-  Treat descriptions and argument details as sensitive developer diagnostics.
-  Never log raw response headers. Rate-limit headers can include credentials.
-- Requests have a 15-second deadline per attempt. Configure `timeoutMs` and
-  `retries` per client. GET defaults to two additional attempts for transient
-  network failures, timeouts, 408, 429, 500, 502, 503 and 504. Backoff has jitter.
-  Delays over ten seconds surface immediately so the caller can reschedule.
-- Writes, uploads and token exchanges are never automatically replayed. Check
-  provider state before manually repeating a timed-out mutation, especially a refund.
-- Pass `signal` in method options to cancel reads, uploads and retry waits.
-  Cancellation propagates the abort reason. Set switch headers through `headers`.
-  Use a custom `fetch` or `baseUrl` only with trusted infrastructure.
+The contract fixtures cover 99 non-retired HTTP operations and 101 variants from the [API reference](https://www.eventbrite.com/platform/new/api) and [Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib). The extra variants share the inventory-tier POST route. These are local checks. Access depends on the connected account.
 
-## Development
-
-### Browse the reference
-
-Run `pnpm --filter @repo/eventbrite run docs` from the repository root, then open
-[Scalar on your computer](http://127.0.0.1:4783). To use another port, append
-the port number to the command. Restart after changing the SDK. The preview
-builds the reference before listening on loopback. It needs no credentials,
-loads Scalar locally and disables live requests.
-
-Search for a method such as `attendees.listByEvent` or an HTTP path. The SDK
-sample uses TypeScript arguments. The request and response panels describe
-Eventbrite's wire format. Download the specification from the reference or
-open [the local JSON file](http://127.0.0.1:4783/openapi.json).
-
-| Command from the workspace root | Output in `packages/eventbrite` |
-| --- | --- |
-| `pnpm --filter @repo/eventbrite run openapi` | Validated OpenAPI 3.1 document at `dist/docs/openapi.json` |
-| `pnpm --filter @repo/eventbrite run build` | Static Scalar site, specification and licence notices in `dist/docs/` |
-| `pnpm --filter @repo/eventbrite run test` | Offline SDK, documentation coverage and specification checks |
-
-Serve the generated folder over HTTP. Generated files stay out of Git.
-The SDK runtime imports none of the documentation tools.
-
-### Keep operations in sync
-
-When adding a resource method, document its parameters and return value and
-add a synthetic request to [the route examples](./docs/examples.ts). Keep
-example IDs distinct and include the expected HTTP body. Tests send each
-example through an injected transport. The generator resolves the public
-signatures, response fields and mutation envelopes with the TypeScript
-compiler and checks method coverage and parameter order. The compiler alias
-provides the JavaScript checker API for documentation while the workspace
-compiler still runs the package typecheck.
-
-Keep the raw request helper and composed upload workflow in this guide.
-Model the underlying media requests separately. The inventory collection
-shares one POST operation across single creation, bulk creation and bulk
-updates. The generator groups the three alternatives under one path and verb.
-
-Run `pnpm --filter @repo/eventbrite typecheck` and `pnpm --filter @repo/eventbrite test`.
-The tests run offline with synthetic accounts and injected responses. The route
-suite covers every operation listed in the public
-[API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib).
+Individual default-question operations retain `/events/{event_id}/canned_questions/{question_id}/` and pricing uses `/pricing/fee_rates/`. These differ from the published paths and need live confirmation. The member response shape, default-question `include_all` requirement and restricted balance and refund behaviour also need confirmation with an authorised account. The SDK never probes alternate write paths.
