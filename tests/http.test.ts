@@ -328,6 +328,75 @@ test("server delays, HTTP dates and exhausted rate buckets govern retries", asyn
     assert.deepEqual(delays, [3_000, 4_000, 9_000]);
 });
 
+test("malformed Retry-After values cannot bypass a rate-limit reset", async () => {
+    for (const header of [
+        "0.5",
+        "-1",
+        "+2",
+        "1, 2",
+        "2020-01-01",
+        "Fri, 31 Feb 2023 00:00:00 GMT",
+        "not a date",
+    ]) {
+        const request = createRequest({
+            token: TOKEN,
+            fetch: async () =>
+                Response.json(
+                    { error: "RATE_LIMITED" },
+                    {
+                        status: 429,
+                        headers: {
+                            "Retry-After": header,
+                            "X-Rate-Limit": "bucket 10/10 reset=30s",
+                        },
+                    },
+                ),
+        });
+
+        // The exhausted bucket exceeds the automatic retry budget
+        await assert.rejects(request("GET", "/users/me/"), {
+            attempts: 1,
+            retryAfterMs: 30_000,
+            status: 429,
+        });
+    }
+});
+
+test("retry timing accepts HTTP dates and falls back to jitter for invalid values", async () => {
+    const now = Date.UTC(2030, 0, 1);
+    const headers = [
+        "Tue, 01 Jan 2030 00:00:01 GMT",
+        "Tuesday, 01-Jan-30 00:00:02 GMT",
+        "Tue Jan  1 00:00:03 2030",
+        "Mon, 31 Dec 2029 23:59:59 GMT",
+        "1.5",
+    ];
+    const delays: number[] = [];
+    const send = createTransport(
+        {
+            fetch: async () => {
+                const value = headers.shift();
+                if (!value) return Response.json({ id: "ok" });
+                return new Response(null, {
+                    status: 503,
+                    headers: { "Retry-After": value },
+                });
+            },
+        },
+        5,
+        {
+            now: () => now,
+            random: () => 0,
+            pause: async (delay: number) => {
+                delays.push(delay);
+            },
+        },
+    );
+
+    assert.deepEqual(await send(READ), { id: "ok" });
+    assert.deepEqual(delays, [1_000, 2_000, 3_000, 0, 2_000]);
+});
+
 test("only transient HTTP errors consume the configured retry budget", async () => {
     for (const status of [
         302, 400, 401, 403, 404, 408, 429, 500, 501, 502, 503, 504,

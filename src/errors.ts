@@ -1,5 +1,10 @@
 export type ArgumentErrors = Record<string, string[]>;
 
+const RFC850_DATE =
+    /^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday), (\d{2})-([A-Z][a-z]{2})-(\d{2}) (\d{2}:\d{2}:\d{2}) GMT$/;
+const ASCTIME_DATE =
+    /^([A-Z][a-z]{2}) ([A-Z][a-z]{2}) ([ \d]\d) (\d{2}:\d{2}:\d{2}) (\d{4})$/;
+
 /**
  * A provider or SDK failure with no original request, headers or body attached.
  *
@@ -208,9 +213,34 @@ const parseRetryAfter = (
     if (!header) return undefined;
     if (/^\d+$/.test(header)) return Number(header) * 1000;
 
-    // Allow an immediate retry when the server's deadline has passed
-    const timestamp = Date.parse(header);
-    return Number.isFinite(timestamp)
-        ? Math.max(0, timestamp - now)
-        : undefined;
+    // Round-trip the HTTP date to reject values like "0.5" and impossible calendar dates
+    const canonical = normaliseHttpDate(header, now);
+    const deadline = new Date(canonical);
+    if (
+        !Number.isFinite(deadline.getTime()) ||
+        deadline.toUTCString() !== canonical
+    )
+        return undefined;
+
+    return Math.max(0, deadline.getTime() - now);
+};
+
+/** Convert the two legacy HTTP date formats to the same GMT form as IMF-fixdate. */
+const normaliseHttpDate = (header: string, now: number): string => {
+    if (header[3] === ",") return header;
+
+    // RFC 9110 interprets a two-digit year at most 50 years into the future
+    const legacy = RFC850_DATE.exec(header);
+    if (legacy) {
+        const [, weekday, day, month, shortYear, time] = legacy;
+        const latest = new Date(now).getUTCFullYear() + 50;
+        const year = latest - ((latest - Number(shortYear)) % 100);
+        return `${weekday?.slice(0, 3)}, ${day} ${month} ${year} ${time} GMT`;
+    }
+
+    // An asctime date is UTC even though it carries no timezone suffix
+    const local = ASCTIME_DATE.exec(header);
+    if (!local) return header;
+    const [, weekday, month, day, time, year] = local;
+    return `${weekday}, ${day?.replace(" ", "0")} ${month} ${year} ${time} GMT`;
 };

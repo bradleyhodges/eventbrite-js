@@ -6,6 +6,7 @@ import { EVENTBRITE_SDK_VERSION } from "./version";
 const TRANSIENT = new Set([408, 429, 500, 502, 503, 504]);
 const READ_METHODS = new Set<HttpMethod>(["GET", "HEAD", "OPTIONS"]);
 const MAX_BACKOFF_MS = 10_000;
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
 
 interface Attempt {
     url: string;
@@ -220,7 +221,7 @@ const attempt = async (
 
         // Handle errors before allowing raw access to headers and body
         if (!response.ok) {
-            const data: unknown = await response.json().catch(() => undefined);
+            const data = await readErrorBody(response, signal);
             throw responseError(
                 response,
                 data,
@@ -249,6 +250,60 @@ const attempt = async (
         );
     } finally {
         clearTimeout(timer);
+    }
+};
+
+/**
+ * Read bounded JSON diagnostics without losing the HTTP status or retry headers.
+ *
+ * @returns The complete JSON value, or undefined for unavailable or unsuitable bodies.
+ */
+const readErrorBody = async (
+    { body, headers }: Response,
+    signal: AbortSignal,
+): Promise<unknown> => {
+    if (!body || body.locked) return undefined;
+    const reader = body.getReader();
+
+    /** A slow or failed stream cancellation must not delay the HTTP error. */
+    const cancel = (): void => {
+        void reader.cancel().catch(() => undefined);
+    };
+
+    // Custom Fetch implementations may not propagate the request signal to the body
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+        // Skip proxy pages and large responses before pulling any chunks
+        if (
+            /^text\/html(?:\s*;|$)/i.test(headers.get("content-type") ?? "") ||
+            Number(headers.get("content-length")) > MAX_ERROR_BODY_BYTES
+        ) {
+            cancel();
+            return undefined;
+        }
+
+        // Count actual bytes as compressed and chunked bodies may exceed the declared length
+        const decoder = new TextDecoder();
+        let size = 0;
+        let text = "";
+        while (true) {
+            const { done, value } = await reader.read();
+            if (signal.aborted) return undefined;
+            if (done) break;
+            size += value.byteLength;
+            if (size > MAX_ERROR_BODY_BYTES) {
+                cancel();
+                return undefined;
+            }
+            text += decoder.decode(value, { stream: true });
+        }
+        return JSON.parse(text + decoder.decode());
+    } catch {
+        // Unreadable or malformed diagnostics still leave the response headers usable
+        return undefined;
+    } finally {
+        signal.removeEventListener("abort", cancel);
+        reader.releaseLock();
     }
 };
 
