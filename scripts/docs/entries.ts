@@ -405,7 +405,10 @@ export const httpEntry = async (
         {
             name: "Authorization",
             type: "Bearer token",
-            description: "Use a server-side access token.",
+            description:
+                contract.id === "balance.get"
+                    ? "The Blueprint specifies an SOA token for the separate balance service. This public API request returned HTTP 404."
+                    : "Use a server-side access token.",
             required: true,
         },
     ];
@@ -487,7 +490,13 @@ export const httpEntry = async (
         ],
         links: links.join(" · "),
         code: [
-            block("bash", "Request", curl(contract)),
+            block(
+                "bash",
+                contract.id === "balance.get"
+                    ? "Public API request · HTTP 404"
+                    : "Request",
+                curl(contract),
+            ),
             body,
             await errorBlock(contract, false),
         ],

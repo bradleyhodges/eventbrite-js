@@ -215,7 +215,7 @@ if (record.error) throw record.error;
 
 ## Teams
 
-Create a team, search by name or verify its password. See the [Teams reference](/docs/sdk-reference/teams).
+The test account received HTTP 404 when listing, searching and creating event teams. Use [attendees](/docs/sdk-reference/attendees) to read event registrations. See the [Teams reference](/docs/sdk-reference/teams).
 
 ```ts title="Common team operations"
 const teams = await eventbrite.teams.list({
@@ -430,7 +430,7 @@ if (record.error) throw record.error;
 
 ## Balance
 
-Read the balance for an event with payout access. See the [Balance reference](/docs/sdk-reference/balance).
+Eventbrite specifies a separate balance service and an SOA token. The public v3 route returned HTTP 404 on the test account. See the [Balance reference](/docs/sdk-reference/balance).
 
 ```ts title="Common balance operations"
 const record = await eventbrite.balance.get({
@@ -456,16 +456,18 @@ if (pricing.error) throw pricing.error;
 
 ## Reports
 
-Aggregate sales or attendance across event IDs. See the [Reports reference](/docs/sdk-reference/reports).
+Pass the organisation that owns the selected events. Omitting `organization` selects the legacy user endpoints, which can return HTTP 403. See the [Reports reference](/docs/sdk-reference/reports).
 
 ```ts title="Common report operations"
 const sales = await eventbrite.reports.sales({
+  organization: "MY_ORGANIZATION_ID",
   event_ids: ["2", "3"]
 });
 
 if (sales.error) throw sales.error;
 
 const attendance = await eventbrite.reports.attendees({
+  organization: "MY_ORGANIZATION_ID",
   event_ids: ["2"]
 });
 

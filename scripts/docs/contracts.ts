@@ -35,6 +35,9 @@ const FILTERS: Record<string, string> = {
     pos: "Point of sale used to determine ticket availability.",
     purpose: "Choose the event listing or the separate online event page.",
     locale: "Locale used to resolve the requested wording.",
+    event_status: "Limit the selected events by status.",
+    period: "Number of date_facet intervals to include.",
+    date_facet: "Time interval for each row. Use none to omit dates.",
     group_by: "Report grouping, such as ticket or currency.",
     timezone: "Time zone for calculating report periods.",
     filter_by: "JSON-encoded ticket or currency filters.",
@@ -112,7 +115,7 @@ export interface Contract {
 
 interface Method {
     member: ts.Symbol;
-    signature: ts.Signature;
+    signatures: readonly ts.Signature[];
 }
 
 /**
@@ -167,11 +170,11 @@ export const readContracts = async (): Promise<{
             .getTypeOfSymbol(resource)
             .getProperties()) {
             const id = `${group}.${member.getName()}`;
-            const [signature] = checker
+            const signatures = checker
                 .getTypeOfSymbol(member)
                 .getCallSignatures();
             if (
-                !signature ||
+                !signatures.length ||
                 member.declarations?.some((node: ts.Declaration) =>
                     Boolean(ts.getCombinedModifierFlags(node) & NON_PUBLIC),
                 )
@@ -184,7 +187,7 @@ export const readContracts = async (): Promise<{
                 id === "pricing.feeRates"
             )
                 continue;
-            methods.set(id, { member, signature });
+            methods.set(id, { member, signatures });
         }
     }
 
@@ -346,41 +349,49 @@ const readMethod = (
     options: Call["options"],
     pagination: Schema,
 ): Contract => {
-    const { member, signature } = method;
+    const { member, signatures } = method;
     const [group] = id.split(".");
     const [verb, target] = route.target.split(" ");
     if (!group || !verb || !target) throw new Error(`Invalid example ${id}`);
     const url = new URL(target, "https://www.eventbriteapi.com");
     const parts = url.pathname.split("/");
     const parameters: Parameter[] = [];
-    const [first] = signature.getParameters();
-    // CollectionService uses a rest tuple to require options only for scoped endpoints
-    const parameter =
-        first && checker.getNonNullableType(checker.getTypeOfSymbol(first));
-    const tupleItem =
-        parameter &&
-        checker.isTupleType(parameter) &&
-        parameter.getProperty("0");
-    const input = tupleItem
-        ? checker.getNonNullableType(checker.getTypeOfSymbol(tupleItem))
-        : parameter;
-    const branches = input?.isUnion() ? input.types : input ? [input] : [];
 
-    // Restrict union members to this path, keeping optional filters across matching branches
-    const matching = branches.filter((branch: ts.Type) =>
-        branch.getProperties().every((field: ts.Symbol) => {
-            const name = field.name;
-            if (!isIdentifier(id, name) && name !== "forSale") return true;
-            if (options && Object.hasOwn(options, name))
-                return !(
-                    checker.getNonNullableType(checker.getTypeOfSymbol(field))
-                        .flags & ts.TypeFlags.Never
-                );
-            return Boolean(field.flags & ts.SymbolFlags.Optional);
-        }),
-    );
-    if (input && !matching.length)
-        throw new Error(`No matching options for ${operationId}`);
+    // Choose the same scope for both the arguments and the response of an overload.
+    const candidates = signatures.flatMap((signature: ts.Signature) => {
+        const [first] = signature.getParameters();
+        // CollectionService uses a rest tuple to require options only for scoped endpoints
+        const parameter =
+            first && checker.getNonNullableType(checker.getTypeOfSymbol(first));
+        const tupleItem =
+            parameter &&
+            checker.isTupleType(parameter) &&
+            parameter.getProperty("0");
+        const input = tupleItem
+            ? checker.getNonNullableType(checker.getTypeOfSymbol(tupleItem))
+            : parameter;
+        const branches = input?.isUnion() ? input.types : input ? [input] : [];
+
+        // Restrict union members to this path, keeping optional filters across matching branches
+        const matching = branches.filter((branch: ts.Type) =>
+            branch.getProperties().every((field: ts.Symbol) => {
+                const name = field.name;
+                if (!isIdentifier(id, name) && name !== "forSale") return true;
+                if (options && Object.hasOwn(options, name))
+                    return !(
+                        checker.getNonNullableType(
+                            checker.getTypeOfSymbol(field),
+                        ).flags & ts.TypeFlags.Never
+                    );
+                return Boolean(field.flags & ts.SymbolFlags.Optional);
+            }),
+        );
+        return input && !matching.length ? [] : [{ signature, matching }];
+    });
+    const [candidate] = candidates;
+    if (!candidate || candidates.length !== 1)
+        throw new Error(`Expected one matching signature for ${operationId}`);
+    const { signature, matching } = candidate;
 
     // Bind only full path segments, even when a filter has the same example value
     for (const [name, value] of Object.entries(options ?? {})) {
@@ -424,8 +435,8 @@ const readMethod = (
     if ((schema?.type === "array") !== Boolean(route.collection))
         throw new Error(`Incorrect collection for ${id}`);
     const summary =
-        ts.displayPartsToString(member.getDocumentationComment(checker)) ||
         ts.displayPartsToString(signature.getDocumentationComment(checker)) ||
+        ts.displayPartsToString(member.getDocumentationComment(checker)) ||
         operationId;
 
     return {

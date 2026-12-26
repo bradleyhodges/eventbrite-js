@@ -1054,7 +1054,10 @@ var PricingApi = class extends CollectionService {
   }
 };
 var BalanceApi = class extends ResourceApi {
-  /** Read a restricted event balance using the organisation and event IDs in the path. */
+  /**
+   * Request the remaining balance. Eventbrite specifies a separate balance
+   * host, an SOA token and event.billing.payouts_summary permission.
+   */
   get(options) {
     return toResult(
       () => this.api.get(
@@ -1065,46 +1068,33 @@ var BalanceApi = class extends ResourceApi {
   }
 };
 var ReportsApi = class extends ResourceApi {
-  /**
-   * Aggregate ticket revenue and fees across selected events.
-   *
-   * @param options - Event IDs, date window, grouping and reporting time zone.
-   *
-   * @returns The complete report, including its dated totals and currency.
-   *
-   * @example
-   * const report = await client.reports.sales({
-   *     event_ids: [eventId],
-   *     filter_by: JSON.stringify({ currencies: ["AUD"] }),
-   * });
-   */
   sales(options) {
     return toResult(
       () => this.api.get(
-        "/reports/sales/",
+        reportPath("sales", options),
         options,
         reportParams(options)
       )
     );
   }
-  /** Compare attendee and order counts without losing the report's own data array. */
   attendees(options) {
     return toResult(
       () => this.api.get(
-        "/reports/attendees/",
+        reportPath("attendees", options),
         options,
         reportParams(options)
       )
     );
   }
 };
+var reportPath = (kind, { organization }) => organization === void 0 ? path`/reports/${kind}/` : path`/organizations/${organization}/reports/${kind}/`;
 var reportParams = (options) => {
   const ids = typeof options.event_ids === "string" ? [options.event_ids] : options.event_ids;
-  if (!ids?.length || ids.some((id) => !id.trim()))
+  if (!Array.isArray(ids) || !ids.length || ids.some((id) => typeof id !== "string" || !id.trim()))
     throw new EventbriteError("INVALID_FILTER");
   return filters(
     options,
-    [],
+    ["organization"],
     [
       "event_ids",
       "event_status",

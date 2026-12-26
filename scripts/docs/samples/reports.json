@@ -1,0 +1,68 @@
+{
+    "reports.sales.organization": {
+        "data": [
+            {
+                "topics": [
+                    {
+                        "id": 1,
+                        "name": "AUD",
+                        "gross": "0.0",
+                        "quantity": 1,
+                        "fees": "0.0",
+                        "net": "0.0",
+                        "currency": "AUD"
+                    }
+                ],
+                "date": "2026-12-19T16:00:00Z",
+                "date_localized": "2026-12-20T00:00:00"
+            }
+        ],
+        "timezone": "Australia/Perth",
+        "topic_totals": [
+            {
+                "id": 1,
+                "name": "AUD",
+                "gross": "0.0",
+                "quantity": 1,
+                "fees": "0.0",
+                "net": "0.0",
+                "currency": "AUD"
+            }
+        ],
+        "event_ids": ["2000000123456"]
+    },
+    "reports.attendees.organization": {
+        "data": [
+            {
+                "date": "2026-12-19T16:00:00Z",
+                "date_localized": "2026-12-20T00:00:00",
+                "topics": [
+                    {
+                        "num_attendees": 1,
+                        "num_orders": 1,
+                        "id": 2000000123456,
+                        "name": "Perth Community Robotics Workshop"
+                    }
+                ],
+                "totals": {
+                    "num_attendees": 1,
+                    "num_orders": 1
+                }
+            }
+        ],
+        "timezone": "Australia/Perth",
+        "topic_totals": [
+            {
+                "num_attendees": 1,
+                "num_orders": 1,
+                "id": 2000000123456,
+                "name": "Perth Community Robotics Workshop"
+            }
+        ],
+        "event_ids": ["2000000123456"],
+        "totals": {
+            "num_attendees": 1,
+            "num_orders": 1
+        }
+    }
+}

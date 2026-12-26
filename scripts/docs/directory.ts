@@ -1,6 +1,6 @@
 import type { Contract } from "./contracts";
 
-/** Keep both sidebars and the catalogue in the same reading order. */
+/** Group related services in the endpoint catalogue. The sidebars sort by page title. */
 export const groups = {
     "Accounts and integrations": [
         "users",
@@ -69,7 +69,10 @@ export const services: Record<string, [title: string, description: string]> = {
         "Orders",
         "Inspect a purchase, check fee retention or submit an authorised refund.",
     ],
-    teams: ["Teams", "Create a team, search by name or verify its password."],
+    teams: [
+        "Teams",
+        "Event team operations and their availability on the public API.",
+    ],
     questions: ["Questions", "Manage custom registration questions."],
     defaultQuestions: [
         "Default questions",
@@ -109,12 +112,18 @@ export const services: Record<string, [title: string, description: string]> = {
         "Text overrides",
         "Look up or customise wording by text code.",
     ],
-    balance: ["Balance", "Read the balance for an event with payout access."],
+    balance: [
+        "Balance",
+        "Requirements for the restricted event balance endpoint.",
+    ],
     pricing: [
         "Pricing",
         "Look up fee rates or calculate the price of an item.",
     ],
-    reports: ["Reports", "Aggregate sales or attendance across event IDs."],
+    reports: [
+        "Reports",
+        "Read sales and attendance reports for an organisation’s events.",
+    ],
 };
 
 /** Use task names for the reader, independent of the spelling of a route. */
@@ -175,8 +184,10 @@ export const titles: Record<string, string> = {
     "balance.get": "Get the event balance",
     "pricing.list": "List fee rates",
     "pricing.calculate": "Calculate an item price",
-    "reports.sales": "Get a sales report",
-    "reports.attendees": "Get an attendance report",
+    "reports.sales.organization": "Get a sales report",
+    "reports.attendees.organization": "Get an attendance report",
+    "reports.sales": "Get a legacy sales report",
+    "reports.attendees": "Get a legacy attendance report",
     "displaySettings.get": "Get display settings",
     "displaySettings.update": "Update display settings",
     "structuredContent.published": "Read published content",
@@ -223,6 +234,14 @@ export const titles: Record<string, string> = {
 };
 
 const guidance: Record<string, string> = {
+    "reports.sales.organization":
+        "Use the organisation that owns the selected events. Amounts are decimal strings. When grouping by currency, read `topic_totals` for each currency and `data[].topics` for each period. Eventbrite omits combined totals.",
+    "reports.attendees.organization":
+        "Use the organisation that owns the selected events. Read `totals` for all selected events or `topic_totals` for each group. One order can contain several attendees.",
+    "reports.sales":
+        "Omit the organisation only if your account still supports legacy reports.",
+    "reports.attendees":
+        "Omit the organisation only if your account still supports legacy reports.",
     "organizations.list.mine": "Omit user to use the account behind the token.",
     "organizations.list.user":
         "Pass the user ID to look up that account's organisations, subject to your access.",
@@ -255,6 +274,10 @@ const guidance: Record<string, string> = {
         "Include the venue address when changing capacity. Eventbrite rejected an update that only supplied capacity.",
     "events.unpublish":
         "Return a published event to draft status. The recorded failure shows an event that was already a draft.",
+    "teams.get":
+        "Retrieve a team by ID. The test event’s team list returned HTTP 404, so the successful response is illustrative.",
+    "teams.checkPassword":
+        "Exchange the team password for its access token. This requires an existing team. The response is illustrative.",
     "teams.list":
         "Read teams for this event. Adding a `term` to the SDK options selects the separate team search route.",
     "discounts.list":
@@ -296,7 +319,7 @@ export const describe = (contract: Contract, api = false): string => {
             : description,
     ];
     if (route.note) notes.push(route.note);
-    if (id === "balance.get" || id === "orders.refund")
+    if (id === "orders.refund")
         notes.push(
             "Confirm access with Eventbrite before relying on this operation.",
         );

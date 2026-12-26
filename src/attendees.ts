@@ -72,6 +72,12 @@ export interface Team extends Resource {
     event_id?: string;
     date_joined?: string;
     spots_left?: number;
+    /** Whether joining this team requires a password. */
+    has_password?: boolean;
+    is_full?: boolean;
+    /** Team thumbnail URL, or false when the team has no logo. */
+    logo?: string | false;
+    is_team_member?: boolean;
 }
 
 /**
@@ -216,6 +222,10 @@ export class AttendeesApi extends CollectionService<
 
 export type TeamListOptions = PageOptions & { event: string; term?: string };
 
+/**
+ * Eventbrite lists team routes in the v3 reference, but the public API can
+ * return NOT_FOUND for the path itself. Use attendees.list({ event }) for registrations.
+ */
 export class TeamsApi extends CollectionService<Team, TeamListOptions> {
     protected endpoint(options: TeamListOptions): ListEndpoint {
         const { event, term } = options;

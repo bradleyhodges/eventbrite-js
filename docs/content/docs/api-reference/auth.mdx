@@ -1,0 +1,47 @@
+---
+title: Authentication
+description: Authenticate Eventbrite v3 requests and check which account the token represents.
+---
+
+Send a private token for your own account or an OAuth access token for a connected account. Keep tokens on the server. The app's API key and client secret are used for [OAuth](/docs/authentication#oauth).
+
+## Bearer token
+
+<ReferenceGrid>
+
+<div>
+
+<ReferenceHeader title="Check the connected account" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()">
+
+Start with the current user. A successful response identifies the account behind the token. Use [List organisations](/docs/api-reference/organizations) to find the organisation ID for requests such as [sales and attendance reports](/docs/api-reference/reports).
+
+</ReferenceHeader>
+
+<FieldTable title="Request headers" fields={[
+    { name: "Authorization", type: "Bearer token", description: "Bearer followed by a space and your private token or OAuth access token.", required: true },
+]} />
+
+<div className="reference-links">
+
+[Response fields](/docs/api-reference/users#users-me) · [SDK authentication](/docs/sdk-reference/auth)
+
+</div>
+
+</div>
+
+<CodeRail>
+
+```bash title="Request" lineNumbers
+curl --request GET 'https://www.eventbriteapi.com/v3/users/me/' \
+  --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN"
+```
+
+</CodeRail>
+
+</ReferenceGrid>
+
+## Access errors
+
+- **401** — Check the token and the `Bearer` prefix. Reconnect the account if its OAuth grant has expired or been revoked.
+- **403** — Check the selected organisation, permissions and endpoint. Legacy reports can return this status even when the token works for organisation reports.
+- **404** — Read `error_description`. Eventbrite can report a missing path as well as a missing resource. See [Teams](/docs/api-reference/teams) and [Balance](/docs/api-reference/balance) for examples.

@@ -1497,6 +1497,12 @@ interface Team extends Resource {
     event_id?: string;
     date_joined?: string;
     spots_left?: number;
+    /** Whether joining this team requires a password. */
+    has_password?: boolean;
+    is_full?: boolean;
+    /** Team thumbnail URL, or false when the team has no logo. */
+    logo?: string | false;
+    is_team_member?: boolean;
 }
 /**
  * One registration. Several attendees can share an order ID, and their profile
@@ -1589,6 +1595,10 @@ type TeamListOptions = PageOptions & {
     event: string;
     term?: string;
 };
+/**
+ * Eventbrite lists team routes in the v3 reference, but the public API can
+ * return NOT_FOUND for the path itself. Use attendees.list({ event }) for registrations.
+ */
 declare class TeamsApi extends CollectionService<Team, TeamListOptions> {
     protected endpoint(options: TeamListOptions): ListEndpoint;
     /** Search one page by name. Pass the same term to stream for a longer search. */
@@ -1780,7 +1790,10 @@ interface Balance {
     value: number;
 }
 declare class BalanceApi extends ResourceApi {
-    /** Read a restricted event balance using the organisation and event IDs in the path. */
+    /**
+     * Request the remaining balance. Eventbrite specifies a separate balance
+     * host, an SOA token and event.billing.payouts_summary permission.
+     */
     get(options: Controls & {
         organization: string;
         event: string;
@@ -1800,6 +1813,7 @@ type ReportFilters = {
     date_facet?: "fifteen" | "hour" | "day" | "event_day" | "week" | "month" | "year" | "none";
     timezone?: string;
 };
+/** Report returned by the legacy user-scoped endpoints. */
 interface Report<Totals> {
     timezone: string;
     event_ids: string[];
@@ -1822,23 +1836,68 @@ interface AttendeeTotals {
     num_attendees: number;
     num_orders: number;
 }
+/** Totals on organisation sales reports use decimal strings in the reported currency. */
+interface OrganizationSalesTotals {
+    currency: string;
+    gross: string;
+    net: string;
+    fees: string;
+    quantity: number;
+}
+/** A group such as an event, ticket type or currency, with its own aggregate fields. */
+type ReportTopic<Totals> = Totals & {
+    id: number | string;
+    name: string;
+    geometry?: {
+        type: string;
+        coordinates: number[];
+    };
+};
+/** Organisation reports include whole-period aggregates even when no rows match. */
+interface OrganizationReport<Totals> {
+    timezone: string | null;
+    event_ids: string[];
+    /** Currency-grouped sales omit combined totals. Read topic_totals instead. */
+    totals?: Totals;
+    topic_totals: ReportTopic<Totals>[];
+    data: {
+        /** Eventbrite omits both timestamps when date_facet is "none". */
+        date?: string;
+        date_localized?: string;
+        topics: ReportTopic<Totals>[];
+        totals?: Totals;
+    }[];
+}
+type OrganizationReportOptions = Controls & ReportFilters & {
+    organization: string;
+};
+type LegacyReportOptions = Controls & ReportFilters & {
+    organization?: never;
+};
 declare class ReportsApi extends ResourceApi {
     /**
-     * Aggregate ticket revenue and fees across selected events.
-     *
-     * @param options - Event IDs, date window, grouping and reporting time zone.
-     *
-     * @returns The complete report, including its dated totals and currency.
+     * Aggregate sales for events owned by an organisation.
      *
      * @example
      * const report = await client.reports.sales({
+     *     organization: organizationId,
      *     event_ids: [eventId],
-     *     filter_by: JSON.stringify({ currencies: ["AUD"] }),
+     *     group_by: "currency",
      * });
      */
-    sales(options: Controls & ReportFilters): Promise<EventbriteResult<Report<SalesTotals>>>;
-    /** Compare attendee and order counts without losing the report's own data array. */
-    attendees(options: Controls & ReportFilters): Promise<EventbriteResult<Report<AttendeeTotals>>>;
+    sales(options: OrganizationReportOptions): Promise<EventbriteResult<OrganizationReport<OrganizationSalesTotals>>>;
+    /**
+     * Read a sales report using the legacy user endpoint.
+     * @deprecated Pass organization to use the organisation report.
+     */
+    sales(options: LegacyReportOptions): Promise<EventbriteResult<Report<SalesTotals>>>;
+    /** Compare registrations and orders across an organisation's events. */
+    attendees(options: OrganizationReportOptions): Promise<EventbriteResult<OrganizationReport<AttendeeTotals>>>;
+    /**
+     * Read an attendance report using the legacy user endpoint.
+     * @deprecated Pass organization to use the organisation report.
+     */
+    attendees(options: LegacyReportOptions): Promise<EventbriteResult<Report<AttendeeTotals>>>;
 }
 
 interface DisplayInput {
@@ -2469,4 +2528,4 @@ declare const createClient: (config?: SdkConfig) => EventbriteClient;
 type Sdk = EventbriteClient;
 
 export { AttendeesApi, BalanceApi, CapacityApi, CategoriesApi, DefaultQuestionsApi, DiscountsApi, DisplaySettingsApi, EventbriteError, EventsApi, FormatsApi, InventoryTiersApi, MembersApi, OrdersApi, OrganizationsApi, PricingApi, QuestionsApi, ReportsApi, RolesApi, SeatMapsApi, StructuredContentApi, SubcategoriesApi, TeamsApi, TextOverridesApi, TicketBuyerSettingsApi, TicketClassesApi, TicketGroupsApi, UserApi, VenuesApi, WebhooksApi, createClient, createOAuth, failure, isEventbriteFailure, keys, media, toResult, unwrapEventbritePageResult, unwrapEventbriteResult };
-export type { Address, AddressInput, Answer, ArgumentErrors, Attendee, AttendeeFilters, AttendeeListOptions, AttendeeProfile, AttendeeTotals, Authorization, Balance, Barcode, BasicInventoryInfo, CapacityInput, CapacityTier, Category, CompleteUploadOptions, ContactListPreferences, ContentInput, ContentModule, ContentOptions, ContentPage, Controls, CopyEvent, Costs, CropMask, DefaultQuestion, DefaultQuestionInput, Deleted, Discount, DiscountFilters, DiscountInput, DiscountListOptions, DisplayInput, DisplaySettings, Email, Event, EventFilters, EventInput, EventListOptions, EventStatus, EventTime, EventbriteAuth, EventbriteClient, SdkConfig as EventbriteClientOptions, EventbriteCollection, EventbriteCollectionResult, EventbriteFailure, EventbriteKeys, EventbritePage, EventbritePageMeta, EventbritePageResult, EventbriteResult, EventbriteSuccess, Expand, Expanded, ExpansionPath, ExpansionResource, FeeFilters, FeeRate, Format, GetMediaOptions, Hold, HoldInput, Html, HttpMethod, Image, ImageType, InventoryInput, InventoryTier, InventoryUpdate, ItemPricing, JSONRequest, ListDefaultQuestionsOptions, ListInventoryTiersOptions, ListQuestionsOptions, ListSeatMapsOptions, ListTicketClassesOptions, ListTicketGroupsOptions, ListVenuesOptions, LocalTime, MediaApi, Member, MemberListOptions, ModuleInput, Money, NullableText, OAuthClient, OAuthConfig, OAuthToken, Order, OrderFilters, OrderListOptions, Organization, OrganizationListOptions, Organizer, PageOptions, PageQuery, Pagination, PaginationOptions, PrepareUploadOptions, PriceInput, PricingListOptions, Query, QueryValue, Question, QuestionInput, RawOptions, ReadOptions, RefundInput, RefundPolicy, RefundReason, Report, ReportFilters, RequestOptions, Resource, ResponseType, Role, RoleListOptions, SalesTotals, Schedule, ScheduleInput, Sdk, SdkConfig, SeatMap, Strings, Subcategory, Team, TeamInput, TeamListOptions, Text, TextOverride, TextOverrides, TextOverridesInput, TicketBuyerInput, TicketBuyerSettings, TicketClass, TicketGroup, TicketGroupInput, TicketInput, TicketVariant, TicketsForSaleOptions, TimeFilter, TransportOptions, UploadInstructions, UploadOptions, User, Venue, VenueInput, Webhook, WebhookAction, WebhookInput, WebhookListOptions, WebhookNotification };
+export type { Address, AddressInput, Answer, ArgumentErrors, Attendee, AttendeeFilters, AttendeeListOptions, AttendeeProfile, AttendeeTotals, Authorization, Balance, Barcode, BasicInventoryInfo, CapacityInput, CapacityTier, Category, CompleteUploadOptions, ContactListPreferences, ContentInput, ContentModule, ContentOptions, ContentPage, Controls, CopyEvent, Costs, CropMask, DefaultQuestion, DefaultQuestionInput, Deleted, Discount, DiscountFilters, DiscountInput, DiscountListOptions, DisplayInput, DisplaySettings, Email, Event, EventFilters, EventInput, EventListOptions, EventStatus, EventTime, EventbriteAuth, EventbriteClient, SdkConfig as EventbriteClientOptions, EventbriteCollection, EventbriteCollectionResult, EventbriteFailure, EventbriteKeys, EventbritePage, EventbritePageMeta, EventbritePageResult, EventbriteResult, EventbriteSuccess, Expand, Expanded, ExpansionPath, ExpansionResource, FeeFilters, FeeRate, Format, GetMediaOptions, Hold, HoldInput, Html, HttpMethod, Image, ImageType, InventoryInput, InventoryTier, InventoryUpdate, ItemPricing, JSONRequest, ListDefaultQuestionsOptions, ListInventoryTiersOptions, ListQuestionsOptions, ListSeatMapsOptions, ListTicketClassesOptions, ListTicketGroupsOptions, ListVenuesOptions, LocalTime, MediaApi, Member, MemberListOptions, ModuleInput, Money, NullableText, OAuthClient, OAuthConfig, OAuthToken, Order, OrderFilters, OrderListOptions, Organization, OrganizationListOptions, OrganizationReport, OrganizationReportOptions, OrganizationSalesTotals, Organizer, PageOptions, PageQuery, Pagination, PaginationOptions, PrepareUploadOptions, PriceInput, PricingListOptions, Query, QueryValue, Question, QuestionInput, RawOptions, ReadOptions, RefundInput, RefundPolicy, RefundReason, Report, ReportFilters, ReportTopic, RequestOptions, Resource, ResponseType, Role, RoleListOptions, SalesTotals, Schedule, ScheduleInput, Sdk, SdkConfig, SeatMap, Strings, Subcategory, Team, TeamInput, TeamListOptions, Text, TextOverride, TextOverrides, TextOverridesInput, TicketBuyerInput, TicketBuyerSettings, TicketClass, TicketGroup, TicketGroupInput, TicketInput, TicketVariant, TicketsForSaleOptions, TimeFilter, TransportOptions, UploadInstructions, UploadOptions, User, Venue, VenueInput, Webhook, WebhookAction, WebhookInput, WebhookListOptions, WebhookNotification };

@@ -107,7 +107,10 @@ const PRICE = {
     country: "AU",
     scope: { type: "event", identifier: eventRecord.id },
 } as const;
-const PERIOD = { date: "2026-12-20", date_localized: "20 December 2026" };
+const PERIOD = {
+    date: "2026-12-19T16:00:00Z",
+    date_localized: "2026-12-20T00:00:00",
+};
 const CONTENT: ContentInput = {
     modules: [{ type: "text", data: { body: { text: "Doors at 7" } } }],
     publish: false,
@@ -385,6 +388,7 @@ export const ROUTES: Route[] = [
         target: `GET /events/${eventRecord.id}/teams/`,
         invoke: (client) => client.teams.list({ event: eventRecord.id }),
         ...page("teams", TEAM),
+        note: "The public API returned HTTP 404 for the team path on the test event. Use the event attendees endpoint to list registrations.",
     },
     {
         source: ["event-teams", 1632],
@@ -402,7 +406,13 @@ export const ROUTES: Route[] = [
                 input: { name: TEAM.name },
             }),
         body: { public_event_id: EVENT.id, name: TEAM.name },
-        response: TEAM,
+        response: {
+            id: TEAM.id,
+            name: TEAM.name,
+            spots_left: TEAM.spots_left,
+            token: "synthetic",
+        },
+        note: "The public API returned HTTP 404 when creating a team on a test draft.",
     },
     {
         source: ["event-teams", 1693],
@@ -421,7 +431,17 @@ export const ROUTES: Route[] = [
         target: `GET /events/${eventRecord.id}/teams/search/?term=A+%26+B`,
         invoke: (client) =>
             client.teams.search({ event: eventRecord.id, term: "A & B" }),
-        ...page("teams", TEAM),
+        ...page("teams", {
+            id: TEAM.id,
+            name: TEAM.name,
+            token: false,
+            has_password: true,
+            is_full: false,
+            logo: false,
+            spots_left: TEAM.spots_left,
+            is_team_member: false,
+        }),
+        note: "The public API returned HTTP 404 for the search path on the test event.",
     },
     {
         source: ["order", 2786],
@@ -635,7 +655,7 @@ export const ROUTES: Route[] = [
                 value: 0,
             },
         },
-        note: "Requires event.billing.payouts_summary. The path example and query table disagree about identifier placement.",
+        note: "The public v3 host returned HTTP 404 with the IDs in the path, in the query or both. Confirm access with Eventbrite. A sales report does not show the remaining payout balance.",
     },
     {
         source: ["pricing", 3117],
@@ -665,7 +685,21 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["reports", 3382],
+        target: `GET /organizations/${eventRecord.organization_id}/reports/sales/?event_ids=${eventRecord.id}&group_by=currency`,
+        invoke: (client) =>
+            client.reports.sales({
+                organization: eventRecord.organization_id,
+                event_ids: [eventRecord.id],
+                group_by: "currency",
+            }),
+        variant: "organization",
+        response: samples["reports.sales.organization"],
+        note: "Eventbrite lists the legacy user path in its reference. The organisation path returned HTTP 200 with the same event selection.",
+    },
+    {
+        source: ["reports", 3382],
         target: `GET /reports/sales/?event_ids=${eventRecord.id}`,
+        note: "The test account returned HTTP 403. Use the organisation sales report instead.",
         invoke: (client) =>
             client.reports.sales({ event_ids: [eventRecord.id] }),
         response: {
@@ -688,7 +722,23 @@ export const ROUTES: Route[] = [
     },
     {
         source: ["reports", 3446],
+        target: `GET /organizations/${eventRecord.organization_id}/reports/attendees/?event_ids=${eventRecord.id}&group_by=event&date_facet=day&timezone=Australia%2FPerth`,
+        invoke: (client) =>
+            client.reports.attendees({
+                organization: eventRecord.organization_id,
+                event_ids: [eventRecord.id],
+                group_by: "event",
+                date_facet: "day",
+                timezone: "Australia/Perth",
+            }),
+        variant: "organization",
+        response: samples["reports.attendees.organization"],
+        note: "Eventbrite lists the legacy user path in its reference. The organisation path returned HTTP 200 with the same event selection.",
+    },
+    {
+        source: ["reports", 3446],
         target: `GET /reports/attendees/?event_ids=${eventRecord.id}`,
+        note: "The test account returned HTTP 403. Use the organisation attendance report instead.",
         invoke: (client) =>
             client.reports.attendees({ event_ids: [eventRecord.id] }),
         response: {

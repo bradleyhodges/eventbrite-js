@@ -100,11 +100,17 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
         Object.values(path),
     );
     const ids = operations.map((operation) => operation.operationId);
-    assert.equal(operations.length, 99);
-    assert.equal(new Set(ids).size, 99);
-    assert.equal(ROUTES.length, 101);
+    assert.equal(operations.length, 101);
+    assert.equal(new Set(ids).size, 101);
+    assert.equal(ROUTES.length, 103);
     const lines = operations.flatMap((operation) =>
         operation["x-blueprint"].map((action) => action.line),
+    );
+    // The two organisation reports share the published actions with their legacy paths.
+    assert.equal(lines.length, 103);
+    assert.deepEqual(
+        lines.filter((line, index) => lines.indexOf(line) !== index),
+        [3382, 3446],
     );
     assert.equal(new Set(lines).size, 101);
     assert.deepEqual(
@@ -112,7 +118,7 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
         new Set(ROUTES.map((route) => route.source[1])),
     );
     for (const [verb, count] of Object.entries({
-        get: 59,
+        get: 61,
         post: 33,
         delete: 7,
     }))
@@ -143,6 +149,32 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
         assert.ok(operation, id);
         return operation.parameters.map((item) => item.name);
     };
+    for (const kind of ["sales", "attendees"]) {
+        const route =
+            spec.paths[`/organizations/{organization_id}/reports/${kind}/`]
+                ?.get;
+        assert.ok(route);
+        assert.equal(route.operationId, `reports.${kind}.organization`);
+        assert.deepEqual(
+            route.parameters
+                .filter((p) => p.required)
+                .map((p) => [p.in, p.name]),
+            [
+                ["path", "organization_id"],
+                ["query", "event_ids"],
+            ],
+        );
+        assert.ok(!parameters(`reports.${kind}`).includes("organization_id"));
+    }
+    assert.equal(
+        spec.components.schemas.OrganizationSalesTotals?.properties?.gross
+            ?.type,
+        "string",
+    );
+    assert.equal(
+        spec.components.schemas.SalesTotals?.properties?.gross?.type,
+        "number",
+    );
     assert.ok(parameters("attendees.list.event").includes("changed_since"));
     assert.ok(parameters("attendees.list.event").includes("last_item_seen"));
     assert.ok(!parameters("attendees.list.event").includes("page_size"));
@@ -244,4 +276,110 @@ test("the OpenAPI document covers every active HTTP operation and scoped variant
             "/organizations/{organization_id}/events/{event_id}/ticket_classes/{ticket_class_id}/ticket_groups/"
         ]?.post?.responses["204"],
     );
+});
+
+test("organisation reports keep the account in the path and preserve empty and undated results", async () => {
+    const requests: URL[] = [];
+    const sales = {
+        timezone: "Australia/Perth",
+        event_ids: ["2", "3"],
+        data: [],
+        topic_totals: [],
+        totals: {
+            currency: "AUD",
+            gross: "0.0",
+            net: "0.0",
+            quantity: 0,
+            fees: "0.0",
+        },
+    };
+    const totals = { num_orders: 1, num_attendees: 1 };
+    const attendees = {
+        timezone: null,
+        event_ids: ["2"],
+        data: [{ topics: [], totals }],
+        topic_totals: [],
+        totals,
+    };
+    const client = createClient({
+        token: "offline-reports",
+        fetch: async (url, init) => {
+            const request = new URL(new Request(url, init).url);
+            requests.push(request);
+            return Response.json(
+                request.pathname.endsWith("/sales/") ? sales : attendees,
+            );
+        },
+    });
+    const filter = JSON.stringify({ currencies: ["AUD"] });
+    const result = await client.reports.sales({
+        organization: "1",
+        event_ids: ["2", "3"],
+        filter_by: filter,
+    });
+    assert.equal(result.error, null);
+    assert.deepEqual(result.data, sales);
+    const gross: string | undefined = result.data.totals?.gross;
+    assert.equal(gross, "0.0");
+    const report = await client.reports.attendees({
+        organization: "1",
+        event_ids: "2",
+        date_facet: "none",
+    });
+    assert.equal(report.error, null);
+    assert.equal(report.data.data[0]?.date, undefined);
+    assert.deepEqual(report.data, attendees);
+    assert.deepEqual(
+        requests.map((url) => [
+            url.pathname,
+            Object.fromEntries(url.searchParams),
+        ]),
+        [
+            [
+                "/v3/organizations/1/reports/sales/",
+                { event_ids: "2,3", filter_by: filter },
+            ],
+            [
+                "/v3/organizations/1/reports/attendees/",
+                { event_ids: "2", date_facet: "none" },
+            ],
+        ],
+    );
+});
+
+test("invalid report scopes and denied access never fall back to another route", async () => {
+    const requests: string[] = [];
+    const client = createClient({
+        token: "offline-reports",
+        fetch: async (url, init) => {
+            requests.push(new Request(url, init).url);
+            return Response.json(
+                { error: "NOT_AUTHORIZED", status_code: 403 },
+                { status: 403 },
+            );
+        },
+    });
+    for (const organization of ["", "../other", "one/two"]) {
+        const result = await client.reports.sales({
+            organization,
+            event_ids: ["2"],
+        });
+        assert.ok(result.error);
+    }
+    for (const event_ids of [[], ["2", ""], " "]) {
+        const result = await client.reports.attendees({
+            organization: "1",
+            event_ids,
+        });
+        assert.equal(result.error?.code, "INVALID_FILTER");
+    }
+    assert.equal(requests.length, 0);
+    const result = await client.reports.sales({
+        organization: "1",
+        event_ids: ["2"],
+    });
+    assert.equal(result.error?.status, 403);
+    assert.deepEqual(requests, [
+        `${API_ROOT}/organizations/1/reports/sales/?event_ids=2`,
+    ]);
 });

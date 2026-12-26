@@ -4037,7 +4037,7 @@
           "teams"
         ],
         "summary": "teams.list",
-        "description": "Fetch one page. The count is the provider's total across all matching pages.",
+        "description": "Fetch one page. The count is the provider's total across all matching pages.\n\nThe public API returned HTTP 404 for the team path on the test event. Use the event attendees endpoint to list registrations.",
         "externalDocs": {
           "url": "https://www.eventbrite.com/platform/new/api#section-ref-event-teams"
         },
@@ -4228,7 +4228,7 @@
           "teams"
         ],
         "summary": "teams.create",
-        "description": "Use the same event ID in the route and in the required team payload.",
+        "description": "Use the same event ID in the route and in the required team payload.\n\nThe public API returned HTTP 404 when creating a team on a test draft.",
         "externalDocs": {
           "url": "https://www.eventbrite.com/platform/new/api#section-ref-event-teams"
         },
@@ -4457,7 +4457,7 @@
           "teams"
         ],
         "summary": "teams.search",
-        "description": "Search one page by name. Pass the same term to stream for a longer search.",
+        "description": "Search one page by name. Pass the same term to stream for a longer search.\n\nThe public API returned HTTP 404 for the search path on the test event.",
         "externalDocs": {
           "url": "https://www.eventbrite.com/platform/new/api#section-ref-event-teams"
         },
@@ -8091,7 +8091,7 @@
           "balance"
         ],
         "summary": "balance.get",
-        "description": "Read a restricted event balance using the organisation and event IDs in the path.\n\nRequires event.billing.payouts_summary. The path example and query table disagree about identifier placement.",
+        "description": "Request the remaining balance. Eventbrite specifies a separate balance\nhost, an SOA token and event.billing.payouts_summary permission.\n\nThe public v3 host returned HTTP 404 with the IDs in the path, in the query or both. Confirm access with Eventbrite. A sales report does not show the remaining payout balance.",
         "externalDocs": {
           "url": "https://www.eventbrite.com/platform/new/api#section-ref-balance"
         },
@@ -8475,6 +8475,382 @@
         }
       }
     },
+    "/organizations/{organization_id}/reports/sales/": {
+      "get": {
+        "operationId": "reports.sales.organization",
+        "tags": [
+          "reports"
+        ],
+        "summary": "reports.sales.organization",
+        "description": "Aggregate sales for events owned by an organisation.\n\nEventbrite lists the legacy user path in its reference. The organisation path returned HTTP 200 with the same event selection.",
+        "externalDocs": {
+          "url": "https://www.eventbrite.com/platform/new/api#section-ref-reports"
+        },
+        "x-blueprint": [
+          {
+            "url": "https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib",
+            "line": 3382,
+            "method": "reports.sales"
+          }
+        ],
+        "x-retry-eligible": true,
+        "x-sdk-methods": [
+          "reports.sales"
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "TypeScript",
+            "label": "SDK · reports.sales",
+            "source": "const { data, error } = await client.reports.sales({\n    \"organization\": \"100000001234\",\n    \"event_ids\": [\n        \"2000000123456\"\n    ],\n    \"group_by\": \"currency\"\n});"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "100000001234"
+          },
+          {
+            "name": "event_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "explode": false,
+            "example": [
+              "2000000123456"
+            ],
+            "description": "Comma-separated Eventbrite event IDs."
+          },
+          {
+            "name": "event_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "live",
+                "all",
+                "ended"
+              ]
+            },
+            "description": "Limit the selected events by status."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON-encoded ticket or currency filters."
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "event",
+                "currency",
+                "source",
+                "ticket",
+                "country",
+                "payment_method",
+                "payment_method_application",
+                "ticket_application",
+                "event_currency",
+                "reserved_section",
+                "event_ticket",
+                "event_application",
+                "city",
+                "state",
+                "zone",
+                "location",
+                "access_level",
+                "device_name",
+                "sales_channel_lvl_1",
+                "sales_channel_lvl_2",
+                "sales_channel_lvl_3",
+                "delivery_method"
+              ]
+            },
+            "example": "currency",
+            "description": "Report grouping, such as ticket or currency."
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "description": "Number of date_facet intervals to include."
+          },
+          {
+            "name": "date_facet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fifteen",
+                "hour",
+                "day",
+                "event_day",
+                "week",
+                "month",
+                "year",
+                "none"
+              ]
+            },
+            "description": "Time interval for each row. Use none to omit dates."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Time zone for calculating report periods."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Eventbrite response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "timezone": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "event_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totals": {
+                      "$ref": "#/components/schemas/OrganizationSalesTotals",
+                      "description": "Currency-grouped sales omit combined totals. Read topic_totals instead."
+                    },
+                    "topic_totals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "currency": {
+                            "type": "string"
+                          },
+                          "gross": {
+                            "type": "string"
+                          },
+                          "net": {
+                            "type": "string"
+                          },
+                          "fees": {
+                            "type": "string"
+                          },
+                          "quantity": {
+                            "type": "number"
+                          },
+                          "id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "geometry": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "coordinates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                }
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "coordinates"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "currency",
+                          "gross",
+                          "net",
+                          "fees",
+                          "quantity",
+                          "id",
+                          "name"
+                        ]
+                      }
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "description": "Eventbrite omits both timestamps when date_facet is \"none\"."
+                          },
+                          "date_localized": {
+                            "type": "string"
+                          },
+                          "topics": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "currency": {
+                                  "type": "string"
+                                },
+                                "gross": {
+                                  "type": "string"
+                                },
+                                "net": {
+                                  "type": "string"
+                                },
+                                "fees": {
+                                  "type": "string"
+                                },
+                                "quantity": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "geometry": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "coordinates": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "coordinates"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "currency",
+                                "gross",
+                                "net",
+                                "fees",
+                                "quantity",
+                                "id",
+                                "name"
+                              ]
+                            }
+                          },
+                          "totals": {
+                            "$ref": "#/components/schemas/OrganizationSalesTotals"
+                          }
+                        },
+                        "required": [
+                          "topics"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "timezone",
+                    "event_ids",
+                    "topic_totals",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error5XX"
+          },
+          "default": {
+            "$ref": "#/components/responses/Errordefault"
+          }
+        }
+      }
+    },
     "/reports/sales/": {
       "get": {
         "operationId": "reports.sales",
@@ -8482,7 +8858,7 @@
           "reports"
         ],
         "summary": "reports.sales",
-        "description": "Aggregate ticket revenue and fees across selected events.",
+        "description": "Read a sales report using the legacy user endpoint.\n\nThe test account returned HTTP 403. Use the organisation sales report instead.",
         "externalDocs": {
           "url": "https://www.eventbrite.com/platform/new/api#section-ref-reports"
         },
@@ -8532,7 +8908,8 @@
                 "all",
                 "ended"
               ]
-            }
+            },
+            "description": "Limit the selected events by status."
           },
           {
             "name": "start_date",
@@ -8598,7 +8975,8 @@
             "required": false,
             "schema": {
               "type": "number"
-            }
+            },
+            "description": "Number of date_facet intervals to include."
           },
           {
             "name": "date_facet",
@@ -8616,7 +8994,8 @@
                 "year",
                 "none"
               ]
-            }
+            },
+            "description": "Time interval for each row. Use none to omit dates."
           },
           {
             "name": "timezone",
@@ -8702,6 +9081,360 @@
         }
       }
     },
+    "/organizations/{organization_id}/reports/attendees/": {
+      "get": {
+        "operationId": "reports.attendees.organization",
+        "tags": [
+          "reports"
+        ],
+        "summary": "reports.attendees.organization",
+        "description": "Compare registrations and orders across an organisation's events.\n\nEventbrite lists the legacy user path in its reference. The organisation path returned HTTP 200 with the same event selection.",
+        "externalDocs": {
+          "url": "https://www.eventbrite.com/platform/new/api#section-ref-reports"
+        },
+        "x-blueprint": [
+          {
+            "url": "https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib",
+            "line": 3446,
+            "method": "reports.attendees"
+          }
+        ],
+        "x-retry-eligible": true,
+        "x-sdk-methods": [
+          "reports.attendees"
+        ],
+        "x-codeSamples": [
+          {
+            "lang": "TypeScript",
+            "label": "SDK · reports.attendees",
+            "source": "const { data, error } = await client.reports.attendees({\n    \"organization\": \"100000001234\",\n    \"event_ids\": [\n        \"2000000123456\"\n    ],\n    \"group_by\": \"event\",\n    \"date_facet\": \"day\",\n    \"timezone\": \"Australia/Perth\"\n});"
+          }
+        ],
+        "parameters": [
+          {
+            "name": "organization_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "100000001234"
+          },
+          {
+            "name": "event_ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "explode": false,
+            "example": [
+              "2000000123456"
+            ],
+            "description": "Comma-separated Eventbrite event IDs."
+          },
+          {
+            "name": "event_status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "live",
+                "all",
+                "ended"
+              ]
+            },
+            "description": "Limit the selected events by status."
+          },
+          {
+            "name": "start_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "end_date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filter_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "JSON-encoded ticket or currency filters."
+          },
+          {
+            "name": "group_by",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "event",
+                "currency",
+                "source",
+                "ticket",
+                "country",
+                "payment_method",
+                "payment_method_application",
+                "ticket_application",
+                "event_currency",
+                "reserved_section",
+                "event_ticket",
+                "event_application",
+                "city",
+                "state",
+                "zone",
+                "location",
+                "access_level",
+                "device_name",
+                "sales_channel_lvl_1",
+                "sales_channel_lvl_2",
+                "sales_channel_lvl_3",
+                "delivery_method"
+              ]
+            },
+            "example": "event",
+            "description": "Report grouping, such as ticket or currency."
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "number"
+            },
+            "description": "Number of date_facet intervals to include."
+          },
+          {
+            "name": "date_facet",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "fifteen",
+                "hour",
+                "day",
+                "event_day",
+                "week",
+                "month",
+                "year",
+                "none"
+              ]
+            },
+            "example": "day",
+            "description": "Time interval for each row. Use none to omit dates."
+          },
+          {
+            "name": "timezone",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "Australia/Perth",
+            "description": "Time zone for calculating report periods."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Eventbrite response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "timezone": {
+                      "anyOf": [
+                        {
+                          "type": "null"
+                        },
+                        {
+                          "type": "string"
+                        }
+                      ]
+                    },
+                    "event_ids": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "totals": {
+                      "$ref": "#/components/schemas/AttendeeTotals",
+                      "description": "Currency-grouped sales omit combined totals. Read topic_totals instead."
+                    },
+                    "topic_totals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "num_attendees": {
+                            "type": "number"
+                          },
+                          "num_orders": {
+                            "type": "number"
+                          },
+                          "id": {
+                            "anyOf": [
+                              {
+                                "type": "string"
+                              },
+                              {
+                                "type": "number"
+                              }
+                            ]
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "geometry": {
+                            "type": "object",
+                            "properties": {
+                              "type": {
+                                "type": "string"
+                              },
+                              "coordinates": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                }
+                              }
+                            },
+                            "required": [
+                              "type",
+                              "coordinates"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "num_attendees",
+                          "num_orders",
+                          "id",
+                          "name"
+                        ]
+                      }
+                    },
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "description": "Eventbrite omits both timestamps when date_facet is \"none\"."
+                          },
+                          "date_localized": {
+                            "type": "string"
+                          },
+                          "topics": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "num_attendees": {
+                                  "type": "number"
+                                },
+                                "num_orders": {
+                                  "type": "number"
+                                },
+                                "id": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string"
+                                    },
+                                    {
+                                      "type": "number"
+                                    }
+                                  ]
+                                },
+                                "name": {
+                                  "type": "string"
+                                },
+                                "geometry": {
+                                  "type": "object",
+                                  "properties": {
+                                    "type": {
+                                      "type": "string"
+                                    },
+                                    "coordinates": {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "number"
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "type",
+                                    "coordinates"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "num_attendees",
+                                "num_orders",
+                                "id",
+                                "name"
+                              ]
+                            }
+                          },
+                          "totals": {
+                            "$ref": "#/components/schemas/AttendeeTotals"
+                          }
+                        },
+                        "required": [
+                          "topics"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "timezone",
+                    "event_ids",
+                    "topic_totals",
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          },
+          "5XX": {
+            "$ref": "#/components/responses/Error5XX"
+          },
+          "default": {
+            "$ref": "#/components/responses/Errordefault"
+          }
+        }
+      }
+    },
     "/reports/attendees/": {
       "get": {
         "operationId": "reports.attendees",
@@ -8709,7 +9442,7 @@
           "reports"
         ],
         "summary": "reports.attendees",
-        "description": "Compare attendee and order counts without losing the report's own data array.",
+        "description": "Read an attendance report using the legacy user endpoint.\n\nThe test account returned HTTP 403. Use the organisation attendance report instead.",
         "externalDocs": {
           "url": "https://www.eventbrite.com/platform/new/api#section-ref-reports"
         },
@@ -8759,7 +9492,8 @@
                 "all",
                 "ended"
               ]
-            }
+            },
+            "description": "Limit the selected events by status."
           },
           {
             "name": "start_date",
@@ -8825,7 +9559,8 @@
             "required": false,
             "schema": {
               "type": "number"
-            }
+            },
+            "description": "Number of date_facet intervals to include."
           },
           {
             "name": "date_facet",
@@ -8843,7 +9578,8 @@
                 "year",
                 "none"
               ]
-            }
+            },
+            "description": "Time interval for each row. Use none to omit dates."
           },
           {
             "name": "timezone",
@@ -17295,6 +18031,39 @@
           "spots_left": {
             "type": "number"
           },
+          "has_password": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ],
+            "description": "Whether joining this team requires a password."
+          },
+          "is_full": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "logo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ],
+            "description": "Team thumbnail URL, or false when the team has no logo."
+          },
+          "is_team_member": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              }
+            ]
+          },
           "id": {
             "type": "string"
           },
@@ -18377,6 +19146,34 @@
           "country",
           "scope"
         ]
+      },
+      "OrganizationSalesTotals": {
+        "type": "object",
+        "properties": {
+          "currency": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "fees": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "currency",
+          "gross",
+          "net",
+          "fees",
+          "quantity"
+        ],
+        "description": "Totals on organisation sales reports use decimal strings in the reported currency."
       },
       "SalesTotals": {
         "type": "object",

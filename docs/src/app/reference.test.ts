@@ -35,6 +35,38 @@ const responses = async (
 };
 
 describe("paired references", () => {
+    it.each(["sdk-reference", "api-reference"])(
+        "pins the introductions and sorts %s by visible title",
+        (section) => {
+            const root = `/docs/${section}`;
+            const folder = source
+                .getPageTree()
+                .children.find(
+                    (node) =>
+                        node.type === "folder" &&
+                        node.children.some(
+                            (child) =>
+                                child.type === "page" && child.url === root,
+                        ),
+                );
+            if (folder?.type !== "folder") throw new Error(`Missing ${root}`);
+            const pages = folder.children.flatMap((node) =>
+                node.type === "page" ? [node] : [],
+            );
+            const names = pages.map((page) => String(page.name));
+            expect(names.slice(0, 2)).toEqual(["Overview", "Authentication"]);
+            expect(names.slice(2)).toEqual(
+                names.slice(2).sort((a, b) => a.localeCompare(b, "en")),
+            );
+            const urls = pages.map((page) => page.url);
+            const expected = source
+                .getPages()
+                .filter((page) => page.slugs[0] === section)
+                .map((page) => page.url);
+            expect(urls.sort()).toEqual(expected.sort());
+        },
+    );
+
     it("connects every OpenAPI variant to the matching SDK and HTTP examples in both directions", async () => {
         const pages = new Map<string, string>();
         for (const page of source.getPages()) {
@@ -249,12 +281,49 @@ describe("paired references", () => {
         );
     });
 
+    it("shows organisation aggregates and the recorded legacy failures in each reference", async () => {
+        const sdk = await responses("reports");
+        const api = await responses("reports", "api-reference");
+        expect(api[0]).toMatchObject({
+            topic_totals: [
+                {
+                    currency: "AUD",
+                    gross: "0.0",
+                    net: "0.0",
+                    fees: "0.0",
+                    quantity: 1,
+                },
+            ],
+        });
+        expect(api[0]).not.toHaveProperty("totals");
+        expect(api[2]).toMatchObject({
+            totals: { num_orders: 1, num_attendees: 1 },
+            data: [{ topics: [{ num_orders: 1, num_attendees: 1 }] }],
+        });
+        for (const index of [0, 2]) {
+            expect(sdk[index]).toEqual({
+                data: api[index],
+                error: null,
+                count: null,
+                meta: null,
+            });
+            expect(api[index + 1]).toMatchObject({
+                error: "NOT_AUTHORIZED",
+                status_code: 403,
+            });
+            expect(sdk[index + 1]).toMatchObject({
+                data: null,
+                error: { code: "NOT_AUTHORIZED", status: 403 },
+                count: null,
+                meta: null,
+            });
+        }
+    });
+
     it("shows observed errors separately from illustrative successes", async () => {
-        expect((await responses("reports"))[0]).toMatchObject({
+        expect((await responses("balance"))[0]).toMatchObject({
             data: null,
-            error: { code: "NOT_AUTHORIZED", status: 403 },
-            count: null,
-            meta: null,
+            error: { code: "NOT_FOUND", status: 404 },
         });
         expect((await responses("teams", "api-reference"))[0]).toMatchObject({
             error: "NOT_FOUND",

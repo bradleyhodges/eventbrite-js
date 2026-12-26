@@ -179,7 +179,7 @@ console.log("Selected", checkedIn.length);
   </CodeRail>
 </ReferenceGrid>
 
-Pass the same filters as `list`. For paginated team searches use `teams.stream({ event, term })`. For buyer availability use `ticketClasses.stream({ event, forSale: true })`. The corresponding `search` and `forSale` methods return just one page.
+Pass the same filters as `list`. If your account supports [event teams](/docs/sdk-reference/teams), use `teams.stream({ event, term })` to paginate searches. For buyer availability use `ticketClasses.stream({ event, forSale: true })`. The corresponding `search` and `forSale` methods return just one page.
 
 ## Resume an import
 

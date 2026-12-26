@@ -305,7 +305,10 @@ export interface Balance {
 }
 
 export class BalanceApi extends ResourceApi {
-    /** Read a restricted event balance using the organisation and event IDs in the path. */
+    /**
+     * Request the remaining balance. Eventbrite specifies a separate balance
+     * host, an SOA token and event.billing.payouts_summary permission.
+     */
     get(
         options: Controls & { organization: string; event: string },
     ): Promise<EventbriteResult<{ balance: Balance }>> {
@@ -361,6 +364,7 @@ export type ReportFilters = {
     timezone?: string;
 };
 
+/** Report returned by the legacy user-scoped endpoints. */
 export interface Report<Totals> {
     timezone: string;
     event_ids: string[];
@@ -386,39 +390,103 @@ export interface AttendeeTotals {
     num_orders: number;
 }
 
+/** Totals on organisation sales reports use decimal strings in the reported currency. */
+export interface OrganizationSalesTotals {
+    currency: string;
+    gross: string;
+    net: string;
+    fees: string;
+    quantity: number;
+}
+
+/** A group such as an event, ticket type or currency, with its own aggregate fields. */
+export type ReportTopic<Totals> = Totals & {
+    id: number | string;
+    name: string;
+    geometry?: { type: string; coordinates: number[] };
+};
+
+/** Organisation reports include whole-period aggregates even when no rows match. */
+export interface OrganizationReport<Totals> {
+    timezone: string | null;
+    event_ids: string[];
+    /** Currency-grouped sales omit combined totals. Read topic_totals instead. */
+    totals?: Totals;
+    topic_totals: ReportTopic<Totals>[];
+    data: {
+        /** Eventbrite omits both timestamps when date_facet is "none". */
+        date?: string;
+        date_localized?: string;
+        topics: ReportTopic<Totals>[];
+        totals?: Totals;
+    }[];
+}
+
+export type OrganizationReportOptions = Controls &
+    ReportFilters & {
+        organization: string;
+    };
+type LegacyReportOptions = Controls & ReportFilters & { organization?: never };
+type ReportOptions = OrganizationReportOptions | LegacyReportOptions;
+
 export class ReportsApi extends ResourceApi {
     /**
-     * Aggregate ticket revenue and fees across selected events.
-     *
-     * @param options - Event IDs, date window, grouping and reporting time zone.
-     *
-     * @returns The complete report, including its dated totals and currency.
+     * Aggregate sales for events owned by an organisation.
      *
      * @example
      * const report = await client.reports.sales({
+     *     organization: organizationId,
      *     event_ids: [eventId],
-     *     filter_by: JSON.stringify({ currencies: ["AUD"] }),
+     *     group_by: "currency",
      * });
      */
     sales(
-        options: Controls & ReportFilters,
-    ): Promise<EventbriteResult<Report<SalesTotals>>> {
+        options: OrganizationReportOptions,
+    ): Promise<EventbriteResult<OrganizationReport<OrganizationSalesTotals>>>;
+    /**
+     * Read a sales report using the legacy user endpoint.
+     * @deprecated Pass organization to use the organisation report.
+     */
+    sales(
+        options: LegacyReportOptions,
+    ): Promise<EventbriteResult<Report<SalesTotals>>>;
+    sales(
+        options: ReportOptions,
+    ): Promise<
+        EventbriteResult<
+            OrganizationReport<OrganizationSalesTotals> | Report<SalesTotals>
+        >
+    > {
         return toResult(() =>
-            this.api.get<Report<SalesTotals>>(
-                "/reports/sales/",
+            this.api.get(
+                reportPath("sales", options),
                 options,
                 reportParams(options),
             ),
         );
     }
 
-    /** Compare attendee and order counts without losing the report's own data array. */
+    /** Compare registrations and orders across an organisation's events. */
     attendees(
-        options: Controls & ReportFilters,
-    ): Promise<EventbriteResult<Report<AttendeeTotals>>> {
+        options: OrganizationReportOptions,
+    ): Promise<EventbriteResult<OrganizationReport<AttendeeTotals>>>;
+    /**
+     * Read an attendance report using the legacy user endpoint.
+     * @deprecated Pass organization to use the organisation report.
+     */
+    attendees(
+        options: LegacyReportOptions,
+    ): Promise<EventbriteResult<Report<AttendeeTotals>>>;
+    attendees(
+        options: ReportOptions,
+    ): Promise<
+        EventbriteResult<
+            OrganizationReport<AttendeeTotals> | Report<AttendeeTotals>
+        >
+    > {
         return toResult(() =>
-            this.api.get<Report<AttendeeTotals>>(
-                "/reports/attendees/",
+            this.api.get(
+                reportPath("attendees", options),
                 options,
                 reportParams(options),
             ),
@@ -426,18 +494,31 @@ export class ReportsApi extends ResourceApi {
     }
 }
 
+/** Keep legacy calls explicit. A failed request must never switch account scope. */
+const reportPath = (
+    kind: "sales" | "attendees",
+    { organization }: ReportOptions,
+): string =>
+    organization === undefined
+        ? path`/reports/${kind}/`
+        : path`/organizations/${organization}/reports/${kind}/`;
+
 /** Require a concrete event selection and forward only the shared report filters. */
-const reportParams = (options: ReportFilters): Query => {
+const reportParams = (options: ReportOptions): Query => {
     const ids =
         typeof options.event_ids === "string"
             ? [options.event_ids]
             : options.event_ids;
-    if (!ids?.length || ids.some((id: string) => !id.trim()))
+    if (
+        !Array.isArray(ids) ||
+        !ids.length ||
+        ids.some((id: unknown) => typeof id !== "string" || !id.trim())
+    )
         throw new EventbriteError("INVALID_FILTER");
 
     return filters(
         options,
-        [],
+        ["organization"],
         [
             "event_ids",
             "event_status",

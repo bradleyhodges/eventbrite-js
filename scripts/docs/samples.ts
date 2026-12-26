@@ -9,6 +9,7 @@ import checkout from "./samples/checkout.json" with { type: "json" };
 import drafts from "./samples/drafts.json" with { type: "json" };
 import events from "./samples/events.json" with { type: "json" };
 import registrations from "./samples/registrations.json" with { type: "json" };
+import reports from "./samples/reports.json" with { type: "json" };
 import tickets from "./samples/tickets.json" with { type: "json" };
 
 /** Extract a verified detail record when its GET response matched the corresponding list item. */
@@ -32,6 +33,7 @@ export const samples = {
     ...accounts,
     ...events,
     ...registrations,
+    ...reports,
     ...tickets,
     ...catalogue,
     "users.get": accounts["users.me"],

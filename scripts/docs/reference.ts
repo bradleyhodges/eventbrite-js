@@ -245,6 +245,16 @@ const typesPage = async (
     await page.write();
 };
 
+/** Keep both introductions first, then sort by the title the reader sees. */
+const referencePages = (extra: Record<string, string> = {}): string[] => {
+    const titles = Object.entries(services).map(
+        ([name, [title]]): [string, string] => [slug(name), title],
+    );
+    titles.push(...Object.entries(extra));
+    titles.sort(([, left], [, right]) => left.localeCompare(right, "en"));
+    return ["index", "auth", ...titles.map(([name]) => name)];
+};
+
 /** Generate page-local data ahead of indexing, keeping the SDK and compiler out of Next.js. */
 const generate = async (): Promise<void> => {
     const snapshot = await readContracts();
@@ -259,14 +269,12 @@ const generate = async (): Promise<void> => {
     catalogue.add(
         "[Download OpenAPI](/openapi.json) · [Eventbrite v3 reference](https://www.eventbrite.com/platform/new/api) · [API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib)",
     );
-    const sidebar: string[] = [];
     const methods: string[] = [];
     const operations = new Map<string, string>();
     const variants = new Set<string>();
 
-    // Generate the catalogue and navigation in the same order as the paired references
+    // Keep the catalogue grouped by task independently of sidebar order
     for (const [chapter, names] of Object.entries(groups)) {
-        sidebar.push(...names.map(slug));
         catalogue.heading(chapter, slug(chapter));
         const links: string[] = [];
         const rows = [
@@ -321,19 +329,16 @@ const generate = async (): Promise<void> => {
             join(content, "sdk-reference", "meta.json"),
             json({
                 title: "SDK Reference",
-                pages: [
-                    "index",
-                    "auth",
-                    ...sidebar,
-                    "http",
-                    "types",
-                    "utilities",
-                ],
+                pages: referencePages({
+                    http: "Raw HTTP",
+                    types: "Type shapes",
+                    utilities: "Utilities",
+                }),
             }),
         ),
         save(
             join(content, "api-reference", "meta.json"),
-            json({ title: "API Reference", pages: ["index", ...sidebar] }),
+            json({ title: "API Reference", pages: referencePages() }),
         ),
         save(
             join(site, "public", "openapi.json"),

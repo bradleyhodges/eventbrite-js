@@ -31,6 +31,7 @@ next-env.d.ts
 /content/docs/endpoint-catalogue.mdx
 /content/docs/api-reference/*.mdx
 !/content/docs/api-reference/index.mdx
+!/content/docs/api-reference/auth.mdx
 /content/docs/sdk-reference/*.mdx
 !/content/docs/sdk-reference/index.mdx
 !/content/docs/sdk-reference/auth.mdx
