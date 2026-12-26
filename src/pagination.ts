@@ -74,7 +74,7 @@ const integer = (value: unknown, min: number): number | null => {
 export const parsePage = <T>(
     result: unknown,
     key: string,
-    options: PageOptions,
+    position: PageQuery,
     size?: PageSize,
 ): EventbritePage<T> => {
     if (!isRecord(result)) throw new EventbriteError("INVALID_RESPONSE");
@@ -87,20 +87,33 @@ export const parsePage = <T>(
     if (!isRecord(source)) throw new EventbriteError("INVALID_PAGINATION");
     const count = integer(source.object_count, 0);
     const pageCount = integer(source.page_count, 0);
+
+    // A cursor can resume at any position, so never infer a page number from it
+    const expectedPage =
+        position.continuation === undefined ? (position.page ?? 1) : null;
+
     // Numeric pagination can omit page_number. Keep the effective position for checkpoints
     const page =
         integer(source.page_number, 1) ??
-        (pageCount !== null && options.continuation === undefined
-            ? (options.page ?? 1)
-            : null);
+        (pageCount !== null ? expectedPage : null);
+
+    // Check even the implicit first page, except on routes that reject numeric positions
+    if (
+        size !== "cursor" &&
+        size !== "unpaged" &&
+        page !== null &&
+        expectedPage !== null &&
+        page !== expectedPage
+    )
+        throw new EventbriteError("INVALID_PAGINATION");
+
     const limit = integer(source.page_size, 1);
     const token = source.continuation ?? null;
     // Webhook lists can return null. Infer the next page from a cursor or the page count
     const more = source.has_more_items ?? undefined;
     if (
         (token !== null && (typeof token !== "string" || !token.trim())) ||
-        (more !== undefined && typeof more !== "boolean") ||
-        (page !== null && options.page !== undefined && page !== options.page)
+        (more !== undefined && typeof more !== "boolean")
     )
         throw new EventbriteError("INVALID_PAGINATION");
 
@@ -112,7 +125,7 @@ export const parsePage = <T>(
         hasMore &&
         (size === "unpaged" ||
             (!token && (size === "cursor" || page === null)) ||
-            token === options.continuation)
+            token === position.continuation)
     )
         throw new EventbriteError("INVALID_PAGINATION");
     const meta: EventbritePageMeta = {

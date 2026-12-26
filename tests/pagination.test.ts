@@ -108,6 +108,105 @@ test("a streaming consumer can stop without fetching another page", async () => 
     assert.equal(calls.length, 1);
 });
 
+test("an implicit first page cannot skip rows, but a cursor can resume later", async () => {
+    const second = page(
+        { page_number: 2, page_count: 2, object_count: 51, page_size: 50 },
+        "51",
+    );
+    const { attendees, calls } = fixture(second, second, second, second);
+
+    // Callers must not see the final page as a complete export
+    const result = await attendees.iterate(options);
+    assert.equal(result.error?.code, "INVALID_PAGINATION");
+    assert.equal(result.data, null);
+    await assert.rejects(attendees.stream(options).next(), {
+        code: "INVALID_PAGINATION",
+    });
+
+    // Resume from the same position with either supported checkpoint
+    const numbered = await attendees.list({ ...options, page: 2 });
+    const resumed = await attendees.list({
+        ...options,
+        continuation: "resume",
+    });
+    assert.deepEqual(numbered.data, second.attendees);
+    assert.deepEqual(resumed.data, second.attendees);
+    assert.equal(calls.length, 4);
+});
+
+test("page validation uses the position sent even if the caller reuses the options", async () => {
+    const { attendees } = fixture(page({ page_number: 1, page_count: 2 }, "1"));
+    const input = { ...options, page: 1 };
+    const result = attendees.list(input);
+    input.page = 2;
+    assert.equal((await result).meta?.page, 1);
+});
+
+test("lazy exports retain their filters, expansions and headers from creation", async () => {
+    for (const read of ["pages", "stream"] as const) {
+        const requests: Request[] = [];
+        const { attendees } = createClient({
+            token: "example",
+            fetch: async (
+                input: RequestInfo | URL,
+                init?: RequestInit,
+            ): Promise<Response> => {
+                const position = requests.push(new Request(input, init));
+                return Response.json(
+                    page(
+                        { page_number: position, page_count: 2 },
+                        String(position),
+                    ),
+                );
+            },
+        });
+
+        // Cover both flat paths and grouped expansions, including nested arrays
+        const ids = ["1", "2"];
+        const fields: ("event" | "order")[] = ["event"];
+        const headers = new Headers({ "X-Export": "original" });
+        const grouped = { attendee: fields };
+        const reader = attendees[read]({
+            ...options,
+            attendee_ids: ids,
+            expand: read === "pages" ? grouped : fields,
+            headers,
+        });
+
+        // Reuse the original options both before consumption and between pages
+        assert.equal(requests.length, 0);
+        ids.push("3");
+        fields.push("order");
+        headers.set("X-Export", "changed");
+        await reader.next();
+        ids.splice(0, 2);
+        grouped.attendee = ["order"];
+        headers.delete("X-Export");
+        await reader.next();
+
+        assert.equal(requests.length, 2);
+        const key = read === "pages" ? "expand.attendee" : "expand";
+        for (const request of requests) {
+            const params = new URL(request.url).searchParams;
+            assert.equal(params.get("attendee_ids"), "1,2");
+            assert.equal(params.get(key), "event");
+            assert.equal(request.headers.get("X-Export"), "original");
+        }
+    }
+});
+
+test("invalid headers preserve lazy iterator failures and collection results", async () => {
+    const { attendees, calls } = fixture();
+    const input = { ...options, headers: { "bad header": "invalid" } };
+    const pages = attendees.pages(input);
+    await assert.rejects(pages.next(), { code: "VALIDATION_ERROR" });
+    assert.equal(
+        (await attendees.iterate(input)).error?.code,
+        "VALIDATION_ERROR",
+    );
+    assert.equal(calls.length, 0);
+});
+
 test("opaque cursors take priority and preserve filters, expansions and zero values", async () => {
     const { attendees, calls } = fixture(
         page(

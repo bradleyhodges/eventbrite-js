@@ -149,11 +149,15 @@ export class BaseApi {
         options: PageOptions & RequestOptions,
     ): Promise<EventbritePage<T>> {
         const { path, key, params, size, kind } = endpoint;
+        const requestControls = controlsFor(options, kind);
+        const position = pageQuery(options, size);
         const result = await this.#request("GET", path, {
-            ...controlsFor(options, kind),
-            params: { ...params, ...pageQuery(options, size) },
+            ...requestControls,
+            params: { ...params, ...position },
         });
-        return parsePage<T>(result, key, options, size);
+
+        // Validate against the position sent even if the caller has since reused the options
+        return parsePage<T>(result, key, position, size);
     }
 }
 
@@ -225,7 +229,17 @@ export abstract class CollectionService<
     private readPages(
         options?: P & PaginationOptions,
     ): AsyncGenerator<EventbritePage<T>> {
-        const input = { ...options } as P & PaginationOptions;
+        let input: P & PaginationOptions;
+        try {
+            input = snapshotOptions(options);
+        } catch (error) {
+            // Invalid headers must fail on consumption, just like a rejected request
+            return paginate(
+                () => Promise.reject(toEventbriteError(error)),
+                options,
+            );
+        }
+
         const { headers, signal, timeoutMs, expand }: RequestOptions = input;
         const defaults = {
             headers,
@@ -254,3 +268,20 @@ export abstract class CollectionService<
         return paginate(load, input);
     }
 }
+
+/** Capture the caller's mutable filters and headers once while keeping cancellation live. */
+const snapshotOptions = <P extends PageOptions>(options?: P): P => {
+    const input = copyLists(options ?? {});
+    if (isRecord(input.expand)) input.expand = copyLists(input.expand);
+    if (options?.headers !== undefined)
+        input.headers = new Headers(options.headers);
+    return input as P;
+};
+
+/** Both query filters and expansion groups may contain arrays of primitive values. */
+const copyLists = (options: object): Record<string, unknown> => {
+    const copy: Record<string, unknown> = { ...options };
+    for (const [key, value] of Object.entries(copy))
+        if (Array.isArray(value)) copy[key] = [...value];
+    return copy;
+};
