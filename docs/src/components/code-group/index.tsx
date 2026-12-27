@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "cn";
 import {
     Children,
     isValidElement,
@@ -75,7 +76,11 @@ export const CodeGroup = ({
         >
             <figure
                 data-code-type={type}
-                className="code-group p-0.5 flex flex-col not-prose relative rounded-lg border border-gray-950/10 dark:border-white/10 min-w-0 my-0 bg-[#f2f2f2] codeblock-light dark:bg-[#131313] dark:codeblock-dark text-gray-950 dark:text-gray-50 w-full"
+                className={cn(
+                    "code-group p-0.5 flex flex-col not-prose relative rounded-lg border border-gray-950/10 dark:border-white/10 min-w-0 my-0 bg-[#f2f2f2] codeblock-light dark:bg-[#131313] dark:codeblock-dark text-gray-950 dark:text-gray-50 w-full",
+                    type === "input" &&
+                        "**:data-[slot='code-group-codeblock-content']:bg-[#fafafa] dark:**:data-[slot='code-group-codeblock-content']:bg-[#181818]",
+                )}
                 data-slot="code-group-container"
             >
                 <div

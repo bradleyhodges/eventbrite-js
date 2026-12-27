@@ -49,7 +49,9 @@ const FieldRows = ({
                 className={cn(
                     "grid gap-x-8 gap-y-1 px-4 py-4",
                     depth > 0 && "bg-fd-muted/15 px-3 py-3",
-                    !depth && title === "Response body fields" && "bg-fd-muted",
+                    !depth &&
+                        title === "Response body fields" &&
+                        "bg-fd-muted/60",
                 )}
             >
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
