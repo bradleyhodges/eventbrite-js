@@ -1,6 +1,6 @@
 export const appName = "eventbrite-js";
 export const packageName = "@bradleyhodges/eventbrite-js";
-export const repositoryUrl = "https://github.com/bradleyhodges/eventbrite";
+export const repositoryUrl = "https://github.com/bradleyhodges/eventbrite-js";
 export const docsRoute = "/docs";
 export const docsImageRoute = "/og/docs";
 export const docsContentRoute = "/llms.mdx/docs";

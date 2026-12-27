@@ -63,10 +63,10 @@
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/bradleyhodges/eventbrite.git"
+        "url": "git+https://github.com/bradleyhodges/eventbrite-js.git"
     },
     "bugs": {
-        "url": "https://github.com/bradleyhodges/eventbrite/issues"
+        "url": "https://github.com/bradleyhodges/eventbrite-js/issues"
     },
     "homepage": "https://docs.eventbrite.oss.bhodges.me",
     "engines": {
