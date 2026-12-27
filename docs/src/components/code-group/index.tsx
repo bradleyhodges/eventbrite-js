@@ -12,6 +12,7 @@ import {
 } from "react";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { extractComponentText } from "@/lib/extract-component-text";
 import { CopyButton } from "./copy-button";
 
 export type CodeGroupTab = {
@@ -82,7 +83,7 @@ export const CodeGroup = ({
                 className={cn(
                     "code-group p-0.5 flex flex-col not-prose relative rounded-lg border border-gray-950/10 dark:border-white/10 min-w-0 my-0 bg-[#f2f2f2] codeblock-light dark:bg-[#131313] dark:codeblock-dark text-gray-950 dark:text-gray-50 w-full",
                     type === "input" &&
-                        "**:data-[slot='code-group-codeblock-content']:bg-[#fafafa] dark:**:data-[slot='code-group-codeblock-content']:bg-[#181818]",
+                        "**:data-[slot='code-group-codeblock-content']:bg-[#fafafa] dark:**:data-[slot='code-group-codeblock-content']:bg-[#181818] **:data-[slot='code-group-codeblock-root']:border **:data-[slot='code-group-codeblock-root']:border-gray-950/11 dark:**:data-[slot='code-group-codeblock-root']:border-white/7",
                 )}
                 data-slot="code-group-container"
             >
@@ -107,9 +108,9 @@ export const CodeGroup = ({
                                     <TabsTrigger
                                         key={tab.id}
                                         value={tab.id}
-                                        className="group flex items-center relative gap-1.5 my-1 mb-1.5 outline-0 whitespace-nowrap font-medium ml-0! first:ml-2.5! focus-visible:outline-hidden text-primary dark:text-primary-light opacity-100! cursor-pointer"
+                                        className="group flex font-normal data-active:text-black items-center relative gap-1.5 p-0! my-1 mb-1.5 outline-0 whitespace-nowrap ml-0! first:ml-1.5! focus-visible:outline-hidden text-[#6f6f6f] dark:text-white/50 opacity-100! cursor-pointer"
                                     >
-                                        <span className="peer/title text-xs flex items-center gap-1.5 px-1.5 rounded-lg z-10 group-focus-visible:outline-1 group-focus-visible:outline-primary dark:group-focus-visible:outline-primary-light">
+                                        <span className="peer/title text-xs flex items-center gap-1.5 px-2 h-5 rounded-sm transition-all z-10 group-hover:bg-gray-400/20 dark:group-hover:bg-white/5 group-focus-visible:outline-1 group-focus-visible:outline-primary dark:group-focus-visible:outline-primary-light">
                                             {tab.label}
                                         </span>
                                     </TabsTrigger>
@@ -154,18 +155,5 @@ const extractActiveTabText = (node: ReactNode, activeTab: string): string => {
         }
     });
 
-    return extractTextContent(matched ?? node);
-};
-
-const extractTextContent = (node: ReactNode): string => {
-    if (typeof node === "string" || typeof node === "number") {
-        return String(node);
-    }
-    if (Array.isArray(node)) {
-        return node.map(extractTextContent).join("");
-    }
-    if (isValidElement<{ children?: ReactNode }>(node)) {
-        return extractTextContent(node.props.children);
-    }
-    return "";
+    return extractComponentText(matched ?? node);
 };

@@ -48,13 +48,13 @@ export const MultiPackageManager = ({
                             <code>
                                 {highlight ? (
                                     <>
-                                        <span className="text-orange-800 dark:text-yellow-300">
+                                        <span className="text-orange-800! dark:text-yellow-300!">
                                             {manager}
                                         </span>
 
                                         {args}
 
-                                        <span className="text-red-900 dark:text-[#23d18b]">
+                                        <span className="text-red-900! dark:text-[#23d18b]!">
                                             {name}
                                         </span>
                                     </>

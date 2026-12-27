@@ -11,13 +11,19 @@ export const ReferenceHeaderSignatures = ({
     sdk,
     origin,
 }: Pick<ReferenceHeaderProps, "method" | "path" | "sdk" | "origin">) => {
-    if (!path && !sdk) {
+    if ((!path && !sdk) || (path?.trim() === "" && sdk?.trim() === "")) {
         return null;
+    }
+
+    if (!origin) {
+        if (path && !sdk) origin = "api-reference";
+        else if (sdk && !path) origin = "sdk-reference";
+        else return null;
     }
 
     return (
         <div
-            className="my-2 flex w-full flex-col relative group/signatures"
+            className="mb-2 mt-4 flex w-full flex-col relative group/signatures"
             data-slot="reference-signatures-root"
         >
             <ReferenceHeaderCopyButton

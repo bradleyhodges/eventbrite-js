@@ -86,7 +86,11 @@ export const HTTPMethodBadge = ({
                 data-slot="method-badge-content"
                 className={cn(
                     "flex items-center",
-                    !fixedWidth ? "w-auto" : size === "sm" ? "w-8" : "w-13.25",
+                    !fixedWidth
+                        ? "w-auto"
+                        : size === "sm"
+                          ? "w-10.25"
+                          : "w-13.25",
                 )}
             >
                 <span

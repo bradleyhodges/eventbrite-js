@@ -9,14 +9,14 @@ export const Path = ({
     method: HTTPMethod | undefined;
     path: string;
 }): ReactElement => {
-    // Keep the version prefix together and style /: as a single separator
+    // Keep the leading slash with the version and each colon with its parameter
     const parts = path
         .trim()
         .replace(/\/$/, "")
-        .split(/(?<=.)(\/:?)/);
+        .split(/(?<=.)(\/)/);
 
     const pathSegments = parts.map((part: string, index: number) => {
-        if (parts[index - 1] === "/:")
+        if (part.startsWith(":"))
             return <PathParameter key={part} value={part} />;
 
         return (
@@ -24,7 +24,7 @@ export const Path = ({
                 // biome-ignore lint/suspicious/noArrayIndexKey: Slashes are not unique in a URL
                 key={index}
                 className={cn(
-                    part === "/" || part === "/:"
+                    part === "/"
                         ? "text-gray-400"
                         : "font-medium text-gray-800 dark:text-white min-w-max",
                 )}
@@ -49,7 +49,7 @@ export const Path = ({
 export const PathParameter = ({ value }: { value: string }): ReactElement => (
     <span
         data-slot="path-parameter"
-        className="rounded bg-blue-100 px-1 py-0.5 font-medium text-blue-700 dark:bg-blue-400/20 dark:text-blue-300"
+        className="rounded-sm bg-blue-100/80 px-1 pr-2 py-px font-medium text-blue-700 dark:bg-blue-400/10 dark:text-blue-300"
     >
         {value}
     </span>

@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
 import defaultMdxComponents from "fumadocs-ui/mdx";
 import type { MDXComponents } from "mdx/types";
@@ -44,7 +45,7 @@ export const getMDXComponents = (components?: MDXComponents) =>
                 viewportProps={{
                     role: "group",
                     "aria-label": props.title ?? "Code example",
-                    className: "code-viewport",
+                    className: cn("code-viewport", props.className),
                 }}
             >
                 <Pre>{props.children}</Pre>

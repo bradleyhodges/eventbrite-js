@@ -1,3 +1,4 @@
+import { cn } from "cn";
 import { CodeBlock } from "fumadocs-ui/components/codeblock";
 import type { ReactElement, ReactNode } from "react";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -8,16 +9,21 @@ export const CodeGroupTabContent = ({
     label,
     keepMounted,
     children,
+    className,
 }: {
     tabId: string;
     label: string;
     keepMounted?: boolean;
     children: ReactNode;
+    className?: string;
 }): ReactElement => {
     return (
         <TabsContent value={tabId} keepMounted={keepMounted} className="w-full">
             <CodeBlock
-                className="m-0! rounded-lg! border-0! shadow-none! p-0! w-0 min-w-full max-w-full h-full dark:bg-codeblock text-sm leading-6 transition-[height] duration-300 ease-in-out code-block-background **:ring-0 **:outline-0 **:focus:ring-0 **:focus:outline-0 rounded-xt bg-white dark:bg-[#111111]"
+                className={cn(
+                    "m-0! rounded-[calc(var(--radius)*0.9)]! border-0 shadow-none! p-0! w-0 min-w-full max-w-full h-full dark:bg-codeblock text-sm leading-6 transition-[height] duration-300 ease-in-out code-block-background **:ring-0 **:outline-0 **:focus:ring-0 **:focus:outline-0 bg-white dark:bg-[#111111]",
+                    className,
+                )}
                 viewportProps={{
                     role: "group",
                     "aria-label": label,

@@ -33,7 +33,7 @@ const Page = async (props: Props): Promise<ReactElement> => {
     const markdownUrl = getPageMarkdownUrl(page);
 
     return (
-        <DocsPage toc={toc} full={page.data.full}>
+        <DocsPage toc={toc} full={page.data.full} className="overflow-x-hidden">
             <DocsTitle>{page.data.title}</DocsTitle>
 
             <DocsDescription className="mb-0">

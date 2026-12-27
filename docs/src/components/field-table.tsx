@@ -14,14 +14,20 @@ export const FieldTable = ({
     title = "Parameters",
     fields,
 }: FieldTableProps): ReactElement => (
-    <section className="not-prose my-8">
+    <section className="not-prose my-8" data-slot="field-table-root">
         {title && (
-            <h3 className="mb-3 flex flex-row items-center font-bold text-lg">
+            <h3
+                className="mb-3 flex flex-row items-center font-bold text-lg"
+                data-slot="field-table-title"
+            >
                 {title}
             </h3>
         )}
         <CopyScope>
-            <div className="divide-y divide-fd-border overflow-hidden rounded-lg border border-fd-border">
+            <div
+                className="divide-y divide-fd-border overflow-hidden rounded-lg border border-fd-border"
+                data-slot="field-table-content"
+            >
                 <FieldRows fields={fields} title={title} />
             </div>
         </CopyScope>

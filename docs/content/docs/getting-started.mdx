@@ -10,7 +10,6 @@ description: Install eventbrite-js and make your first authenticated Eventbrite 
     <ReferenceHeader title="Install" hideTitle={true}>
       The package ships ESM, CommonJS, and TypeScript declarations. No runtime dependencies, and no
       configuration needed — import and go.
-
     </ReferenceHeader>
   </div>
 
@@ -22,7 +21,7 @@ description: Install eventbrite-js and make your first authenticated Eventbrite 
 
 <ReferenceGrid>
   <div>
-    <ReferenceHeader title="Create a client" sdk="createClient(options)" hideTitle={true}>
+    <ReferenceHeader title="Create a client" hideTitle={true}>
       Clients are reusable once you've created one, so they can be instantiated once in a configuration file, service, or other location and imported as needed. You can optionally pass options to configure
       timeout, retry behaviour, and a custom fetch implementation. See the [`createClient` Reference](/docs/sdk-reference#create-a-client) for more details.
     </ReferenceHeader>
@@ -42,19 +41,16 @@ const eventbrite = createClient();
 ## Authenticate the client
 
 <ReferenceGrid>
-  <div>
-    <ReferenceHeader title="Authenticate" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()" hideTitle={true}>
-      To authenticate with your own Eventbrite account, copy your private token from the
-      [API keys page](https://www.eventbrite.com/account-settings/apps). You can pass it directly to
-      `createClient()` or set `EVENTBRITE_PRIVATE_TOKEN` in your server environment.
+  <ReferenceHeader title="Authenticate" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()" hideTitle={true}>
+    To authenticate with your own Eventbrite account, copy your private token from the
+    [API keys page](https://www.eventbrite.com/account-settings/apps). You can pass it directly to
+    `createClient()` or set it to the `EVENTBRITE_PRIVATE_TOKEN` environment variable.
 
-      Call `users.me()` to check which account you're connected to.
+    Call `users.me()` to check which account you're connected to.
+      
+    If you're building an application that connects other organisers, see [Authentication](/docs/authentication).
     </ReferenceHeader>
 
-    <CautionNote>Keep private tokens out of browser bundles, source control and logs.</CautionNote>
-
-    If you're building an application that connects other organisers, see [Authentication](/docs/authentication).
-  </div>
 
   <CodeRail>
 
