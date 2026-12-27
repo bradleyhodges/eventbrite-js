@@ -124,11 +124,13 @@ describe("paired references", () => {
                 throw new Error("Incomplete catalogue row");
             const service = section(pages, sdk);
             const http = section(pages, api);
+            // The catalogue follows OpenAPI while both reference pages use colon parameters
+            const signature = request.replaceAll(/\{(\w+)\}/g, ":$1");
             expect(service).toContain(`(${api})`);
-            expect(service).toContain(request);
+            expect(service).toContain(signature);
             expect(service).toContain('```ts title="Node.js"');
             expect(http).toContain(`(${sdk})`);
-            expect(http).toContain(request);
+            expect(http).toContain(signature);
             expect(http).toContain("curl --request");
             const command =
                 /^```bash title="cURL" lineNumbers\n[\s\S]+?\n```/m.exec(

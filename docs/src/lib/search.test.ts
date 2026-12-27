@@ -9,13 +9,13 @@ describe("docs search options", () => {
     it("indexes native fields and signatures under the visible task without indexing examples", () => {
         const markdown = [
             "## List events at a venue [#events-list-venue]",
-            "`GET /v3/venues/{venue_id}/events/` · `eventbrite.events.list(params)`",
+            "`GET /v3/venues/:venue_id/events/` · `eventbrite.events.list(params)`",
             "- `start_date.range_start` (string, optional)",
             "```json",
             "- `ignore_this`",
             "```",
             "## Get an event [#events-get]",
-            "`GET /v3/events/{event_id}/` · `eventbrite.events.get(params)`",
+            "`GET /v3/events/:event_id/` · `eventbrite.events.get(params)`",
             "- `event_id` (string, required)",
             "- `start_date.range_start` (string, optional)",
         ].join("\n");
@@ -28,7 +28,7 @@ describe("docs search options", () => {
             contents: [
                 {
                     heading: "events-list-venue",
-                    content: "GET /v3/venues/{venue_id}/events/",
+                    content: "GET /v3/venues/:venue_id/events/",
                 },
                 {
                     heading: "events-list-venue",
@@ -36,7 +36,7 @@ describe("docs search options", () => {
                 },
                 {
                     heading: "events-get",
-                    content: "GET /v3/events/{event_id}/",
+                    content: "GET /v3/events/:event_id/",
                 },
                 { heading: "events-get", content: "event_id" },
             ],

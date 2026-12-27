@@ -30,6 +30,14 @@ describe("docs search route", () => {
             "/v3/events/{event_id}/attendees/",
             "/docs/api-reference/attendees#attendees-list-event",
         ],
+        [
+            "/v3/events/:event_id/attendees/",
+            "/docs/api-reference/attendees#attendees-list-event",
+        ],
+        [
+            "/v3/organizations/:organization_id/events/:event_id/ticket_classes/:ticket_class_id/ticket_groups/",
+            "/docs/api-reference/ticket-groups#ticket-groups-set-for-ticket-class",
+        ],
     ])(
         "prioritizes the section for %s above partial matches",
         async (input, url) => {
@@ -51,9 +59,9 @@ describe("docs search route", () => {
         ["changed_since", "/docs/sdk-reference/attendees#attendeeslist"],
         ["changed_since", "/docs/api-reference/attendees#attendees-list-event"],
         ["start_date.range_start", "/docs/sdk-reference/events#"],
-        ["/events/{event_id}/attendees/", "/docs/api-reference/attendees#"],
+        ["/events/:event_id/attendees/", "/docs/api-reference/attendees#"],
         [
-            "GET /v3/events/{event_id}/attendees/",
+            "GET /v3/events/:event_id/attendees/",
             "/docs/api-reference/attendees#",
         ],
         ["AttendeeProfile", "/docs/sdk-reference/types#attendeeprofile"],

@@ -212,7 +212,7 @@ describe("Reference pages", () => {
                         origin="sdk-reference"
                         title="Read attendees"
                         method="GET"
-                        path="/events/{event_id}/attendees/"
+                        path="/v3/events/:event_id/attendees/"
                         sdk="eventbrite.attendees.list(params)"
                     >
                         <p>One page.</p>
@@ -250,7 +250,7 @@ describe("Reference pages", () => {
                 origin="api-reference"
                 title="Read attendees"
                 method="GET"
-                path="/events/{event_id}/attendees/"
+                path="/v3/events/:event_id/attendees/"
             />,
         );
         const helper = renderToStaticMarkup(
@@ -258,8 +258,9 @@ describe("Reference pages", () => {
         );
         expect(html).toContain('data-method="GET"');
         expect(html.replace(/<[^>]+>/g, "")).toContain(
-            "/events/{event_id}/attendees",
+            "/v3/events/:event_id/attendees",
         );
+        expect(html).toMatch(/>\/:<\/span><span[^>]*>event_id<\/span>/);
         expect(helper).toContain("Read every page");
         expect(helper).not.toContain("reference-signatures");
     });

@@ -1,6 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fieldList } from "../../docs/src/lib/field-list";
+import { formatReferencePath } from "../../docs/src/lib/reference-path";
 import type { Field } from "../../docs/src/lib/reference-types";
 import { ROOT } from "./contracts";
 
@@ -83,17 +84,9 @@ export class Page {
             error?: { title: string; json: string },
         ];
     }): void {
-        const {
-            id,
-            title,
-            method,
-            path,
-            sdk,
-            description,
-            tables,
-            links,
-            code,
-        } = options;
+        const { id, title, method, sdk, description, tables, links, code } =
+            options;
+        const path = options.path && formatReferencePath(options.path);
         const origin = this.path.split("/")[0];
         const outline =
             origin === "api-reference"

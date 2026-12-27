@@ -8,22 +8,18 @@ export const Path = ({
     method: HTTPMethod | undefined;
     path: string;
 }) => {
-    const segments = path
-        ?.split("/")
-        .map((part) => part.trim())
-        .filter(Boolean);
+    // Keep the version prefix together and style /: as a single separator
+    const parts = path
+        .trim()
+        .replace(/\/$/, "")
+        .split(/(?<=.)(\/:?)/);
 
-    const parts = segments?.flatMap((part, index) => [
-        ...(index > 0 || path.trim().startsWith("/") ? ["/"] : []),
-        part,
-    ]);
-
-    const pathSegments = parts?.map((part, index) => (
+    const pathSegments = parts.map((part, index) => (
         <span
             // biome-ignore lint/suspicious/noArrayIndexKey: Slashes are not unique in a URL
             key={index}
             className={cn(
-                part === "/"
+                part === "/" || part === "/:"
                     ? "text-sm text-gray-400"
                     : "text-sm font-medium text-gray-800 dark:text-white min-w-max",
             )}

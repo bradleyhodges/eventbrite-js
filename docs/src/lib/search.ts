@@ -4,6 +4,7 @@ import type {
     StaticOptions,
 } from "fumadocs-core/search/client";
 import type { AdvancedIndex } from "fumadocs-core/search/server";
+import { formatReferencePath } from "./reference-path";
 
 export const docsSearchOptions = {
     from: "/api/search",
@@ -13,10 +14,9 @@ export const docsSearchOptions = {
 
 const visibleLimit = 30;
 
-/** Match pasted client calls and the event alias to the canonical SDK methods. */
+/** Match pasted OpenAPI paths, client calls and the event alias to their reference entries. */
 export const normalizeQuery = (input: string): string =>
-    input
-        .trim()
+    formatReferencePath(input.trim())
         .replace(/^eventbrite\./i, "")
         .replace(/^event\./i, "events.")
         .replace(/\(\)$/, "");
