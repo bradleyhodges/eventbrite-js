@@ -260,7 +260,10 @@ describe("Reference pages", () => {
         expect(html.replace(/<[^>]+>/g, "")).toContain(
             "/v3/events/:event_id/attendees",
         );
-        expect(html).toMatch(/>\/:<\/span><span[^>]*>event_id<\/span>/);
+        expect(html.match(/data-slot="path-parameter"/g)).toHaveLength(1);
+        expect(html).toMatch(
+            />\/:<\/span><span data-slot="path-parameter"[^>]*>event_id<\/span>/,
+        );
         expect(helper).toContain("Read every page");
         expect(helper).not.toContain("reference-signatures");
     });

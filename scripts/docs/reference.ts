@@ -301,6 +301,10 @@ const generate = async (): Promise<void> => {
         "Find the TypeScript method for an Eventbrite v3 request or open its native HTTP example.",
     );
     catalogue.add(
+        'import { PathParameter } from "@/components/reference-header/path";',
+        "",
+    );
+    catalogue.add(
         "[Download OpenAPI](/openapi.json) · [Eventbrite v3 reference](https://www.eventbrite.com/platform/new/api) · [API Blueprint](https://www.eventbrite.com/platform/new/docs/eventbrite-api-v3-public.apib)",
     );
     const methods: string[] = [];
@@ -332,11 +336,17 @@ const generate = async (): Promise<void> => {
                     contract.operationId,
                 );
                 variants.add(contract.operationId);
+                // Highlight the catalogue's OpenAPI placeholders without changing the linked request
+                const request = `${contract.method.toUpperCase()} /v3${contract.path}`;
+                const highlighted = request.replaceAll(
+                    /\{\w+\}/g,
+                    '<PathParameter value="$&" />',
+                );
                 links.push(
-                    `- [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) — [${contract.id}()](${method})`,
+                    `- [<code>${highlighted}</code>](${location}) — [${contract.id}()](${method})`,
                 );
                 rows.push(
-                    `| [${contract.id}()](${method}) | [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) | [${titles[contract.operationId]}](${providerLink(contract)}) |`,
+                    `| [${contract.id}()](${method}) | [\`${request}\`](${location}) | [${titles[contract.operationId]}](${providerLink(contract)}) |`,
                 );
             }
         }
