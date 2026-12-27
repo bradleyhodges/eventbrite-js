@@ -6,14 +6,16 @@ import { TabsContent } from "@/components/ui/tabs";
 export const CodeGroupTabContent = ({
     tabId,
     label,
+    keepMounted,
     children,
 }: {
     tabId: string;
     label: string;
+    keepMounted?: boolean;
     children: ReactNode;
 }): ReactElement => {
     return (
-        <TabsContent value={tabId} className="w-full">
+        <TabsContent value={tabId} keepMounted={keepMounted} className="w-full">
             <CodeBlock
                 className="m-0! rounded-lg! border-0! shadow-none! p-0! w-0 min-w-full max-w-full h-full dark:bg-codeblock text-sm leading-6 transition-[height] duration-300 ease-in-out code-block-background **:ring-0 **:outline-0 **:focus:ring-0 **:focus:outline-0 rounded-xt bg-white dark:bg-[#111111]"
                 viewportProps={{

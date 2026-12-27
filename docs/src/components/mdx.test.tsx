@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { Field } from "@/lib/reference-types";
+import * as codeGroups from "./code-group";
 import {
     CodeRail,
     FieldTable,
@@ -300,33 +301,48 @@ describe("Reference pages", () => {
 });
 
 describe("Install tabs", () => {
-    it("pairs each install command with one tab and an identical copy value", () => {
+    it("starts with pnpm and shares one copy button across the four panels", () => {
         const html = renderToStaticMarkup(
             <MultiPackageManager packageName="@bradleyhodges/eventbrite-js" />,
         );
 
+        expect(html).toContain('data-slot="code-group-container"');
+        expect(html).toMatch(/role="tablist"[^>]*aria-label="Package manager"/);
+        expect(html.match(/data-testid="copy-code-button"/g)).toHaveLength(1);
         expect(html.match(/role="tab"/g)).toHaveLength(4);
         expect(html.match(/role="tabpanel"/g)).toHaveLength(4);
         expect(html.match(/aria-selected="true"/g)).toHaveLength(1);
-        expect(html.match(/tabindex="-1"/gi)).toHaveLength(3);
-        for (const action of [
-            "pnpm add",
-            "npm install",
-            "yarn add",
-            "bun add",
-        ]) {
-            const command = `${action} @bradleyhodges/eventbrite-js`;
-            expect(html).toContain(`<code>${command}</code>`);
-            expect(html).toContain(`data-copy-text="${command}"`);
-        }
-    });
-
-    it("keeps the optional dev flag separated from the package", () => {
-        const html = renderToStaticMarkup(
-            <MultiPackageManager packageName=" example " isDev />,
+        expect(html.match(/role="tabpanel"[^>]*inert=""/g)).toHaveLength(3);
+        expect(html.match(/<code>(.*?)<\/code>/)?.[1]).toBe(
+            "pnpm add @bradleyhodges/eventbrite-js",
         );
-
-        expect(html).toContain('data-copy-text="npm install -D example"');
-        expect(html).toContain("<code>pnpm add -D example</code>");
     });
+
+    it.each([false, true])(
+        "keeps displayed commands and copy values identical with isDev=%s",
+        (isDev: boolean) => {
+            using group = vi.spyOn(codeGroups, "CodeGroup");
+            const html = renderToStaticMarkup(
+                <MultiPackageManager
+                    packageName=" example "
+                    isDev={isDev}
+                    highlight={isDev}
+                />,
+            );
+            const argument = isDev ? "-D example" : "example";
+            const commands = {
+                pnpm: `pnpm add ${argument}`,
+                npm: `npm install ${argument}`,
+                yarn: `yarn add ${argument}`,
+                bun: `bun add ${argument}`,
+            };
+            const displayed = Array.from(
+                html.matchAll(/<code>(.*?)<\/code>/gs),
+                ([, code]) => code.replace(/<[^>]+>/g, ""),
+            );
+
+            expect(displayed).toEqual(Object.values(commands));
+            expect(group.mock.calls[0]?.[0].copyTexts).toEqual(commands);
+        },
+    );
 });

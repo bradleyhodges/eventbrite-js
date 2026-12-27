@@ -1,8 +1,6 @@
-"use client";
-
-import { ClipboardIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactElement, useId, useState } from "react";
-import { CopyScope } from "./copy-text-inline";
+import type { ReactElement } from "react";
+import { CodeGroup } from "./code-group";
+import { CodeGroupTabContent } from "./code-group/tab-content";
 
 const MANAGERS = ["pnpm", "npm", "yarn", "bun"] as const;
 
@@ -14,118 +12,60 @@ interface MultiPackageManagerProps {
     highlight?: boolean;
 }
 
-/**
- * Keep each install command identical on screen and on the clipboard.
- *
- * @param props - Registry package name and optional development dependency flag.
- *
- * @returns Keyboard-selectable package manager tabs and matching commands.
- */
+/** Show the same install command in the selected panel and on the clipboard. */
 export const MultiPackageManager = ({
     packageName,
     isDev = false,
     highlight = false,
 }: MultiPackageManagerProps): ReactElement => {
-    const prefix = useId();
-    const [active, setActive] = useState<PackageManager>("pnpm");
+    const name = packageName.trim();
+    const commands = MANAGERS.map((manager: PackageManager) => {
+        const action = manager === "npm" ? "install" : "add";
+        const args = ` ${action}${isDev ? " -D" : ""} `;
+        return { manager, args, command: `${manager}${args}${name}` };
+    });
 
-    /** Move selection and focus together without trapping Tab inside the list. */
-    const navigate = (event: KeyboardEvent<HTMLButtonElement>): void => {
-        const index = MANAGERS.indexOf(active);
-        const last = MANAGERS.length - 1;
-        let next: number;
-        switch (event.key) {
-            case "ArrowLeft":
-                next = index === 0 ? last : index - 1;
-                break;
-            case "ArrowRight":
-                next = index === last ? 0 : index + 1;
-                break;
-            case "Home":
-                next = 0;
-                break;
-            case "End":
-                next = last;
-                break;
-            default:
-                return;
-        }
-
-        event.preventDefault();
-        const manager = MANAGERS[next];
-        if (!manager) return;
-        setActive(manager);
-        document.getElementById(`${prefix}-${manager}`)?.focus();
-    };
-
+    // Keep the hand-highlighted command independent of Shiki's token colours
     return (
-        <div className="install-tabs not-prose">
-            <div role="tablist" aria-label="Package manager">
-                {MANAGERS.map((manager) => {
-                    const Icon = ICONS[manager];
-
-                    return (
-                        <button
-                            key={manager}
-                            type="button"
-                            role="tab"
-                            id={`${prefix}-${manager}`}
-                            aria-selected={manager === active}
-                            aria-controls={`${prefix}-${manager}-command`}
-                            tabIndex={manager === active ? 0 : -1}
-                            onClick={() => setActive(manager)}
-                            onKeyDown={navigate}
-                        >
-                            <Icon className="size-4" />
-                            {manager}
-                        </button>
-                    );
-                })}
-            </div>
-
-            <CopyScope>
-                {MANAGERS.map((manager) => {
-                    const action = manager === "npm" ? "install" : "add";
-                    const command = `${manager} ${action}${isDev ? " -D" : ""} ${packageName.trim()}`;
-
-                    return (
-                        <div
-                            key={manager}
-                            role="tabpanel"
-                            id={`${prefix}-${manager}-command`}
-                            aria-labelledby={`${prefix}-${manager}`}
-                            hidden={manager !== active}
-                        >
+        <div className="not-fumadocs-codeblock">
+            <CodeGroup
+                title="Package manager"
+                tabs={TABS}
+                defaultTab="pnpm"
+                activateOnFocus
+                copyTexts={Object.fromEntries(
+                    commands.map(({ manager, command }) => [manager, command]),
+                )}
+            >
+                {commands.map(({ manager, args, command }) => (
+                    <CodeGroupTabContent
+                        key={manager}
+                        tabId={manager}
+                        label={manager}
+                        keepMounted
+                    >
+                        <pre className="m-0! wrap-anywhere whitespace-pre-wrap bg-transparent! p-0!">
                             <code>
                                 {highlight ? (
                                     <>
                                         <span className="text-orange-800 dark:text-yellow-300">
                                             {manager}
                                         </span>
-                                        {` ${action}${isDev ? " -D" : ""} `}
+
+                                        {args}
+
                                         <span className="text-red-900 dark:text-[#23d18b]">
-                                            {packageName.trim()}
+                                            {name}
                                         </span>
                                     </>
                                 ) : (
                                     command
                                 )}
                             </code>
-
-                            <button
-                                type="button"
-                                aria-label={`Copy ${manager} command`}
-                                data-copy-text={command}
-                            >
-                                <ClipboardIcon
-                                    aria-hidden="true"
-                                    className="size-4"
-                                />
-                            </button>
-                        </div>
-                    );
-                })}
-            </CopyScope>
+                        </pre>
+                    </CodeGroupTabContent>
+                ))}
+            </CodeGroup>
         </div>
     );
 };
@@ -262,3 +202,17 @@ const BunIcon = ({ className }: { className?: string }): ReactElement => (
 );
 
 const ICONS = { pnpm: PnpmIcon, npm: NpmIcon, yarn: YarnIcon, bun: BunIcon };
+
+const TABS = MANAGERS.map((manager: PackageManager) => {
+    const Icon = ICONS[manager];
+    return {
+        id: manager,
+        label: (
+            <>
+                <Icon className="hidden size-3.5 sm:block" />
+
+                {manager}
+            </>
+        ),
+    };
+});

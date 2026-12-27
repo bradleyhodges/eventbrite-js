@@ -16,13 +16,14 @@ import { CopyButton } from "./copy-button";
 
 export type CodeGroupTab = {
     id: string;
-    label: string;
+    label: ReactNode;
 };
 
 export const CodeGroup = ({
     children,
     tabs,
     defaultTab,
+    activateOnFocus,
     copyText,
     copyTexts,
     title = "Request",
@@ -32,6 +33,7 @@ export const CodeGroup = ({
     children: ReactNode;
     tabs: CodeGroupTab[];
     defaultTab: string;
+    activateOnFocus?: boolean;
     copyText?: string;
     copyTexts?: Record<string, string>;
     title?: string;
@@ -96,7 +98,11 @@ export const CodeGroup = ({
                             className="min-w-fit relative z-10"
                             data-slot="code-group-tabs-content"
                         >
-                            <TabsList variant="line">
+                            <TabsList
+                                variant="line"
+                                aria-label={title}
+                                activateOnFocus={activateOnFocus}
+                            >
                                 {tabs.map((tab) => (
                                     <TabsTrigger
                                         key={tab.id}
