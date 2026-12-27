@@ -11,7 +11,7 @@ export const search = createFromSource(source, {
         description: page.data.description,
         url: page.url,
         structuredData: page.data.generated
-            ? referenceSearchData(await getLLMText(page))
+            ? referenceSearchData(await getLLMText(page), page.slugs[0])
             : await page.data.structuredData(),
     }),
 });

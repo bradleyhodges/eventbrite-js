@@ -202,34 +202,65 @@ describe("Reference pages", () => {
         );
     });
 
-    it("retains exactly the supplied examples and helper labels", () => {
+    it("links a single task heading and keeps both request tabs separate from the response", () => {
+        const { ExampleResponse } = getMDXComponents();
         const html = renderToStaticMarkup(
             <ReferenceGrid>
                 <div>
                     <ReferenceHeader
+                        id="attendeeslist"
+                        origin="sdk-reference"
                         title="Read attendees"
                         method="GET"
                         path="/events/{event_id}/attendees/"
-                        sdk="attendees.list"
+                        sdk="eventbrite.attendees.list(params)"
                     >
                         <p>One page.</p>
                     </ReferenceHeader>
                 </div>
 
                 <CodeRail>
-                    <pre>Explicit example</pre>
+                    <pre title="Node.js">Explicit example</pre>
+
+                    <pre title="cURL">curl --request GET</pre>
+
+                    <ExampleResponse json="[]" />
                 </CodeRail>
             </ReferenceGrid>,
         );
-        const helper = renderToStaticMarkup(
-            <ReferenceHeader title="Read every page" method="SDK" />,
+        expect(html.match(/<h2\b/g)).toHaveLength(1);
+        expect(html).toContain('id="attendeeslist"');
+        expect(html).toContain('href="#attendeeslist">Read attendees</a>');
+        expect(html).toContain("Copy Anchor Link");
+        expect(html.replace(/<[^>]+>/g, "")).toContain(
+            "eventbrite.attendees.list(params)",
         );
-
-        expect(html).toContain("reference-code-rail");
-        expect(html).toContain("attendees.list");
-        expect(html).toContain("/events/{event_id}/attendees/");
+        expect(html).toContain('data-code-type="input"');
+        expect(html).toContain('data-code-type="output"');
+        expect(html.match(/role="tab"/g)).toHaveLength(3);
+        expect(html).toMatch(/>Node\.js<.*>cURL<.*>Response</);
         expect(html.match(/Explicit example/g)).toHaveLength(1);
-        expect(helper).toContain('data-method="SDK"');
+        expect(html).not.toMatch(/<button\b[^>]*>\s*<button\b/);
+    });
+
+    it("keeps the HTTP path in the API signature and omits signatures for plain headers", () => {
+        const html = renderToStaticMarkup(
+            <ReferenceHeader
+                id="attendees-list-event"
+                origin="api-reference"
+                title="Read attendees"
+                method="GET"
+                path="/events/{event_id}/attendees/"
+            />,
+        );
+        const helper = renderToStaticMarkup(
+            <ReferenceHeader title="Read every page" />,
+        );
+        expect(html).toContain('data-method="GET"');
+        expect(html.replace(/<[^>]+>/g, "")).toContain(
+            "/events/{event_id}/attendees",
+        );
+        expect(helper).toContain("Read every page");
         expect(helper).not.toContain("reference-signatures");
     });
 

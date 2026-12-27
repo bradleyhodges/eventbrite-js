@@ -1,22 +1,25 @@
 import { cn } from "cn";
-import type { ReactElement } from "react";
+import { Heading } from "fumadocs-ui/components/heading";
+import type { ReactElement, ReactNode } from "react";
 import { slugify } from "@/lib/slugify";
-import type { HTTPMethod } from "../http-method";
+import { type HTTPMethod, HTTPMethodBadge } from "../http-method";
 import type { Children } from "../mdx";
 import { ReferenceHeaderSignatures } from "./signatures";
 
 export interface ReferenceHeaderProps extends Children {
+    id?: string;
     title: string;
     method?: HTTPMethod;
     hideTitle?: boolean;
     path?: string;
     sdk?: string;
-    origin: "api-reference" | "sdk-reference" | undefined;
+    origin?: "api-reference" | "sdk-reference";
 }
 
-/** The preceding Markdown heading owns the operation's link and table of contents entry. */
+/** Keep the title slug as an alias for links made before the operation headings were merged. */
 export const ReferenceHeader = ({
     children,
+    id,
     method,
     path,
     sdk,
@@ -28,16 +31,20 @@ export const ReferenceHeader = ({
         <section
             id={hideTitle ? undefined : slugify(title)}
             className={cn(
-                "not-prose mb-7 scroll-mt-24",
+                "not-prose mb-7 scroll-mt-24 max-xl:scroll-mt-28",
                 hideTitle && "-mt-12 [&>aside+*]:-mt-12",
             )}
             {...(hideTitle && { "data-hide-title": true })}
         >
             <div className="mb-3 flex flex-wrap items-center gap-2.5">
                 {hideTitle ? null : (
-                    <h2 className="m-0 font-bold text-2xl text-fd-foreground leading-snug tracking-tight">
+                    <Heading
+                        as="h2"
+                        id={id}
+                        className="m-0 pt-0! font-bold text-2xl text-fd-foreground leading-snug tracking-tight max-xl:scroll-mt-28! [&>a]:text-inherit!"
+                    >
                         {title}
-                    </h2>
+                    </Heading>
                 )}
             </div>
 
@@ -58,3 +65,18 @@ export const ReferenceHeader = ({
         </section>
     );
 };
+
+/** Keep the small verb beside the first line when an API outline label wraps. */
+export const ApiTocTitle = ({
+    method,
+    children,
+}: {
+    method: HTTPMethod;
+    children: ReactNode;
+}): ReactElement => (
+    <span className="flex items-start gap-2">
+        <HTTPMethodBadge method={method} size="sm" />
+
+        <span>{children}</span>
+    </span>
+);

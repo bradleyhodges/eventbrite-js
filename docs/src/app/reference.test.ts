@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { getLLMText, source } from "@/lib/source";
@@ -35,6 +36,31 @@ const responses = async (
 };
 
 describe("paired references", () => {
+    it("uses the linked task titles in both outlines and adds verbs only on the API page", async () => {
+        const api = source.getPage(["api-reference", "capacity"]);
+        const sdk = source.getPage(["sdk-reference", "ticket-buyer-settings"]);
+        if (!api || !sdk) throw new Error("Missing operation references");
+
+        const { toc: endpoints } = await api.data.load();
+        const { toc: methods } = await sdk.data.load();
+        expect(endpoints.map((item) => item.url)).toEqual([
+            "#capacity-get",
+            "#capacity-update",
+        ]);
+        expect(renderToStaticMarkup(endpoints[0].title)).toMatch(
+            /data-method="GET".*Get event capacity/,
+        );
+        expect(renderToStaticMarkup(endpoints[1].title)).toMatch(
+            /data-method="POST".*Update event capacity/,
+        );
+        expect(
+            methods.map((item) => [item.url, renderToStaticMarkup(item.title)]),
+        ).toEqual([
+            ["#ticketbuyersettingsget", "Get ticket buyer settings"],
+            ["#ticketbuyersettingsupdate", "Update ticket buyer settings"],
+        ]);
+    });
+
     it.each(["sdk-reference", "api-reference"])(
         "pins the introductions and sorts %s by visible title",
         (section) => {
@@ -100,10 +126,16 @@ describe("paired references", () => {
             const http = section(pages, api);
             expect(service).toContain(`(${api})`);
             expect(service).toContain(request);
-            expect(service).toContain("```ts");
+            expect(service).toContain('```ts title="Node.js"');
             expect(http).toContain(`(${sdk})`);
             expect(http).toContain(request);
             expect(http).toContain("curl --request");
+            const command =
+                /^```bash title="cURL" lineNumbers\n[\s\S]+?\n```/m.exec(
+                    http,
+                )?.[0];
+            if (!command) throw new Error(`No cURL example for ${api}`);
+            expect(service).toContain(`\n\`\`\`\n\n${command}`);
             actual.push(`${method} ${request}`);
         }
         expect(actual.sort()).toEqual(expected.sort());
@@ -120,7 +152,8 @@ describe("paired references", () => {
         expect(service).toContain('"data": [');
         expect(service).toContain('"count": 1,');
         expect(service).toContain('"hasMore": false');
-        expect(service).toContain("attendees.stream()");
+        expect(service).toContain("## Stream attendees [#attendeesstream]");
+        expect(service).toContain("eventbrite.attendees.stream(params)");
         expect(http).toContain('"attendees": [');
         expect(http).toContain('"object_count": 1,');
         expect(http).not.toContain("page_size=");

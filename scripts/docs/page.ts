@@ -39,16 +39,13 @@ export class Page {
         this.#markdown.push(markdown);
     }
 
-    heading(title: string, id: string): void {
+    /** Let Fumadocs index the outline alone when ReferenceHeader renders the linked title. */
+    heading(title: string, id: string, outline?: string): void {
         if (this.#anchors.has(id))
             throw new Error(`Duplicate ${this.path}#${id}`);
         this.#anchors.add(id);
         const heading = `## ${title} [#${id}]`;
-        // Escape path placeholders for MDX while keeping the plain heading in the outline.
-        this.add(
-            heading.replaceAll("{", "\\{").replaceAll("}", "\\}"),
-            heading,
-        );
+        this.add(outline ? `## ${outline} [toc] [#${id}]` : heading, heading);
     }
 
     /** Reference a page-local array to keep large model trees out of the MDX syntax tree. */
@@ -72,6 +69,7 @@ export class Page {
 
     /** Pair each operation with its own example on desktop and in the mobile reading order. */
     grid(options: {
+        id: string;
         title: string;
         method?: string;
         path?: string;
@@ -85,9 +83,25 @@ export class Page {
             error?: { title: string; json: string },
         ];
     }): void {
-        const { title, method, path, sdk, description, tables, links, code } =
-            options;
-        const props = Object.entries({ title, method, path, sdk })
+        const {
+            id,
+            title,
+            method,
+            path,
+            sdk,
+            description,
+            tables,
+            links,
+            code,
+        } = options;
+        const origin = this.path.split("/")[0];
+        const outline =
+            origin === "api-reference"
+                ? `<ApiTocTitle method="${method}">${title}</ApiTocTitle>`
+                : title;
+        this.heading(title, id, outline);
+
+        const props = Object.entries({ id, origin, title, method, path, sdk })
             .filter(([, value]) => value)
             .map(([key, value]) => `${key}={${JSON.stringify(value)}}`)
             .join(" ");
@@ -99,7 +113,7 @@ export class Page {
             .join(" · ");
         this.add(
             `<ReferenceGrid>\n\n<div>\n\n<ReferenceHeader ${props}>\n\n${description}\n\n</ReferenceHeader>`,
-            `### ${title}\n\n${signature}\n\n${description}`,
+            `${signature}\n\n${description}`,
         );
         for (const [caption, rows] of tables) this.table(caption, rows);
         this.add(
@@ -111,7 +125,12 @@ export class Page {
         this.add(request);
         for (const response of responses) {
             if (!response) continue;
-            if (typeof response === "string") this.add(response);
+            // Keep plain text and HTTP status examples out of the request tabs
+            if (typeof response === "string")
+                this.add(
+                    `<div data-rail-slot="response">\n\n${response}\n\n</div>`,
+                    response,
+                );
             else
                 this.add(
                     `<ExampleResponse json={${JSON.stringify(response.json)}} title={${JSON.stringify(response.title)}} />`,

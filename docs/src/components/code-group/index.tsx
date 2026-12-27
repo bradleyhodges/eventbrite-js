@@ -55,8 +55,9 @@ export const CodeGroup = ({
             return;
         }
 
+        // Base UI leaves the outgoing panel mounted and inert during a tab change
         const activePre = contentRef.current?.querySelector<HTMLElement>(
-            '[data-state="active"] pre, [aria-hidden="false"] pre, pre',
+            '[role="tabpanel"]:not([inert]):not([hidden]) pre',
         );
         setDomCopyText(activePre?.textContent ?? "");
     }, [activeTab, staticCopyText]);
@@ -115,7 +116,10 @@ export const CodeGroup = ({
 
                     {resolvedCopyText ? (
                         <div className="flex items-center justify-end shrink-0 gap-1.5 relative z-10">
-                            <CopyButton json={resolvedCopyText} />
+                            <CopyButton
+                                key={activeTab}
+                                json={resolvedCopyText}
+                            />
                         </div>
                     ) : null}
                 </div>

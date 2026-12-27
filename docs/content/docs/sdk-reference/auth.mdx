@@ -5,13 +5,13 @@ description: Read server credentials and use createOAuth to request consent, ver
 
 Use [`createClient`](/docs/sdk-reference) for authenticated API calls. The helpers below configure the application and obtain access to another account. For a complete server-side flow, see [authentication](/docs/authentication).
 
-## keys()
+## Read app credentials [toc] [#keys]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Read app credentials" sdk="keys()">
+<ReferenceHeader id="keys" origin="sdk-reference" title="Read app credentials" sdk="keys()">
 
 `keys()` reads and trims the server's environment values when called. It returns an `EventbriteKeys` object. The app key is required for this helper. An ordinary private-token client can skip `keys()`.
 
@@ -26,7 +26,7 @@ Use [`createClient`](/docs/sdk-reference) for authenticated API calls. The helpe
 
 <CodeRail>
 
-```ts title="Check the server's OAuth configuration" lineNumbers
+```ts title="Node.js" lineNumbers
 import { keys } from "@bradleyhodges/eventbrite-js";
 
 const credentials = keys();
@@ -50,13 +50,13 @@ if (!credentials.EVENTBRITE_CLIENT_SECRET)
 
 Optional values become `undefined` when blank. Keep the entire result on the server.
 
-## createOAuth()
+## Configure an OAuth application [toc] [#createoauth]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Configure an OAuth application" sdk="createOAuth(config)">
+<ReferenceHeader id="createoauth" origin="sdk-reference" title="Configure an OAuth application" sdk="createOAuth(config)">
 
 `createOAuth(config)` takes an optional `OAuthConfig` and returns an `OAuthClient`. With no arguments, it reads the app key and secret using `keys()`. Supplying a `clientId` string turns off environment defaults for both credentials. Supply the matching `clientSecret` string explicitly when using the code flow.
 
@@ -75,7 +75,7 @@ Optional values become `undefined` when blank. Keep the entire result on the ser
 
 <CodeRail>
 
-```ts title="Choose the application credentials explicitly" lineNumbers
+```ts title="Node.js" lineNumbers
 import { createOAuth, keys } from "@bradleyhodges/eventbrite-js";
 
 const app = keys();
@@ -94,13 +94,13 @@ export const oauth = createOAuth({
 
 `OAuthConfig` also accepts a trusted `fetch` and per-attempt `timeoutMs`. The default timeout is 15 seconds. A missing client ID or an unsupported timeout fails during setup. The secret is required when redeeming a code.
 
-## oauth.authorize()
+## Request consent [toc] [#oauthauthorize]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Request consent" sdk="oauth.authorize(redirectUri, responseType)">
+<ReferenceHeader id="oauthauthorize" origin="sdk-reference" title="Request consent" sdk="oauth.authorize(redirectUri, responseType)">
 
 `oauth.authorize(redirectUri, responseType)` returns an `Authorization` synchronously. The default response type is `"code"`. Use the exact registered callback URL, including any fixed query parameters. The SDK rejects an insecure non-local URL, embedded credentials, a fragment and reserved response parameters.
 
@@ -119,7 +119,7 @@ export const oauth = createOAuth({
 
 <CodeRail>
 
-```ts title="Save a consent attempt before redirecting" lineNumbers
+```ts title="Node.js" lineNumbers
 import { type Authorization, createOAuth } from "@bradleyhodges/eventbrite-js";
 
 /** Bind the consent request to the initiating user's session. */
@@ -131,6 +131,16 @@ export const requestConsent = async (
   await save(attempt);
   return Response.redirect(attempt.url);
 };
+```
+
+```bash title="cURL" lineNumbers
+# Inspect the consent request with the state saved for this session.
+# The user must open the consent URL in a browser.
+curl --get 'https://www.eventbrite.com/oauth/authorize' \
+  --data-urlencode 'response_type=code' \
+  --data-urlencode "client_id=$EVENTBRITE_API_KEY" \
+  --data-urlencode 'redirect_uri=https://example.org/oauth/eventbrite' \
+  --data-urlencode "state=$SAVED_STATE"
 ```
 
 </CodeRail>
@@ -149,13 +159,13 @@ export const requestConsent = async (
 
 Store the entire attempt, expire it promptly and consume it once. The SDK creates fresh state for each attempt. Your application is responsible for session storage and replay prevention.
 
-## oauth.complete()
+## Validate the callback [toc] [#oauthcomplete]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Validate the callback" sdk="oauth.complete(callback, expected, signal)">
+<ReferenceHeader id="oauthcomplete" origin="sdk-reference" title="Validate the callback" sdk="oauth.complete(callback, expected, signal)">
 
 `await oauth.complete(callback, expected, signal)` accepts a full callback URL as a `string` or `URL`, the saved `Authorization` and an optional `AbortSignal`. It checks the origin, path, registered query values and state, then verifies the response matches the requested flow. For a code grant, it also performs the exchange.
 
@@ -175,7 +185,7 @@ Store the entire attempt, expire it promptly and consume it once. The SDK create
 
 <CodeRail>
 
-```ts title="Handle consent or denial" lineNumbers
+```ts title="Node.js" lineNumbers
 import {
   type Authorization,
   createOAuth,
@@ -200,6 +210,18 @@ export const acceptConsent = async (
 };
 ```
 
+```bash title="cURL" lineNumbers
+# Code flow only. The app must verify the callback URL and state,
+# consume the saved attempt and reject any denial before this request.
+curl --request POST 'https://www.eventbrite.com/oauth/token' \
+  --header 'Accept: application/json' \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode "client_id=$EVENTBRITE_API_KEY" \
+  --data-urlencode "client_secret=$EVENTBRITE_CLIENT_SECRET" \
+  --data-urlencode "redirect_uri=$SAVED_REDIRECT_URI" \
+  --data-urlencode "code=$VERIFIED_CODE"
+```
+
 </CodeRail>
 
 </ReferenceGrid>
@@ -220,13 +242,13 @@ A malformed URL or missing exchange secret can throw `TypeError`. HTTP and trans
 
 For integrations that already use an implicit grant, `oauth.authorize(redirectUri, "token")` requests one. Only the app ID is required. Pass the complete returned URL, including any fragment, to `complete`. Browser fragments are absent from server request URLs. For new server integrations, use the authorisation code flow.
 
-## oauth.exchangeCode()
+## Redeem a verified code [toc] [#oauthexchangecode]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Redeem a verified code" sdk="oauth.exchangeCode(code, redirectUri, signal)">
+<ReferenceHeader id="oauthexchangecode" origin="sdk-reference" title="Redeem a verified code" sdk="oauth.exchangeCode(code, redirectUri, signal)">
 
 `await oauth.exchangeCode(code, redirectUri, signal)` sends a one-time code and the client secret to Eventbrite's token endpoint. It resolves to an `OAuthToken`. Use this method only after independently verifying the callback destination and state. Supply the exact `redirectUri` from the saved attempt. An optional `AbortSignal` cancels the exchange.
 
@@ -246,7 +268,7 @@ For integrations that already use an implicit grant, `oauth.authorize(redirectUr
 
 <CodeRail>
 
-```ts title="Redeem an independently verified code" lineNumbers
+```ts title="Node.js" lineNumbers
 import { createOAuth, type OAuthToken } from "@bradleyhodges/eventbrite-js";
 
 /** Call only after validating the callback against the stored attempt. */
@@ -257,6 +279,17 @@ export const redeemVerifiedCode = async (
   const oauth = createOAuth();
   return oauth.exchangeCode(verifiedCode, savedRedirectUri);
 };
+```
+
+```bash title="cURL" lineNumbers
+# Use a verified, unused code and the original redirect URI.
+curl --request POST 'https://www.eventbrite.com/oauth/token' \
+  --header 'Accept: application/json' \
+  --data-urlencode 'grant_type=authorization_code' \
+  --data-urlencode "client_id=$EVENTBRITE_API_KEY" \
+  --data-urlencode "client_secret=$EVENTBRITE_CLIENT_SECRET" \
+  --data-urlencode "redirect_uri=$SAVED_REDIRECT_URI" \
+  --data-urlencode "code=$VERIFIED_CODE"
 ```
 
 </CodeRail>

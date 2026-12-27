@@ -7,13 +7,13 @@ Use raw HTTP when you need a tenant-specific or newly discovered endpoint that
 is not represented by a domain service yet. Raw requests use the same auth,
 timeout, and retry behaviour as service methods.
 
-## client.request()
+## Send an authenticated request [toc] [#clientrequest]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Send an authenticated request" sdk="client.request(method, path, options)">
+<ReferenceHeader id="clientrequest" origin="sdk-reference" title="Send an authenticated request" sdk="client.request(method, path, options)">
 
 Sends a raw request through the client's HTTP layer. The default API root already includes `/v3`.
 For example, `"/users/me/"` resolves to `https://www.eventbriteapi.com/v3/users/me/`.
@@ -35,7 +35,7 @@ For example, `"/users/me/"` resolves to `https://www.eventbriteapi.com/v3/users/
 
 <CodeRail>
 
-```ts title="Read a native response" lineNumbers
+```ts title="Node.js" lineNumbers
 import { createClient } from "@bradleyhodges/eventbrite-js";
 
 const client = createClient();
@@ -45,6 +45,12 @@ const profile = await client.request<{ id: string }>("GET", "/users/me/", {
 });
 
 console.log(profile.id);
+```
+
+```bash title="cURL" lineNumbers
+curl --request GET 'https://www.eventbriteapi.com/v3/users/me/' \
+  --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN" \
+  --max-time 5
 ```
 
 </CodeRail>

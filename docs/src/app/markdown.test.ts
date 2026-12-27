@@ -91,7 +91,11 @@ describe("documentation sources", () => {
         if (!page) throw new Error("HTTP helpers are missing.");
         const text = await getLLMText(page);
 
-        expect(text).toContain("### Send an authenticated request");
+        expect(text).toContain(
+            "## Send an authenticated request [#clientrequest]",
+        );
+        expect(text.match(/Send an authenticated request/g)).toHaveLength(1);
+        expect(text).not.toContain("[toc]");
         expect(text).toContain("`client.request(method, path, options)`");
         expect(text).toContain("- `method` (HttpMethod, required)");
         expect(text).toContain("const profile = await client.request");

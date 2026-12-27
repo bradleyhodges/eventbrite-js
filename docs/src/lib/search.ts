@@ -13,7 +13,7 @@ export const docsSearchOptions = {
 
 const visibleLimit = 30;
 
-/** Match pasted client calls and the event alias to the canonical SDK headings. */
+/** Match pasted client calls and the event alias to the canonical SDK methods. */
 export const normalizeQuery = (input: string): string =>
     input
         .trim()
@@ -66,11 +66,13 @@ export const prioritizeMatch = (
  * Indexing JSON and code samples would duplicate records and obscure matches.
  *
  * @param markdown - A generated companion file with explicit level-two anchors.
+ * @param section - The reference that owns lookups for the paired signatures.
  *
  * @returns Compact records grouped by their actual on-page anchor.
  */
 export const referenceSearchData = (
     markdown: string,
+    section: string,
 ): AdvancedIndex["structuredData"] => {
     const data: AdvancedIndex["structuredData"] = {
         headings: [],
@@ -88,10 +90,10 @@ export const referenceSearchData = (
         if (inCode) continue;
 
         // Keep the generated anchor, including disambiguation for scoped methods
-        const section = /^## (.+?) \[#([\w-]+)\]$/.exec(line);
-        if (section) {
-            heading = section[2];
-            const content = section[1].replaceAll("`", "");
+        const title = /^## (.+?) \[#([\w-]+)\]$/.exec(line);
+        if (title) {
+            heading = title[2];
+            const content = title[1].replaceAll("`", "");
             data.headings.push({
                 id: heading,
                 content,
@@ -108,13 +110,19 @@ export const referenceSearchData = (
             continue;
         }
 
-        // Keep dotted query parameters intact and link repeats to their first use
-        // A paired SDK signature is indexed as a method. HTTP pages own path lookups.
-        const endpoint = /^`((?:GET|POST|DELETE|PUT|PATCH) \/[^`]+)`$/.exec(
-            line,
-        );
+        // Keep exact lookups on their own reference even though both show the signature pair
+        const endpoint =
+            section === "api-reference"
+                ? /^`((?:GET|POST|DELETE|PUT|PATCH) \/[^`]+)`/.exec(line)
+                : null;
+        const method =
+            section === "sdk-reference"
+                ? /(?:^| · )`eventbrite\.([\w.]+)\([^)]*\)`$/.exec(line)
+                : null;
         const field = /^\s*- `([^`]+)`/.exec(line);
-        const content = endpoint?.[1] ?? field?.[1];
+        const content = method
+            ? `${method[1]}()`
+            : (endpoint?.[1] ?? field?.[1]);
         if (!content || indexed.has(content)) continue;
         indexed.add(content);
         data.contents.push({ heading, content });

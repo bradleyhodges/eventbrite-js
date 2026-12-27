@@ -3,15 +3,17 @@ title: Authentication
 description: Authenticate Eventbrite v3 requests and check which account the token represents.
 ---
 
+import { ApiTocTitle } from "@/components/reference-header";
+
 Send a private token for your own account or an OAuth access token for a connected account. Keep tokens on the server. The app's API key and client secret are used for [OAuth](/docs/authentication#oauth).
 
-## Bearer token
+## <ApiTocTitle method="GET">Check the connected account</ApiTocTitle> [toc] [#bearer-token]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="api-reference" title="Check the connected account" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()">
+<ReferenceHeader id="bearer-token" origin="api-reference" title="Check the connected account" method="GET" path="/v3/users/me/" sdk="eventbrite.users.me()">
 
 Start with the current user. A successful response identifies the account behind the token. Use [List organisations](/docs/api-reference/organizations) to find the organisation ID for requests such as [sales and attendance reports](/docs/api-reference/reports).
 
@@ -31,7 +33,7 @@ Start with the current user. A successful response identifies the account behind
 
 <CodeRail>
 
-```bash title="Request" lineNumbers
+```bash title="cURL" lineNumbers
 curl --request GET 'https://www.eventbriteapi.com/v3/users/me/' \
   --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN"
 ```

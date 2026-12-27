@@ -310,10 +310,10 @@ export const slug = (value: string): string =>
         .toLowerCase();
 export const anchor = (id: string): string =>
     id.replaceAll(".", "").toLowerCase();
-export const sdkLink = (id: string): string =>
-    `/docs/sdk-reference/${slug(id.split(".")[0] ?? id)}#${anchor(id)}`;
+export const sdkLink = (id: string, target = anchor(id)): string =>
+    `/docs/sdk-reference/${slug(id.split(".")[0] ?? id)}#${target}`;
 
-/** OpenAPI and the human reference share a single anchor for the three bulk/single writes. */
+/** Group the three inventory writes under the original OpenAPI operation. */
 export const httpAnchor = (contract: Contract): string =>
     [
         "inventoryTiers.create",
@@ -323,7 +323,33 @@ export const httpAnchor = (contract: Contract): string =>
         ? "inventory-tiers-write"
         : slug(contract.operationId);
 
-export const apiLink = (contract: Contract): string =>
-    `/docs/api-reference/${slug(contract.group)}#${httpAnchor(contract)}`;
+export interface ReferenceContract extends Contract {
+    sdkAnchor: string;
+    apiAnchor: string;
+}
+
+/** Keep existing links on the first example and give each additional scope its own destination. */
+export const referenceContracts = (
+    contracts: Contract[],
+): ReferenceContract[] => {
+    const methods = new Set<string>();
+    const operations = new Set<string>();
+
+    return contracts.map((contract: Contract) => {
+        const operation = httpAnchor(contract);
+        const variant = slug(contract.operationId);
+        const sdkAnchor = methods.has(contract.id)
+            ? variant
+            : anchor(contract.id);
+        const apiAnchor = operations.has(operation) ? variant : operation;
+        methods.add(contract.id);
+        operations.add(operation);
+
+        return { ...contract, sdkAnchor, apiAnchor };
+    });
+};
+
+export const apiLink = (contract: ReferenceContract): string =>
+    `/docs/api-reference/${slug(contract.group)}#${contract.apiAnchor}`;
 export const providerLink = (contract: Contract): string =>
     `https://www.eventbrite.com/platform/new/api#section-ref-${contract.route.source[0]}`;

@@ -11,8 +11,8 @@ import {
     anchor,
     apiLink,
     describe,
-    httpAnchor,
     providerLink,
+    type ReferenceContract,
     sdkLink,
     services,
     titles,
@@ -141,7 +141,7 @@ const signature = (contract: Contract): string =>
 /** A list has several SDK entry points but only the selected scope has a wire route. */
 export const sdkEntry = async (
     page: Page,
-    contract: Contract,
+    contract: ReferenceContract,
     models: Models,
 ): Promise<Result> => {
     const title = titles[contract.operationId];
@@ -158,6 +158,7 @@ export const sdkEntry = async (
     if (contract.id === "ticketClasses.list")
         related.push("[Tickets for sale](#ticketclassesforsale)");
     page.grid({
+        id: contract.sdkAnchor,
         title,
         method: contract.method.toUpperCase(),
         path: `/v3${contract.path}`,
@@ -169,7 +170,7 @@ export const sdkEntry = async (
         ],
         links: related.join(" · "),
         code: [
-            block("ts", title, code),
+            sdkRequest(code, curl(contract)),
             responseBlock(contract, result),
             await errorBlock(contract, true),
         ],
@@ -180,7 +181,7 @@ export const sdkEntry = async (
 /** Use one page as a bounded, reproducible example for all three traversal modes. */
 export const helpers = async (
     page: Page,
-    contract: Contract,
+    contract: ReferenceContract,
     models: Models,
 ): Promise<string[]> => {
     const { group, route, options } = contract;
@@ -221,8 +222,8 @@ export const helpers = async (
             ? `const { data, error } = await ${call};\n\n${success}`
             : `for await (const ${value} of ${call}) {\n  console.log(${row ? "record" : "page.data.length"});\n}`;
         const output = collect ? collection : row ? rows[0] : firstPage;
-        page.heading(`${id}()`, anchor(id));
         page.grid({
+            id: anchor(id),
             title,
             method: contract.method.toUpperCase(),
             path: `/v3${contract.path}`,
@@ -269,7 +270,7 @@ export const helpers = async (
             ],
             links: `[List parameters](${sdkLink(contract.id)}) · [HTTP request](${apiLink(contract)}) · [Pagination](/docs/pagination)`,
             code: [
-                block("ts", title, code),
+                sdkRequest(code, curl(contract)),
                 row && !rows.length
                     ? block(
                           "text",
@@ -287,7 +288,7 @@ export const helpers = async (
 /** Document composed methods explicitly instead of inventing extra HTTP operations for them. */
 export const companion = (
     page: Page,
-    contract: Contract,
+    contract: ReferenceContract,
     result: Result,
     models: Models,
 ): string | undefined => {
@@ -303,8 +304,8 @@ export const companion = (
         ? 'import { readFile } from "node:fs/promises";\n\nconst file = new Blob([new Uint8Array(await readFile("logo.png"))], { type: "image/png" });\n'
         : "";
     const code = `${setup}const { data, error } = await eventbrite.${id}(${args});\n\n${success}`;
-    page.heading(`${id}()`, anchor(id));
     page.grid({
+        id: anchor(id),
         title,
         sdk: `eventbrite.${id}(options)`,
         description: upload
@@ -352,10 +353,42 @@ export const companion = (
                 ? "[Upload grant](/docs/api-reference/media#media-prepare-upload)"
                 : `[List options](${sdkLink(contract.id)})`) +
             ` · [HTTP request](${apiLink(contract)})`,
-        code: [block("ts", title, code), responseBlock(contract, result)],
+        code: [
+            sdkRequest(code, upload ? uploadCurl : curl(contract)),
+            responseBlock(contract, result),
+        ],
     });
     return id;
 };
+
+/** CodeRail groups adjacent fences as request tabs, with the SDK selected first. */
+const sdkRequest = (code: string, command: string): string =>
+    [block("ts", "Node.js", code), block("bash", "cURL", command)].join("\n\n");
+
+// The middle request uses the signed form fields alone, never Eventbrite credentials
+const uploadCurl = `# Requires Bash and jq
+(
+  set -euo pipefail
+  api='https://www.eventbriteapi.com/v3/media/upload/'
+  grant=$(curl --fail-with-body "$api?type=image-event-logo" \\
+    --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN")
+
+  url=$(jq -er '.upload_url' <<< "$grant")
+  case "$url" in
+    https://www.eventbrite.com/*|https://s3.amazonaws.com/eventbrite-uploader-incoming-prod/) ;;
+    *) exit 1 ;;
+  esac
+  file=$(jq -er '.file_parameter_name' <<< "$grant")
+  fields=()
+  while IFS= read -r field; do
+    fields+=(--form-string "$field")
+  done < <(jq -r '.upload_data | to_entries[] | .key + "=" + .value' <<< "$grant")
+  curl --fail-with-body "$url" "\${fields[@]}" --form "$file=@logo.png;type=image/png"
+
+  jq -ce '{upload_token}' <<< "$grant" | curl --fail-with-body "$api" \\
+    --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN" \\
+    --header 'Content-Type: application/json' --data-binary @-
+)`;
 
 /** Preserve percent encoding and quote the payload for a POSIX shell. */
 const curl = (contract: Contract): string => {
@@ -375,13 +408,11 @@ const curl = (contract: Contract): string => {
 /** Preserve the native envelope, including literal dotted keys and the three inventory writes. */
 export const httpEntry = async (
     page: Page,
-    contract: Contract,
+    contract: ReferenceContract,
     models: Models,
-    first: boolean,
 ): Promise<void> => {
     const method = contract.method.toUpperCase();
     const path = `/v3${contract.path}`;
-    if (first) page.heading(`${method} ${path}`, httpAnchor(contract));
     const title = titles[contract.operationId];
     assert(title);
     const header: Field[] = [
@@ -423,7 +454,10 @@ export const httpEntry = async (
         related.push("media.upload");
     if (contract.id === "ticketClasses.forSale")
         related.push(`${contract.group}.list`);
-    const links = related.map((id) => `[${id}()](${sdkLink(id)})`);
+    const links = related.map(
+        (id: string) =>
+            `[${id}()](${sdkLink(id, id === contract.id ? contract.sdkAnchor : undefined)})`,
+    );
     // Long service pages often return the same model on several reads and writes
     const model = contract.response?.$ref?.split("/").at(-1);
     if (model) {
@@ -433,6 +467,7 @@ export const httpEntry = async (
     }
     links.push(`[Eventbrite reference](${providerLink(contract)})`);
     page.grid({
+        id: contract.apiAnchor,
         title,
         method,
         path,
@@ -467,7 +502,7 @@ export const httpEntry = async (
         ],
         links: links.join(" · "),
         code: [
-            block("bash", "Request", curl(contract)),
+            block("bash", "cURL", curl(contract)),
             body,
             await errorBlock(contract, false),
         ],

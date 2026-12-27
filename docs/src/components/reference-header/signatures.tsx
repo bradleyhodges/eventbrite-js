@@ -37,8 +37,8 @@ export const ReferenceHeaderSignatures = ({
                         className="flex items-center space-x-1.5 w-full justify-between"
                         data-slot="reference-signatures-content"
                     >
-                        <ScrollArea>
-                            <div className="group relative flex-1 flex gap-2 min-w-0 rounded-xl items-center cursor-pointer p-1.5 pr-0 overflow-hidden">
+                        <ScrollArea className="min-w-0">
+                            <div className="group relative flex-1 flex gap-2 min-w-max rounded-xl items-center cursor-pointer p-1.5 pr-0 overflow-hidden">
                                 {path && origin === "api-reference" ? (
                                     <Path method={method} path={path} />
                                 ) : null}

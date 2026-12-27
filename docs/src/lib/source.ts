@@ -106,7 +106,11 @@ export const getLLMText = async (page: DocsPage): Promise<string> => {
         },
     });
     if (!guide) throw new Error(`Unknown documentation page ${page.url}`);
-    const text = await guide.data.getText("processed");
+    // Keep the task heading and its anchor without exposing the MDX outline directive
+    const text = (await guide.data.getText("processed")).replace(
+        /^(## .+) \[toc\](?= \[#)/gm,
+        "$1",
+    );
     return [`# ${page.data.title}`, page.data.description, text.trim()]
         .filter(Boolean)
         .join("\n\n");
@@ -124,19 +128,13 @@ const FieldTable = ({
 
 /** Retain the method signature and description of each SDK helper. */
 const ReferenceHeader = ({
-    title,
     sdk,
-    hideTitle,
     children,
 }: {
-    title: string;
     sdk?: string;
-    hideTitle?: boolean;
     children: ReactNode;
 }): Promise<string> | null =>
-    asMarkdown()
-        ? md`${hideTitle ? "" : `### ${title}\n\n`}${sdk ? `\`${sdk}\`\n\n` : ""}${children}`
-        : null;
+    asMarkdown() ? md`${sdk ? `\`${sdk}\`\n\n` : ""}${children}` : null;
 
 /** Include the commands from the install tabs when copying the page as Markdown. */
 const MultiPackageManager = ({

@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { type Contract, readContracts } from "./contracts";
+import { readContracts } from "./contracts";
 import {
-    anchor,
     apiLink,
     groups,
     httpAnchor,
     providerLink,
+    type ReferenceContract,
+    referenceContracts,
     sdkLink,
     services,
     slug,
@@ -32,7 +33,7 @@ const json = (value: unknown): string => `${JSON.stringify(value, null, 4)}\n`;
 /** Build both views of a service from the same set of scoped calls. */
 const servicePages = async (
     name: string,
-    contracts: Contract[],
+    contracts: ReferenceContract[],
     models: Record<string, Schema>,
 ): Promise<string[]> => {
     const service = services[name];
@@ -40,13 +41,14 @@ const servicePages = async (
     const [title, description] = service;
     const sdk = new Page(`sdk-reference/${slug(name)}`, title, description);
     const api = new Page(`api-reference/${slug(name)}`, title, description);
+    api.add('import { ApiTocTitle } from "@/components/reference-header";', "");
     api.add(
         `The [${title} service](/docs/sdk-reference/${slug(name)}) exposes these Eventbrite API endpoints.`,
     );
 
     const methods = new Set<string>();
-    const operations = new Map<string, Contract[]>();
-    const scopes = new Map<string, Contract[]>();
+    const operations = new Map<string, ReferenceContract[]>();
+    const scopes = new Map<string, ReferenceContract[]>();
 
     // A shared verb and path can span non-adjacent SDK declarations
     const listId = `${name}.list`;
@@ -64,13 +66,11 @@ const servicePages = async (
 
     // Keep every request variant beside its own HTTP heading and reverse link
     for (const variants of operations.values()) {
-        for (const [index, contract] of variants.entries())
-            await httpEntry(api, contract, models, index === 0);
+        for (const contract of variants) await httpEntry(api, contract, models);
     }
 
     for (const [id, variants] of scopes) {
         methods.add(id);
-        sdk.heading(`${id}()`, anchor(id));
         const [first] = variants;
         assert(first);
         const result = await sdkEntry(sdk, first, models);
@@ -291,7 +291,9 @@ const writeReferenceIndex = async (
 const generate = async (): Promise<void> => {
     const snapshot = await readContracts();
     const { schemas, sdkSchemas, publicMethods } = snapshot;
-    const contracts = snapshot.contracts.map(withResponseExample);
+    const contracts = referenceContracts(
+        snapshot.contracts.map(withResponseExample),
+    );
     const models = { ...schemas, ...sdkSchemas };
     const catalogue = new Page(
         "endpoint-catalogue",
@@ -321,18 +323,20 @@ const generate = async (): Promise<void> => {
             for (const contract of calls) {
                 const location = apiLink(contract);
                 const operation = `${contract.method} ${contract.path}`;
-                assert.equal(operations.get(operation) ?? location, location);
-                operations.set(operation, location);
+                const group = httpAnchor(contract);
+                assert.equal(operations.get(operation) ?? group, group);
+                operations.set(operation, group);
+                const method = sdkLink(contract.id, contract.sdkAnchor);
                 assert(
                     !variants.has(contract.operationId),
                     contract.operationId,
                 );
                 variants.add(contract.operationId);
                 links.push(
-                    `- [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) — [${contract.id}()](${sdkLink(contract.id)})`,
+                    `- [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) — [${contract.id}()](${method})`,
                 );
                 rows.push(
-                    `| [${contract.id}()](${sdkLink(contract.id)}) | [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) | [${titles[contract.operationId]}](${providerLink(contract)}) |`,
+                    `| [${contract.id}()](${method}) | [\`${contract.method.toUpperCase()} /v3${contract.path}\`](${location}) | [${titles[contract.operationId]}](${providerLink(contract)}) |`,
                 );
             }
         }

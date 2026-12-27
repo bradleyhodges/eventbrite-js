@@ -15,13 +15,13 @@ The SDK exports guards and unwrap helpers for applications that share error hand
 
 All three include `error: null` on success. The failure branch, `EventbriteFailure`, has an `EventbriteError` in `error` and `null` in each other field. A check such as `if (result.error) throw result.error` narrows the remaining code to the success branch.
 
-## Check whether a result failed
+## Check for a service failure [toc] [#check-whether-a-result-failed]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Check for a service failure" sdk="isEventbriteFailure(result)">
+<ReferenceHeader id="check-whether-a-result-failed" origin="sdk-reference" title="Check for a service failure" sdk="isEventbriteFailure(result)">
 
 `isEventbriteFailure(result)` is a type guard. It returns `true` for a failed result, including failures before the first HTTP request.
 
@@ -39,7 +39,7 @@ All three include `error: null` on success. The failure branch, `EventbriteFailu
 
 <CodeRail>
 
-```ts title="Handle failures without throwing" lineNumbers
+```ts title="Node.js" lineNumbers
 import { createClient, isEventbriteFailure } from "@bradleyhodges/eventbrite-js";
 
 const client = createClient();
@@ -52,19 +52,24 @@ if (isEventbriteFailure(result)) {
 }
 ```
 
+```bash title="cURL" lineNumbers
+curl --fail-with-body 'https://www.eventbriteapi.com/v3/users/me/organizations/' \
+  --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN"
+```
+
 </CodeRail>
 
 </ReferenceGrid>
 
 This check works for actions that return `null` on success, including a refund accepted with an empty response body.
 
-## Unwrap a result
+## Keep the successful data [toc] [#unwrap-a-result]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Keep the successful data" sdk="unwrapEventbriteResult(result)">
+<ReferenceHeader id="unwrap-a-result" origin="sdk-reference" title="Keep the successful data" sdk="unwrapEventbriteResult(result)">
 
 `unwrapEventbriteResult(result)` returns the successful `data` value or throws the original `EventbriteError`. A successful `null` passes through unchanged. Using this helper on a page gives you only the rows.
 
@@ -83,7 +88,7 @@ This check works for actions that return `null` on success, including a refund a
 
 <CodeRail>
 
-```ts title="Read a single resource" lineNumbers
+```ts title="Node.js" lineNumbers
 import { createClient, unwrapEventbriteResult } from "@bradleyhodges/eventbrite-js";
 
 const client = createClient();
@@ -94,17 +99,22 @@ const event = unwrapEventbriteResult(
 console.log(event.name.text);
 ```
 
+```bash title="cURL" lineNumbers
+curl --fail-with-body 'https://www.eventbriteapi.com/v3/events/MY_EVENT_ID/' \
+  --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN"
+```
+
 </CodeRail>
 
 </ReferenceGrid>
 
-## Unwrap a page result
+## Keep the successful page [toc] [#unwrap-a-page-result]
 
 <ReferenceGrid>
 
 <div>
 
-<ReferenceHeader origin="sdk-reference" title="Keep the successful page" sdk="unwrapEventbritePageResult(result)">
+<ReferenceHeader id="unwrap-a-page-result" origin="sdk-reference" title="Keep the successful page" sdk="unwrapEventbritePageResult(result)">
 
 `unwrapEventbritePageResult(result)` returns the complete successful page, including `count` and `meta`. It throws the original error on failure. Use this helper when you need a continuation or page number.
 
@@ -123,7 +133,7 @@ console.log(event.name.text);
 
 <CodeRail>
 
-```ts title="Preserve page metadata" lineNumbers
+```ts title="Node.js" lineNumbers
 import {
   createClient,
   unwrapEventbritePageResult,
@@ -139,6 +149,11 @@ console.log({
   matching: page.count,
   hasMore: page.meta.hasMore,
 });
+```
+
+```bash title="cURL" lineNumbers
+curl --fail-with-body 'https://www.eventbriteapi.com/v3/events/MY_EVENT_ID/attendees/' \
+  --header "Authorization: Bearer $EVENTBRITE_PRIVATE_TOKEN"
 ```
 
 </CodeRail>
