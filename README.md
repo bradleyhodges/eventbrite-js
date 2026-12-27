@@ -24,7 +24,7 @@ alt="eventbrite-js" height="50"/>
 </p>
 </div>
 
-<p align="center"><a href="https://www.buymeacoffee.com/bradleyhodges" target="_blank"><img src="https://www.buymeacoffee.com/assets/img/custom_images/white_img.png" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;" ></a></p>
+<p align="center"><a href="https://www.buymeacoffee.com/bradleyhodges" target="_blank"><img src="https://github.com/bradleyhodges/eventbrite-js/raw/refs/heads/main/docs/src/app/assets/img/buy_me_a_coffee@white.webp" alt="Buy Me A Coffee" style="height: auto !important;width: auto !important;" ></a></p>
 
 ## 👏 Key Features
 

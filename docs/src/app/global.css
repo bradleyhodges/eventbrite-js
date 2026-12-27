@@ -1,6 +1,10 @@
 @import "tailwindcss";
 @import "fumadocs-ui/css/neutral.css";
 @import "fumadocs-ui/css/preset.css";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
 
 @theme {
     --font-sans: "Inter Variable", system-ui, sans-serif;
@@ -33,6 +37,38 @@
     --link-color-hover: #a33925;
     --note-important: #7e22ce;
     --note-caution: #b51a2b;
+    --background: oklch(1 0 0);
+    --foreground: oklch(0.145 0 0);
+    --card: oklch(1 0 0);
+    --card-foreground: oklch(0.145 0 0);
+    --popover: oklch(1 0 0);
+    --popover-foreground: oklch(0.145 0 0);
+    --primary: #f05537;
+    --primary-foreground: oklch(0.98 0.016 73.684);
+    --secondary: oklch(0.967 0.001 286.375);
+    --secondary-foreground: oklch(0.21 0.006 285.885);
+    --muted: oklch(0.97 0 0);
+    --muted-foreground: oklch(0.556 0 0);
+    --accent: oklch(0.97 0 0);
+    --accent-foreground: oklch(0.205 0 0);
+    --destructive: oklch(0.577 0.245 27.325);
+    --border: oklch(0.922 0 0);
+    --input: oklch(0.922 0 0);
+    --ring: oklch(0.708 0 0);
+    --chart-1: oklch(0.837 0.128 66.29);
+    --chart-2: oklch(0.705 0.213 47.604);
+    --chart-3: oklch(0.646 0.222 41.116);
+    --chart-4: #f05537;
+    --chart-5: #f05537;
+    --radius: 0.875rem;
+    --sidebar: oklch(0.985 0 0);
+    --sidebar-foreground: oklch(0.145 0 0);
+    --sidebar-primary: oklch(0.646 0.222 41.116);
+    --sidebar-primary-foreground: oklch(0.98 0.016 73.684);
+    --sidebar-accent: oklch(0.97 0 0);
+    --sidebar-accent-foreground: oklch(0.205 0 0);
+    --sidebar-border: oklch(0.922 0 0);
+    --sidebar-ring: oklch(0.708 0 0);
 }
 
 .dark {
@@ -60,6 +96,37 @@
     --link-color-hover: rgb(255, 154, 134);
     --note-important: #d8b4fe;
     --note-caution: #fda4af;
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: #f05537;
+    --primary-foreground: oklch(0.98 0.016 73.684);
+    --secondary: oklch(0.274 0.006 286.033);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 10%);
+    --input: oklch(1 0 0 / 15%);
+    --ring: oklch(0.556 0 0);
+    --chart-1: oklch(0.837 0.128 66.29);
+    --chart-2: oklch(0.705 0.213 47.604);
+    --chart-3: oklch(0.646 0.222 41.116);
+    --chart-4: #f05537;
+    --chart-5: #f05537;
+    --sidebar: oklch(0.205 0 0);
+    --sidebar-foreground: oklch(0.985 0 0);
+    --sidebar-primary: oklch(0.705 0.213 47.604);
+    --sidebar-primary-foreground: oklch(0.98 0.016 73.684);
+    --sidebar-accent: oklch(0.269 0 0);
+    --sidebar-accent-foreground: oklch(0.985 0 0);
+    --sidebar-border: oklch(1 0 0 / 10%);
+    --sidebar-ring: oklch(0.556 0 0);
 }
 
 html {
@@ -293,22 +360,12 @@ article .prose p ~ h2.group\/heading:first-of-type {
     @apply space-y-6;
 }
 
-.reference-code-rail figure {
-    overflow: hidden;
-    border-radius: 10px;
-    border: 1px solid rgb(255 255 255 / 6%);
-    background: #ecf1f6;
-    font-weight: 600;
-}
-
 .reference-code-rail figcaption {
     min-width: 0;
-    text-transform: uppercase;
 }
 
 .reference-code-rail .code-viewport,
 .reference-code-rail pre {
-    background: #f4f7fa;
     color: #1a2c44;
     font-weight: 400;
 }
@@ -318,19 +375,8 @@ article .prose p ~ h2.group\/heading:first-of-type {
     overflow: auto;
 }
 
-.example-response .response-content :is(figure, .code-viewport, pre) {
-    background: white;
-    border: none;
-    border-radius: 0;
-}
-
 .example-response .response-content pre {
     @apply m-0 px-6 py-4 font-mono text-[13px] leading-relaxed;
-}
-
-html.dark .reference-code-rail :is(figure, .code-viewport, pre) {
-    background: black;
-    color: white;
 }
 
 .reference-code-rail button {
@@ -339,7 +385,13 @@ html.dark .reference-code-rail :is(figure, .code-viewport, pre) {
 }
 
 @media (hover: hover) {
-    .reference-code-rail figure:not(:hover, :focus-within) button {
+    .reference-code-rail
+        figure:not(
+            :hover,
+            :focus-within,
+            [data-slot="example-response-container"]
+        )
+        button {
         opacity: 0;
     }
 }
@@ -568,6 +620,11 @@ html.dark .reference-code-rail :is(figure, .code-viewport, pre) {
     padding-block: 0;
 }
 
+.code-viewport {
+    /* biome-ignore lint/complexity/noImportantStyles: This is necessary to stop the scrollarea viewport from adding padding */
+    padding: 0 !important;
+}
+
 .reference-code-rail > figure {
     @apply shadow-sm;
 }
@@ -575,4 +632,75 @@ html.dark .reference-code-rail :is(figure, .code-viewport, pre) {
 #nd-toc a,
 #nd-page .group\/heading {
     overflow-wrap: anywhere;
+}
+
+[data-code-type="input"] pre code {
+    counter-reset: line;
+}
+
+[data-code-type="input"] pre code > :is(.line, [data-line])::before {
+    counter-increment: line;
+    content: counter(line);
+    display: inline-block;
+    width: 1.5rem;
+    margin-right: 1rem;
+    text-align: right;
+    color: var(--color-fd-muted-foreground);
+    opacity: 0.6;
+    user-select: none;
+}
+
+@theme inline {
+    --font-heading: var(--font-sans);
+    --font-sans: var(--font-sans);
+    --color-sidebar-ring: var(--sidebar-ring);
+    --color-sidebar-border: var(--sidebar-border);
+    --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+    --color-sidebar-accent: var(--sidebar-accent);
+    --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+    --color-sidebar-primary: var(--sidebar-primary);
+    --color-sidebar-foreground: var(--sidebar-foreground);
+    --color-sidebar: var(--sidebar);
+    --color-chart-5: var(--chart-5);
+    --color-chart-4: var(--chart-4);
+    --color-chart-3: var(--chart-3);
+    --color-chart-2: var(--chart-2);
+    --color-chart-1: var(--chart-1);
+    --color-ring: var(--ring);
+    --color-input: var(--input);
+    --color-border: var(--border);
+    --color-destructive: var(--destructive);
+    --color-accent-foreground: var(--accent-foreground);
+    --color-accent: var(--accent);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-muted: var(--muted);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-secondary: var(--secondary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-primary: var(--primary);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-popover: var(--popover);
+    --color-card-foreground: var(--card-foreground);
+    --color-card: var(--card);
+    --color-foreground: var(--foreground);
+    --color-background: var(--background);
+    --radius-sm: calc(var(--radius) * 0.6);
+    --radius-md: calc(var(--radius) * 0.8);
+    --radius-lg: var(--radius);
+    --radius-xl: calc(var(--radius) * 1.4);
+    --radius-2xl: calc(var(--radius) * 1.8);
+    --radius-3xl: calc(var(--radius) * 2.2);
+    --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+    * {
+        @apply border-border outline-ring/50;
+    }
+    body {
+        @apply bg-background text-foreground;
+    }
+    html {
+        @apply font-sans;
+    }
 }

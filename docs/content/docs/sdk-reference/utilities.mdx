@@ -21,7 +21,7 @@ All three include `error: null` on success. The failure branch, `EventbriteFailu
 
 <div>
 
-<ReferenceHeader title="Check for a service failure" sdk="isEventbriteFailure(result)">
+<ReferenceHeader origin="sdk-reference" title="Check for a service failure" sdk="isEventbriteFailure(result)">
 
 `isEventbriteFailure(result)` is a type guard. It returns `true` for a failed result, including failures before the first HTTP request.
 
@@ -64,7 +64,7 @@ This check works for actions that return `null` on success, including a refund a
 
 <div>
 
-<ReferenceHeader title="Keep the successful data" sdk="unwrapEventbriteResult(result)">
+<ReferenceHeader origin="sdk-reference" title="Keep the successful data" sdk="unwrapEventbriteResult(result)">
 
 `unwrapEventbriteResult(result)` returns the successful `data` value or throws the original `EventbriteError`. A successful `null` passes through unchanged. Using this helper on a page gives you only the rows.
 
@@ -104,7 +104,7 @@ console.log(event.name.text);
 
 <div>
 
-<ReferenceHeader title="Keep the successful page" sdk="unwrapEventbritePageResult(result)">
+<ReferenceHeader origin="sdk-reference" title="Keep the successful page" sdk="unwrapEventbritePageResult(result)">
 
 `unwrapEventbritePageResult(result)` returns the complete successful page, including `count` and `meta`. It throws the original error on failure. Use this helper when you need a continuation or page number.
 

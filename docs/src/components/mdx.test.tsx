@@ -196,7 +196,7 @@ describe("Reference pages", () => {
         const body = html.match(/<code>([\s\S]+?)<\/code>/)?.[1];
 
         expect(html.match(/<pre\b/g)).toHaveLength(1);
-        expect(html).toContain('aria-label="Example response"');
+        expect(html).toContain('aria-label="Response"');
         expect(body?.replace(/<[^>]*>/g, "").replaceAll("&quot;", '"')).toBe(
             json,
         );

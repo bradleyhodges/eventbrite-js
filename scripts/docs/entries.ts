@@ -58,7 +58,7 @@ const responseBlock = (
     firstValue = false,
 ): ResponseBlock => {
     const id = contract.operationId;
-    const title = firstValue ? "First value" : "Example response";
+    const title = firstValue ? "First value" : "Response";
     const length = excerptSizes[id];
     if (
         length &&
@@ -404,7 +404,7 @@ export const httpEntry = async (
             ? block(
                   "http",
                   Object.hasOwn(recorded, contract.operationId)
-                      ? "Example response"
+                      ? "Response"
                       : "Illustrative response",
                   `HTTP/1.1 ${status(contract)} ${status(contract) === 204 ? "No Content" : "OK"}`,
               )

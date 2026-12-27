@@ -1,28 +1,18 @@
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
 import defaultMdxComponents from "fumadocs-ui/mdx";
-import { FieldTable } from "./field-table";
-
-export { FieldTable };
-
-import { cn } from "cn";
 import type { MDXComponents } from "mdx/types";
 import type { ComponentProps, ReactElement, ReactNode } from "react";
-import {
-    type JsonHighlightToken,
-    tokenizeJsonForHighlight,
-} from "@/lib/json-highlight";
 import type { Field } from "@/lib/reference-types";
+import { slugify } from "@/lib/slugify";
+import { CodeRail } from "./code-rail";
+import { ExampleResponse } from "./example-response";
+import { FieldTable } from "./field-table";
 import { MultiPackageManager } from "./package-manager-install";
+import { ReferenceHeader } from "./reference-header";
 
-type Children = { children?: ReactNode };
+export { CodeRail, ExampleResponse, FieldTable, ReferenceHeader };
 
-interface ReferenceHeaderProps extends Children {
-    title: string;
-    method?: string;
-    hideTitle?: boolean;
-    path?: string;
-    sdk?: string;
-}
+export type Children = { children?: ReactNode };
 
 /**
  * Register the same rendering rules for guides and SDK reference pages.
@@ -79,23 +69,6 @@ type ServiceRow = {
     service: string;
 };
 
-const jsonTokenClassName: Record<JsonHighlightToken["kind"], string> = {
-    boolean: "text-violet-600! dark:text-violet-300!",
-    key: "text-sky-700! dark:text-sky-300!",
-    null: "text-rose-600! dark:text-rose-300!",
-    number: "text-amber-700! dark:text-amber-300!",
-    plain: "",
-    punctuation: "text-fd-muted-foreground/80!",
-    string: "text-emerald-700! dark:text-emerald-300!",
-};
-
-const slugify = (text: string): string => {
-    return text
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "");
-};
-
 /** Keep the request and response together in the sticky column on wide screens. */
 export const ReferenceGrid = ({ children }: Children): ReactElement => (
     <div className="not-prose mx-auto my-12 grid w-full gap-8 *:min-w-0 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:items-start xl:gap-12 xl:[&:has(section[data-hide-title=true])>aside]:-mt-12">
@@ -103,90 +76,6 @@ export const ReferenceGrid = ({ children }: Children): ReactElement => (
     </div>
 );
 
-const MethodBadge = ({ method }: { method: string }): ReactElement => {
-    const normalized = method.toUpperCase();
-
-    return (
-        <span
-            data-method={normalized}
-            className={cn(
-                "inline-flex h-6.5 shrink-0 items-center rounded px-1.75 font-bold font-mono text-sm uppercase leading-none tracking-wide",
-                normalized === "GET" &&
-                    "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80 ring-inset dark:bg-emerald-950/30 dark:text-emerald-400 dark:ring-emerald-800/60",
-                normalized === "POST" &&
-                    "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80 ring-inset dark:bg-blue-950/30 dark:text-blue-400 dark:ring-blue-800/60",
-                normalized === "PATCH" &&
-                    "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80 ring-inset dark:bg-amber-950/30 dark:text-amber-400 dark:ring-amber-800/60",
-                normalized === "PUT" &&
-                    "bg-violet-50 text-violet-700 ring-1 ring-violet-200/80 ring-inset dark:bg-violet-950/30 dark:text-violet-400 dark:ring-violet-800/60",
-                normalized === "DELETE" &&
-                    "bg-red-50 text-red-700 ring-1 ring-red-200/80 ring-inset dark:bg-red-950/30 dark:text-red-400 dark:ring-red-800/60",
-            )}
-        >
-            {normalized}
-        </span>
-    );
-};
-
-/** The preceding Markdown heading owns the operation's link and table of contents entry. */
-export const ReferenceHeader = ({
-    children,
-    method,
-    path,
-    sdk,
-    title,
-    hideTitle = false,
-}: ReferenceHeaderProps): ReactElement => {
-    return (
-        <section
-            id={hideTitle ? undefined : slugify(title)}
-            className={cn(
-                "not-prose mb-7 scroll-mt-24",
-                hideTitle && "-mt-12 [&>aside+*]:-mt-12",
-            )}
-            {...(hideTitle && { "data-hide-title": true })}
-        >
-            <div className="mb-3 flex flex-wrap items-center gap-2.5">
-                {method ? <MethodBadge method={method} /> : null}
-                {hideTitle ? null : (
-                    <h2 className="m-0 font-bold text-2xl text-fd-foreground leading-snug tracking-tight">
-                        {title}
-                    </h2>
-                )}
-            </div>
-
-            {(path ?? sdk) ? (
-                <div className="reference-signatures mb-4 flex flex-wrap gap-2">
-                    {path ? (
-                        <code className="inline-flex min-w-0 max-w-full items-center rounded-md border border-fd-border bg-fd-muted/60 px-3 py-1.75 font-mono text-[12.5px] text-fd-muted-foreground leading-none">
-                            {path}
-                        </code>
-                    ) : null}
-                    {sdk ? (
-                        <code className="inline-flex min-w-0 max-w-full items-center rounded-md border border-fd-border bg-fd-muted/60 px-3 py-1.75 font-mono text-[12.5px] text-fd-muted-foreground leading-none">
-                            {sdk}
-                        </code>
-                    ) : null}
-                </div>
-            ) : null}
-
-            {children ? (
-                <div className="m-0 max-w-150 text-[15px] text-fd-muted-foreground leading-[1.75]">
-                    {children}
-                </div>
-            ) : null}
-        </section>
-    );
-};
-
-export const CodeRail = ({ children }: Children): ReactElement => (
-    <aside
-        aria-label="Code examples"
-        className="peer/code-rail reference-code-rail not-prose space-y-4 xl:sticky xl:top-20 xl:self-start [&_figure]:my-0 [&_pre]:max-h-[min(72vh,720px)] [&_pre]:text-[13px]"
-    >
-        {children}
-    </aside>
-);
 const Note = ({ children }: Children): ReactElement => {
     return (
         <div className="mb-4 border-l-4 border-l-blue-700 px-4 pt-1.5 pb-3 pl-5">
@@ -262,65 +151,6 @@ const CautionNote = ({ children }: Children): ReactElement => {
                 <div>{children}</div>
             </div>
         </div>
-    );
-};
-
-/** Highlight the exact synthetic response for this call, including explicit nulls. */
-const ExampleResponse = ({
-    json,
-    title = "Example response",
-}: {
-    json: string;
-    title?: string;
-}): ReactElement => {
-    const tokens = tokenizeJsonForHighlight(json);
-    let tokenOffset = 0;
-
-    return (
-        <figure className="example-response shiki not-prose relative my-4 overflow-hidden rounded-xl border border-gray-200! bg-white! text-sm shadow-sm dark:border-gray-900! dark:bg-black!">
-            <div className="flex h-9.5 items-center gap-2 border-fd-border border-b bg-inherit! px-4 py-2 font-semibold! text-[#737373]! text-sm! uppercase tracking-normal! dark:text-fd-muted-foreground">
-                <div className="[&_svg]:size-3.5">
-                    <svg aria-hidden="true" viewBox="0 0 24 24">
-                        <path
-                            d="M 6,1 C 4.354992,1 3,2.354992 3,4 v 16 c 0,1.645008 1.354992,3 3,3 h 12 c 1.645008,0 3,-1.354992 3,-3 V 8 7 A 1.0001,1.0001 0 0 0 20.707031,6.2929687 l -5,-5 A 1.0001,1.0001 0 0 0 15,1 h -1 z m 0,2 h 7 v 3 c 0,1.645008 1.354992,3 3,3 h 3 v 11 c 0,0.564129 -0.435871,1 -1,1 H 6 C 5.4358712,21 5,20.564129 5,20 V 4 C 5,3.4358712 5.4358712,3 6,3 Z M 15,3.4140625 18.585937,7 H 16 C 15.435871,7 15,6.5641288 15,6 Z"
-                            fill="currentColor"
-                        ></path>
-                    </svg>
-                </div>
-                <figcaption className="flex-1 truncate">{title}</figcaption>
-            </div>
-
-            <div className="response-content">
-                <CodeBlock
-                    className="m-0! rounded-none! border-0! shadow-none!"
-                    viewportProps={{
-                        role: "group",
-                        "aria-label": title,
-                        className: "code-viewport",
-                    }}
-                >
-                    <pre>
-                        <code>
-                            {tokens.map((token) => {
-                                const key = `${tokenOffset}:${token.text}`;
-                                tokenOffset += token.text.length;
-
-                                return (
-                                    <span
-                                        className={
-                                            jsonTokenClassName[token.kind]
-                                        }
-                                        key={key}
-                                    >
-                                        {token.text}
-                                    </span>
-                                );
-                            })}
-                        </code>
-                    </pre>
-                </CodeBlock>
-            </div>
-        </figure>
     );
 };
 

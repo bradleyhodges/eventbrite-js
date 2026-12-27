@@ -28,7 +28,7 @@ const responses = async (
     const text = await getLLMText(page);
     return Array.from(
         text.matchAll(
-            /^```json title="(?:Example response|Recorded error)[^"]*" lineNumbers\r?\n([\s\S]+?)\r?\n```/gm,
+            /^```json title="(?:Response|Recorded error)[^"]*" lineNumbers\r?\n([\s\S]+?)\r?\n```/gm,
         ),
         ([, body]) => JSON.parse(body ?? ""),
     );
@@ -185,7 +185,7 @@ describe("paired references", () => {
         ]);
         if (!questions) throw new Error("Missing default questions reference");
         expect(await getLLMText(questions)).toContain(
-            "Example response · 1 of 22 rows",
+            "Response · 1 of 22 rows",
         );
         expect((await responses("default-questions"))[0]).toMatchObject({
             count: 22,

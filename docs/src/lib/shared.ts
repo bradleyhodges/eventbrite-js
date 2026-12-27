@@ -5,6 +5,8 @@ export const docsRoute = "/docs";
 export const docsImageRoute = "/og/docs";
 export const docsContentRoute = "/llms.mdx/docs";
 
+export const eventBriteApiBaseUrl = "https://www.eventbriteapi.com";
+
 /**
  * Use the same origin for metadata and machine-readable links in every build.
  * The application serves root-relative routes and has no deployment subpath.

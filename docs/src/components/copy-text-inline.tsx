@@ -78,7 +78,7 @@ export const CopyScope = ({
         <div onClickCapture={copy}>
             {children}
 
-            <output className="copy-feedback" aria-live="polite">
+            <output className="copy-feedback sr-only" aria-live="polite">
                 {status}
             </output>
         </div>

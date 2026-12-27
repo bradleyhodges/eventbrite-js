@@ -11,7 +11,7 @@ Use [`createClient`](/docs/sdk-reference) for authenticated API calls. The helpe
 
 <div>
 
-<ReferenceHeader title="Read app credentials" sdk="keys()">
+<ReferenceHeader origin="sdk-reference" title="Read app credentials" sdk="keys()">
 
 `keys()` reads and trims the server's environment values when called. It returns an `EventbriteKeys` object. The app key is required for this helper. An ordinary private-token client can skip `keys()`.
 
@@ -56,7 +56,7 @@ Optional values become `undefined` when blank. Keep the entire result on the ser
 
 <div>
 
-<ReferenceHeader title="Configure an OAuth application" sdk="createOAuth(config)">
+<ReferenceHeader origin="sdk-reference" title="Configure an OAuth application" sdk="createOAuth(config)">
 
 `createOAuth(config)` takes an optional `OAuthConfig` and returns an `OAuthClient`. With no arguments, it reads the app key and secret using `keys()`. Supplying a `clientId` string turns off environment defaults for both credentials. Supply the matching `clientSecret` string explicitly when using the code flow.
 
@@ -100,7 +100,7 @@ export const oauth = createOAuth({
 
 <div>
 
-<ReferenceHeader title="Request consent" sdk="oauth.authorize(redirectUri, responseType)">
+<ReferenceHeader origin="sdk-reference" title="Request consent" sdk="oauth.authorize(redirectUri, responseType)">
 
 `oauth.authorize(redirectUri, responseType)` returns an `Authorization` synchronously. The default response type is `"code"`. Use the exact registered callback URL, including any fixed query parameters. The SDK rejects an insecure non-local URL, embedded credentials, a fragment and reserved response parameters.
 
@@ -155,7 +155,7 @@ Store the entire attempt, expire it promptly and consume it once. The SDK create
 
 <div>
 
-<ReferenceHeader title="Validate the callback" sdk="oauth.complete(callback, expected, signal)">
+<ReferenceHeader origin="sdk-reference" title="Validate the callback" sdk="oauth.complete(callback, expected, signal)">
 
 `await oauth.complete(callback, expected, signal)` accepts a full callback URL as a `string` or `URL`, the saved `Authorization` and an optional `AbortSignal`. It checks the origin, path, registered query values and state, then verifies the response matches the requested flow. For a code grant, it also performs the exchange.
 
@@ -226,7 +226,7 @@ For integrations that already use an implicit grant, `oauth.authorize(redirectUr
 
 <div>
 
-<ReferenceHeader title="Redeem a verified code" sdk="oauth.exchangeCode(code, redirectUri, signal)">
+<ReferenceHeader origin="sdk-reference" title="Redeem a verified code" sdk="oauth.exchangeCode(code, redirectUri, signal)">
 
 `await oauth.exchangeCode(code, redirectUri, signal)` sends a one-time code and the client secret to Eventbrite's token endpoint. It resolves to an `OAuthToken`. Use this method only after independently verifying the callback destination and state. Supply the exact `redirectUri` from the saved attempt. An optional `AbortSignal` cancels the exchange.
 
